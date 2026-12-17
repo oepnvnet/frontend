@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { abfahrten, achse, dauer, lage, stufeMehr, tagKurz } from "./abfahrten.js";
+import { KOELN, SONNTAG } from "./beispiel.js";
+
+const zeile = (zeilen, ab) => zeilen.find((z) => z.ab === ab);
+
+describe("abfahrten", () => {
+  const zeilen = abfahrten(KOELN);
+
+  it("fasst je Zug zusammen, auch wenn eine Abfahrtszeit an verschiedenen Tagen verschiedene Züge nimmt", () => {
+    expect(zeilen.map((z) => z.schluessel)).toEqual(["06:01 S19", "06:03 RE8", "06:07 S11", "06:15 RB24", "06:32 RE5", "06:53 IC 55"]);
+    expect(zeile(zeilen, "06:01")).toMatchObject({ n: 5, puenktlich: 5 });
+    expect(zeile(zeilen, "06:03").tage.map((t) => t.tag)).toEqual(["2026-12-14", "2026-12-15", "2026-12-16"]);
+  });
+
+  it("misst die Fahrzeit ab der Abfahrt des Zuges", () => {
+    // Abfahrtszeit 06:00, laut Plan 102 Minuten bis Koblenz; die S19 fährt 06:01
+    expect(zeile(zeilen, "06:01").plan).toBe(101);
+    expect(zeile(zeilen, "06:53")).toMatchObject({ plan: 55, meist: 65, laengste: 86 });
+  });
+
+  it("zählt pünktlich bis fünf Minuten später und merkt sich, warum der Plan riss", () => {
+    const re8 = zeile(zeilen, "06:03");
+    expect(re8).toMatchObject({ n: 3, puenktlich: 0, anteil: 0, plan: 97, meist: 121, laengste: 165, nie: 0 });
+    expect(re8.tage[1]).toMatchObject({ mehr: 68, grund: "RE8 hält nicht in Koblenz Hauptbahnhof, Ausstieg in Bad Honnef Bf (alt)." });
+    expect(zeile(zeilen, "06:32")).toMatchObject({ n: 13, puenktlich: 13, anteil: 1 });
+    expect(zeile(zeilen, "06:53")).toMatchObject({ n: 13, puenktlich: 3 });
+  });
+
+  it("zählt genau fünf Minuten später noch als pünktlich, sechs nicht", () => {
+    const d = { abfahrten: [{ ab: "08:00", fahrten: [3, 5, 6].map((mehr, i) => ({ tag: `2026-12-1${i}`, zug_ab: "08:04", linie: "S 1", soll_min: 20, ist_min: 20 + mehr, gerissen: false })) }] };
+    expect(abfahrten(d)[0]).toMatchObject({ n: 3, puenktlich: 2 });
+  });
+
+  it("hält einen Zug zusammen, dessen Plan sich um eine Minute verschiebt", () => {
+    const ice = abfahrten(SONNTAG).filter((z) => z.linie === "ICE 91");
+    expect(ice).toHaveLength(1);
+    expect(ice[0]).toMatchObject({ ab: "09:53", n: 3, plan: 55 });
+  });
+
+  it("nimmt je Tag die Abfahrtszeit mit der kürzesten Wartezeit, wenn zwei zum selben Zug führen", () => {
+    const bus = {
+      abfahrten: [
+        { ab: "07:00", fahrten: [{ tag: "2026-12-16", zug_ab: "07:20", linie: "Bus 8", soll_min: 50, ist_min: 70, gerissen: false }] },
+        { ab: "07:15", fahrten: [{ tag: "2026-12-16", zug_ab: "07:20", linie: "Bus 8", soll_min: 35, ist_min: 36, gerissen: false }] },
+      ],
+    };
+    expect(abfahrten(bus)).toEqual([expect.objectContaining({ ab: "07:20", n: 1, plan: 30, meist: 31, puenktlich: 1 })]);
+  });
+
+  it("zählt Tage ohne Ankunft und übergeht Abfahrtszeiten ohne Verbindung", () => {
+    const d = {
+      abfahrten: [
+        { ab: "23:45", fahrten: [
+          { tag: "2026-12-15", zug_ab: "00:05", linie: "RE1", soll_min: 40, ist_min: null, gerissen: true, grund: "" },
+          { tag: "2026-12-16", zug_ab: "00:05", linie: "RE1", soll_min: 40, ist_min: 44, gerissen: false },
+          { tag: "2026-12-14", soll_min: null, ist_min: null, gerissen: false },
+        ] },
+      ],
+    };
+    const [z] = abfahrten(d);
+    expect(z).toMatchObject({ ab: "00:05", n: 2, nie: 1, puenktlich: 1, plan: 20, meist: 24, laengste: 24 });
+    expect(z.tage[0]).toMatchObject({ ist: null, mehr: null, grund: "Ein Anschluss riss." });
+    expect(abfahrten({ abfahrten: [{ ab: "03:00", fahrten: [{ tag: "2026-12-16", soll_min: null, ist_min: null }] }] })).toEqual([]);
+    expect(abfahrten(undefined)).toEqual([]);
+  });
+});
+
+describe("achse", () => {
+  it("reicht von der kürzesten bis zur längsten Fahrt, höchstens eine Stunde über die übliche", () => {
+    const a = achse(abfahrten(KOELN));
+    expect(a).toEqual({ unten: 50, oben: 170, marken: [60, 90, 120, 150] });
+    expect(lage(a, 50)).toBe(0);
+    expect(lage(a, 110)).toBe(50);
+    expect(lage(a, 400)).toBe(100);
+  });
+
+  it("wählt feinere Schritte für kurze Strecken", () => {
+    expect(achse([{ plan: 12, meist: 14, laengste: 25 }])).toEqual({ unten: 0, oben: 30, marken: [0, 10, 20, 30] });
+  });
+});
+
+describe("Kleinigkeiten", () => {
+  it("benennt Tage und Verspätungen", () => {
+    expect(tagKurz("2026-12-14")).toBe("Mo 14.12.");
+    expect([72, 119, 120, 150, 300].map(dauer)).toEqual(["72 min", "119 min", "2 h", "2 h 30", "5 h"]);
+    expect([2, 5, 6, 15, 16, null].map(stufeMehr)).toEqual(["gut", "gut", "zaeh", "zaeh", "schlecht", "schlecht"]);
+  });
+});

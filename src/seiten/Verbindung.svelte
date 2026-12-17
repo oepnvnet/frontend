@@ -1,1 +1,116 @@
-<h1>Verbindung</h1>
+<script>
+  import { Hinweis, Knopf, Ladelinie, Leer } from "@oepnvnet/style";
+  import { geh, pfad, weg } from "../lib/weg.svelte.js";
+  import Abfahrten from "./verbindung/Abfahrten.svelte";
+  import Frage from "./verbindung/Frage.svelte";
+  import { abfahrten, achse } from "./verbindung/abfahrten.js";
+  import { adresse, gestellt, leseFrage } from "./verbindung/frage.js";
+  import { anfang, holeReisezeiten, schreite, tageStand } from "./verbindung/rechnung.js";
+  import { antwortSatz, grundlage, TAGE_WORT } from "./verbindung/saetze.js";
+
+  /**
+   * Reise: „Wann fahre ich am besten los?“ Die Frage steht in der Adresse; steht dort Start und Ziel, rechnet die Seite
+   * sofort. Der Server fährt jede Abfahrt an jedem aufgezeichneten Tag nach (GET /reise/zeiten), die Seite fasst das je
+   * Zug zusammen und nennt die verlässlichste Abfahrt.
+   */
+
+  // Als Text, damit eine Änderung an anderer Stelle der Adresse keine neue Rechnung auslöst
+  const schluessel = $derived(JSON.stringify(leseFrage(weg.frage)));
+  const frage = $derived(JSON.parse(schluessel));
+  // Zählt hoch, wenn dieselbe Frage noch einmal gerechnet werden soll
+  let versuch = $state(0);
+  let lauf = $state({ zustand: "leer" });
+
+  $effect(() => {
+    const f = JSON.parse(schluessel);
+    versuch;
+    if (!gestellt(f)) {
+      lauf = { zustand: "leer" };
+      return;
+    }
+    // Eine neue Frage bricht die alte ab; auf dem Server rechnet sie weiter und landet im Zwischenspeicher
+    const steuerung = new AbortController();
+    let stand = anfang();
+    lauf = { zustand: "rechnet", stand };
+    holeReisezeiten(adresse(f), {
+      signal: steuerung.signal,
+      melde: (s) => {
+        stand = schreite(stand, s);
+        if (!steuerung.signal.aborted) lauf = { zustand: "rechnet", stand };
+      },
+    }).then(
+      (antwort) => {
+        if (steuerung.signal.aborted) return;
+        const zeilen = abfahrten(antwort);
+        lauf = { zustand: "fertig", antwort, zeilen, achse: achse(zeilen), satz: antwortSatz(zeilen, antwort, f) };
+      },
+      (e) => {
+        if (e.name !== "AbortError" && !steuerung.signal.aborted) lauf = { zustand: "fehler", fehler: e };
+      },
+    );
+    return () => steuerung.abort();
+  });
+
+  function stelle(neu) {
+    if (JSON.stringify(leseFrage(adresse(neu))) === schluessel) versuch++;
+    else geh(pfad("verbindung", adresse(neu)));
+  }
+
+  const tageWort = (art) => (TAGE_WORT[art] ?? TAGE_WORT.alle)[1];
+  // Den Hinweis auf zu wenige Tage sagt die Überschrift schon
+  const hinweise = (d) => (d.satz.art === "wenige" ? [] : d.antwort.hinweise ?? []);
+  // Was Vorleser hören: dass gerechnet wird und dann die Antwort, nicht jede Zeile des Bildes
+  const ansage = $derived(lauf.zustand === "rechnet" ? "Die Auskunft fährt die Abfahrten nach." : lauf.zustand === "fertig" ? lauf.satz.teile.map(([t]) => t).join("") : "");
+
+  $effect(() => {
+    document.title = gestellt(frage) ? `${frage.von} nach ${frage.nach}: wann am besten losfahren | oepnv.net` : "Wann fahre ich am besten los? | oepnv.net";
+  });
+</script>
+
+<div class="reise">
+  <h1>Wann fahre ich am besten los?</h1>
+  <Frage {frage} onfrage={stelle} />
+
+  <p class="ansage" aria-live="polite">{ansage}</p>
+  <div class="antwort">
+    {#if lauf.zustand === "rechnet"}
+      {@const t = tageStand(lauf.stand)}
+      <div class="lauf-anzeige">
+        <Ladelinie name="Die Auskunft fährt die Abfahrten nach" anteil={lauf.stand.anteil ?? undefined} />
+        <p class="leise">
+          {#if t.alle}{t.fertig} von {t.alle} {tageWort(frage.tage)} nachgefahren{:else}Start und Ziel werden gesucht{/if}
+        </p>
+      </div>
+    {:else if lauf.zustand === "fehler"}
+      <Leer titel={lauf.fehler.message} fehler>
+        {#snippet aktion()}<Knopf art="zweit" onclick={() => versuch++}>Erneut versuchen</Knopf>{/snippet}
+      </Leer>
+    {:else if lauf.zustand === "fertig"}
+      {@const d = lauf}
+      <h2>{#each d.satz.teile as [text, stufe]}{#if stufe}<span class={stufe}>{text}</span>{:else}{text}{/if}{/each}</h2>
+      {#if d.satz.art === "keine"}
+        <p class="lesen">Oben eine andere Uhrzeit, andere Tage oder andere Orte wählen.</p>
+      {:else}
+        <p class="lesen">{grundlage(d.antwort)}</p>
+        {#each hinweise(d) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
+        <div class="bild">
+          <Abfahrten zeilen={d.zeilen} achse={d.achse} beste={d.satz.beste} tagesart={d.antwort.tagesart} />
+        </div>
+      {/if}
+    {/if}
+  </div>
+</div>
+
+<style>
+  .reise > h1 { margin-bottom: var(--a-5); }
+  .antwort { margin-top: var(--a-7); max-width: 880px; }
+  .antwort > :global(* + *) { margin-top: var(--a-4); }
+  .antwort > .bild { margin-top: var(--a-6); }
+  h2 { font-size: clamp(22px, 1.4vw + 14px, 28px); line-height: 1.2; max-width: 24em; }
+  .ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lauf-anzeige { display: grid; gap: var(--a-2); max-width: 440px; }
+  .lauf-anzeige p { font-size: var(--t-klein); }
+  @media (max-width: 860px) {
+    .antwort { margin-top: var(--a-6); }
+  }
+</style>
