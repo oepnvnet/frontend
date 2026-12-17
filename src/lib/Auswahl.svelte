@@ -91,11 +91,9 @@
         onwahl={(w) => setze({ je: [w, ...auswahl.je.slice(1)].filter(Boolean).join(",") })} /></div>
     {/if}
     <Knopf art="zweit" symbol="filter" aria-haspopup="dialog" onclick={() => (filterOffen = true)}>Filter</Knopf>
-  </div>
-
-  <div class="gewaehlt" aria-label="Gewählt">
+    <!-- Was von der Vorgabe abweicht, steht in derselben Zeile: ohne Wahl bleibt kein leerer Streifen -->
     {#each gewaehlt as g (g.schluessel)}
-      <Knopf art="text" symbol="zu" aria-label="{g.text} entfernen" onclick={() => setze(g.weg(weg.frage))}>{g.text}</Knopf>
+      <span class="gewaehlt"><Knopf art="text" symbol="zu" aria-label="{g.text} entfernen" onclick={() => setze(g.weg(weg.frage))}>{g.text}</Knopf></span>
     {/each}
   </div>
 </div>
@@ -137,13 +135,12 @@
   .suche { flex: 1 1 320px; min-width: 0; max-width: 480px; }
   .zeit { flex: 0 1 200px; min-width: 0; }
   .je { flex: 0 1 220px; min-width: 0; }
-  /* Die Zeile mit der Wahl hat immer ihre Höhe, auch leer: Erscheint etwas darin, springt darunter nichts */
-  .gewaehlt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a-3); min-height: var(--h); margin: var(--a-2) 0 0 -6px; }
-  .gewaehlt :global(.knopf) { color: var(--tinte-2); text-decoration: none; }
+  .gewaehlt :global(.knopf) { color: var(--tinte-2); text-decoration: none; padding: 0 var(--a-2); }
   .gruppe { display: grid; gap: var(--a-2); }
   .name { font-size: var(--t-klein); line-height: 20px; font-weight: 500; color: var(--tinte-2); }
   @media (max-width: 640px) {
     .suche { flex-basis: 100%; max-width: none; }
-    .zeit, .je { flex: 1 1 0; }
+    /* Zeitraum und Aufteilung behalten genug Breite für ihren Text; Filter rückt sonst in die nächste Zeile */
+    .zeit, .je { flex: 1 1 140px; }
   }
 </style>
