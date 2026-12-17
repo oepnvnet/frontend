@@ -6,7 +6,7 @@ import { zahl } from "../../lib/zeit.js";
 import { linienName } from "../linie/linie.js";
 
 /** Unter so vielen Halten mit Echtzeit sagt die Pünktlichkeit einer Linie an einem Halt nichts. */
-export const MIN_ECHTZEIT = 10;
+export const MIN_ECHTZEIT = 5;
 
 /** Die Frage an /erkunden/verbindungen für einen Halt an einem Tag; mit `dimension` die an /erkunden/linien. */
 export const linienfrage = (halt, tag, dimension) => ({ von: tag, bis: tag, toleranz_min: 5, filter: [{ dimension: "bahnhof", operator: "ist", werte: [halt] }],
@@ -15,7 +15,7 @@ export const linienfrage = (halt, tag, dimension) => ({ von: tag, bis: tag, tole
 /**
  * Die Linien für die Balkenliste: { zeilen, satz }. v: Antwort von /erkunden/verbindungen (ihre Folge gilt: Züge vor Bus
  * und Tram, darin die mit den meisten Fahrten zuerst). z: Antwort von /erkunden/linien mit der Zahl der Halte mit
- * Echtzeit; eine Linie mit weniger als MIN_ECHTZEIT davon steht ohne Balken da. Linien ohne Fahrt an dem Tag fehlen.
+ * Echtzeit; eine Linie mit weniger als MIN_ECHTZEIT davon steht ohne Balken am Ende. Linien ohne Fahrt an dem Tag fehlen.
  * Tragen zwei Linien denselben kurzen Namen, steht ihr Betreiber dabei.
  */
 export function linienAmHalt(v, z) {
@@ -29,6 +29,8 @@ export function linienAmHalt(v, z) {
     ...(genug(l) ? { wert: l.puenktlichkeit, text: prozent(l.puenktlichkeit), stufe: stufe(l.puenktlichkeit) } : { wert: 0, text: "kaum Echtzeit" }),
     href: pfad("linie", l.linie),
   }));
+  // Linien mit genug Echtzeit zuerst, in der Folge des Servers; die übrigen danach
+  zeilen.sort((a, b) => (a.stufe ? 0 : 1) - (b.stufe ? 0 : 1));
   if (!zeilen.length) return { zeilen, satz: "" };
   const schlecht = mit.filter(genug).sort((a, b) => a.puenktlichkeit - b.puenktlichkeit)[0];
   const satz = `${zeilen.length === 1 ? "Eine Linie hielt" : `${zahl(zeilen.length)} Linien hielten`} hier, Züge zuerst.` +
