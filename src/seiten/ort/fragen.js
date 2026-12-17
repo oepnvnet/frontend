@@ -2,7 +2,7 @@
 
 import { tag as heute } from "../../lib/zeit.js";
 import { anschlussSatz, anschlussText, punkte } from "./anschluss.js";
-import { kopf, ortsfrage, tagMitten } from "./kopf.js";
+import { bahnhoefe, kopf, ortsfrage, tagMitten } from "./kopf.js";
 import { bahnsteige, stundenDesTags, zugangSatz } from "./zugang.js";
 
 // Eine Antwort 400 heißt hier: für diesen Ort gibt es das nicht (keine Zugankünfte, kein Bahnhof der DB). Dann fehlt der Teil.
@@ -11,14 +11,23 @@ const ohneEingabefehler = (e) => {
   throw e;
 };
 
-/** Der Ort an einem Tag. Ohne Halte fragt sie nach, ob es den Ort überhaupt gibt (bekannt). */
+/**
+ * Der Ort an einem Tag: zuerst als Stadt oder Gemeinde (dorthin führt die Karte), sonst als Bahnhof (dorthin führt
+ * die Suche). Eine Stadt bringt ihre Bahnhöfe mit (`bahnhoefe`). Ohne Halte fragt sie nach, ob es den Ort überhaupt
+ * gibt (bekannt).
+ */
 export async function holeOrt(lies, ort, tag) {
+  const s = await lies("/erkunden/abfrage", ortsfrage(ort, tag, "gemeinde"));
+  const ks = kopf(s, ort, tag);
+  if (!ks.leer) return { tag, d: s, k: ks, stadt: true, bahnhoefe: bahnhoefe(s) };
   const d = await lies("/erkunden/abfrage", ortsfrage(ort, tag));
   const k = kopf(d, ort, tag);
-  if (!k.leer) return { tag, d, k };
+  if (!k.leer) return { tag, d, k, stadt: false, bahnhoefe: [ort] };
   const gestern = heute(-1);
-  const w = await lies("/editor/werte", { dimension: "bahnhof", suche: ort, frage: { von: gestern, bis: gestern } }).catch(() => null);
-  return { tag, d, k, bekannt: !!w?.werte?.some((x) => x.wert === ort) };
+  const gibt = (dimension) => lies("/editor/werte", { dimension, suche: ort, frage: { von: gestern, bis: gestern } })
+    .then((w) => !!w?.werte?.some((x) => x.wert === ort), () => false);
+  const [alsStadt, alsBahnhof] = await Promise.all([gibt("gemeinde"), gibt("bahnhof")]);
+  return { tag, d, k, stadt: alsStadt, bahnhoefe: [], bekannt: alsStadt || alsBahnhof };
 }
 
 /** Aufzüge, Rolltreppen und Bahnsteige: { tag, satz, zeilen, hinweis }. */

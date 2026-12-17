@@ -2,6 +2,7 @@
 // (/erkunden/orte). Alle Anteile beziehen sich auf die Halte mit Echtzeit, wie die Pünktlichkeit des Servers.
 
 import { csv } from "../../lib/daten.js";
+import { pfad } from "../../lib/weg.svelte.js";
 
 /** Bis zu so vielen Minuten Verspätung zählt ein Halt als pünktlich. */
 export const TOLERANZ = 5;
@@ -123,3 +124,6 @@ export function achse(orte) {
   if (!werte.length) return { von: 78, bis: 98 };
   return { von: Math.max(0, Math.min(78, Math.min(...werte) - 1)), bis: Math.min(100, Math.max(98, Math.max(...werte) + 1)) };
 }
+
+/** Wohin die Wahl eines Orts auf Karte und Verteilung führt: zur Stadt selbst, nicht zu ihrem größten Bahnhof. */
+export const ortAdresse = (ort, tag) => pfad("ort", ort.name, { tag });

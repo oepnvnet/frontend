@@ -7,15 +7,36 @@ import { tagImSatz, vonZehn, zahl } from "../../lib/zeit.js";
 /** Gattungen, die auf Gleisen der Bahn fahren: nur dann gibt es Bahnsteige, Aufzüge zum Gleis und Anschlüsse. */
 const BAHN = new Set(["ICE", "IC", "EC", "Railjet", "Nachtzug", "FlixTrain", "Fernzug sonstige", "S-Bahn", "RE", "RB", "Regionalzug sonstige"]);
 
-/** Die Frage an /erkunden/abfrage für einen Ort an einem Tag. */
-export function ortsfrage(ort, tag) {
+/** So viele Bahnhöfe einer Stadt stehen zur Wahl für die Tafel, die mit den meisten Halten zuerst. */
+export const BAHNHOEFE = 8;
+
+/**
+ * Die Frage an /erkunden/abfrage für einen Ort an einem Tag. art "bahnhof" fragt eine Station, "gemeinde" eine Stadt
+ * oder Gemeinde; dann kommen ihre Bahnhöfe mit, damit die Tafel einen davon zeigen kann.
+ */
+export function ortsfrage(ort, tag, art = "bahnhof") {
+  const listen = [{ dimension: "gattung", anzahl: 20, reihenfolge: "meiste" }];
+  if (art === "gemeinde") listen.push({ dimension: "bahnhof", anzahl: BAHNHOEFE, reihenfolge: "meiste" });
   return {
     kennzahl: "puenktlichkeit", von: tag, bis: tag, verlauf: true,
-    filter: [{ dimension: "bahnhof", operator: "ist", werte: [ort] }],
+    filter: [{ dimension: art, operator: "ist", werte: [ort] }],
     kacheln: ["puenktlichkeit", "ausfall", "mittel"],
-    listen: [{ dimension: "gattung", anzahl: 20, reihenfolge: "meiste" }],
+    listen,
   };
 }
+
+/** Die Bahnhöfe einer Stadt aus der Antwort, die mit den meisten Halten zuerst. */
+export const bahnhoefe = (d) =>
+  (d?.listen?.find((l) => l.dimension === "bahnhof")?.eintraege ?? []).filter((e) => e.halte > 0).sort((a, b) => b.halte - a.halte).map((e) => e.wert);
+
+const HAUPT = /(^|\s)(Hbf|Hauptbahnhof)(\s|$)/;
+
+/**
+ * Welcher Bahnhof der Stadt auf der Tafel steht: der aus der Adresse, wenn es ihn gibt, sonst der Hauptbahnhof,
+ * sonst der größte. Der größte ist in großen Städten oft ein Knoten der Straßenbahn ohne Züge.
+ */
+export const tafelHalt = (liste, gewuenscht) =>
+  liste.includes(gewuenscht) ? gewuenscht : liste.find((b) => HAUPT.test(b)) ?? liste[0] ?? "";
 
 const kachel = (d, k) => d?.kacheln?.find((x) => x.kennzahl === k)?.wert ?? null;
 

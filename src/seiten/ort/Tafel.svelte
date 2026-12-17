@@ -11,7 +11,7 @@
   let { ort, tag, erste, art, verkehr, lies } = $props();
 
   const wahl = $derived({ ort, art, verkehr });
-  const marke = (s) => `${tag}|${art}|${verkehr}|${s}`;
+  const marke = (s) => `${ort}|${tag}|${art}|${verkehr}|${s}`;
 
   // Stunden, die jemand ganz sehen will, und was dafür nachgeladen wurde
   let voll = $state({});

@@ -3,9 +3,9 @@
   import Laden from "../lib/Laden.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
   import { hole, holeEinmal } from "../lib/daten.js";
-  import { geh, pfad, setze, weg } from "../lib/weg.svelte.js";
+  import { geh, setze, weg } from "../lib/weg.svelte.js";
   import { gewaehlterTag, tag, tagImSatz } from "../lib/zeit.js";
-  import { achse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
+  import { achse, ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
   import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf } from "./ueberblick/saetze.js";
 
   /**
@@ -42,7 +42,7 @@
     };
   }
 
-  const zumOrt = (ort) => geh(pfad("ort", ort.bahnhof, { tag: weg.frage.tag }));
+  const zumOrt = (ort) => geh(ortAdresse(ort, weg.frage.tag));
 </script>
 
 <div class="ueberblick">
@@ -55,7 +55,7 @@
         <div class="links">
           {#if d.heute}
             <Leer titel={leer.titel}>
-              {#snippet aktion()}<Knopf art="zweit" onclick={() => setze({ tag: "" })}>Gestern ansehen</Knopf>{/snippet}
+              {#snippet aktion()}<Knopf onclick={() => setze({ tag: "" })}>Gestern ansehen</Knopf>{/snippet}
             </Leer>
           {:else if leer.text}
             <Leer titel={leer.titel}>{leer.text}</Leer>

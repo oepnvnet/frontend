@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achse, orteAuswerten, stundenAusPivot, tagAuswerten, teile } from "./auswertung.js";
+import { achse, ortAdresse, orteAuswerten, stundenAusPivot, tagAuswerten, teile } from "./auswertung.js";
 import { ORTE, PIVOT_15, PIVOT_5 } from "./beispiel.js";
 
 const ohneStunde = (text, stunde) => text.split("\n").filter((z) => !z.startsWith(stunde)).join("\n");
@@ -99,5 +99,13 @@ describe("achse", () => {
     expect(achse(orte)).toEqual({ von: 40, bis: 98 });
     expect(achse(orte.filter((o) => o.name !== "Ulm"))).toEqual({ von: 78, bis: 98 });
     expect(achse([{ anteil: 99.6 }])).toEqual({ von: 78, bis: 100 });
+  });
+});
+
+describe("ortAdresse", () => {
+  it("führt zur Stadt, nicht zu ihrem größten Bahnhof", () => {
+    const ort = { name: "Frankfurt am Main", bahnhof: "Frankfurt (Main) Hbf" };
+    expect(ortAdresse(ort, "2026-12-15")).toBe("/ort/Frankfurt%20am%20Main?tag=2026-12-15");
+    expect(ortAdresse(ort)).toBe("/ort/Frankfurt%20am%20Main");
   });
 });

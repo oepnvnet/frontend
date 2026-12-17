@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ersteStunde, kopf, ortsfrage, stunden, stundeInDeutschland } from "./kopf.js";
+import { bahnhoefe, ersteStunde, kopf, ortsfrage, stunden, stundeInDeutschland, tafelHalt } from "./kopf.js";
 
 const nachts = new Date("2026-12-17T02:00:00Z"); // gestern ist der 16.
 
@@ -29,6 +29,25 @@ describe("kopf", () => {
     const f = ortsfrage("Köln Hbf", "2026-12-16");
     expect(f).toMatchObject({ von: "2026-12-16", bis: "2026-12-16", verlauf: true });
     expect(f.filter).toEqual([{ dimension: "bahnhof", operator: "ist", werte: ["Köln Hbf"] }]);
+  });
+
+  it("fragt eine Stadt mit ihren Bahnhöfen", () => {
+    const f = ortsfrage("Köln", "2026-12-16", "gemeinde");
+    expect(f.filter).toEqual([{ dimension: "gemeinde", operator: "ist", werte: ["Köln"] }]);
+    expect(f.listen.map((l) => l.dimension)).toEqual(["gattung", "bahnhof"]);
+    expect(ortsfrage("Köln Hbf", "2026-12-16").listen.map((l) => l.dimension)).toEqual(["gattung"]);
+  });
+
+  it("nimmt für die Tafel den gewünschten Bahnhof der Stadt, sonst den größten", () => {
+    const d = { listen: [{ dimension: "bahnhof", eintraege: [{ wert: "Köln Messe/Deutz", halte: 900 }, { wert: "Köln Hbf", halte: 1258 }, { wert: "Köln West", halte: 0 }] }] };
+    const liste = bahnhoefe(d);
+    expect(liste).toEqual(["Köln Hbf", "Köln Messe/Deutz"]);
+    expect(tafelHalt(liste, "Köln Messe/Deutz")).toBe("Köln Messe/Deutz");
+    expect(tafelHalt(liste, "Bonn Hbf")).toBe("Köln Hbf");
+    expect(tafelHalt(liste, undefined)).toBe("Köln Hbf");
+    expect(tafelHalt([], "x")).toBe("");
+    expect(tafelHalt(["Köln Neumarkt", "Köln Hbf"], undefined)).toBe("Köln Hbf");
+    expect(tafelHalt(["Bebra", "Bebra Bahnhofstraße"], undefined)).toBe("Bebra");
   });
 
   it("baut die Überschrift aus dem Anteil und dem Tag", () => {
