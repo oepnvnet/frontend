@@ -8,7 +8,7 @@
   import Linien from "./ueberblick/Linien.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import { ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
-  import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.js";
+  import { satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.js";
 
   /**
    * Überblick über einen Tag in Deutschland: wie viele Halte pünktlich waren, woraus sich der Tag zusammensetzt,
@@ -76,7 +76,6 @@
         </div>
       {:else}
         {@const satz = satzTag(d.anteil, d.fenster ? "In den letzten 24 Stunden" : tagImSatz(d.tag), { heute: d.heute })}
-        {@const echtzeit = satzEchtzeit(d.mit, d.halte)}
         {@const mittel = satzMittel(d.mittel)}
         {@const verlauf = satzVerlauf(d.verlauf, d.anteil, { heute: d.heute, fenster: d.fenster })}
         {@const orte = d.orte.fehler ? [] : d.orte}
@@ -104,7 +103,7 @@
           <Linien t={d.tag} heute={d.heute || d.fenster} mitTag={tagGewaehlt(weg.frage)} />
           <SoGerechnet>
             <p>Pünktlich heißt: höchstens {TOLERANZ} Minuten später als im Fahrplan. Fällt ein Halt aus, zählt er als unpünktlich.</p>
-            <p>{#if echtzeit.alle}Gezählt sind die {echtzeit.mit} von {echtzeit.alle} Halten, für die Bus- und Bahnunternehmen die tatsächliche Zeit gemeldet haben.{:else}Für alle {echtzeit.mit} Halte haben die Bus- und Bahnunternehmen die tatsächliche Zeit gemeldet.{/if}</p>
+            <p>Gezählt sind die Halte, für die Bus- und Bahnunternehmen die tatsächliche Zeit gemeldet haben.</p>
             <p>Auf der Karte stehen die Städte und Gemeinden mit dem meisten Verkehr, jede in der Farbe ihrer Pünktlichkeit.</p>
           </SoGerechnet>
         </div>

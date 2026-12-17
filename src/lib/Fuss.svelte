@@ -4,7 +4,6 @@
   import Bahnhofsuhr from "./Bahnhofsuhr.svelte";
   import { hole } from "./daten.js";
   import { weg } from "./weg.svelte.js";
-  import { zahl } from "./zeit.js";
 
   /**
    * Der Fuß jeder Seite: die Seiten als Halte einer Linie bis zur Bahnhofsuhr (Linie aus @oepnvnet/style), darunter drei
@@ -55,11 +54,7 @@
           <p>
             <b class="zaehler"><Zaehler wert={antwort.zeilen_gesamt} rate={Math.max(0, antwort.zeilen_je_s ?? 0)} zeit={empfangen - Math.max(0, antwort.alter_s ?? 0) * 1000} /></b>
             Angaben{stand.seit ? ` seit dem ${stand.seit}` : ""}: Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder.
-            {#if stand.jeSekunde > 0}Jede Sekunde kommen gerade {zahl(stand.jeSekunde)} dazu.{/if}
           </p>
-          {#if stand.halte > 0}
-            <p>Darunter sind {zahl(stand.halte)} Halte von Bussen und Bahnen.</p>
-          {/if}
         {:else if fehlt}
           <p>Wie viel gesammelt ist, lässt sich gerade nicht laden.</p>
         {/if}

@@ -29,7 +29,7 @@ describe("Linien am Halt", () => {
       ["52 (HLB Hessenbus)", `84${P}`, "zaeh"], ["52 (KVG Bus)", `91${P}`, "gut"], ["10", "zu wenig Daten", undefined],
     ]);
     expect(zeilen[0].href).toBe("/linie/RT1%20%C2%B7%20KVG%20Tram");
-    expect(satz).toBe(`5 Linien hielten hier. Am wenigsten pünktlich war RE98 mit 70${P}.`);
+    expect(satz).toBe(`Am wenigsten pünktlich war RE98 mit 70${P}.`);
     expect(linienAmHalt({ linien: [] }, null)).toEqual({ zeilen: [], satz: "" });
   });
 

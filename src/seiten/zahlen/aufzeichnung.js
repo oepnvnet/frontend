@@ -1,7 +1,7 @@
 // Der Kopf der Zahlenseite: wie groß die Aufzeichnung ist, und der Zähler, der mit der gemessenen Rate weiterläuft.
 // Antworten: GET /start/zahlen (Stand mit alter_s) und GET /start/live (frische Zählung).
 
-import { gross, tag, zahl } from "../../lib/zeit.js";
+import { tag } from "../../lib/zeit.js";
 import { datum } from "./text.js";
 
 /**
@@ -25,24 +25,11 @@ export function basisNachLive(live, uhr, gezeigt) {
   return { zeilen: Math.max(live.zeilen_gesamt, gezeigt), rate: Math.max(0, live.zeilen_je_s || 0), t0: uhr };
 }
 
-/** Die Rate im Satz, gerundet, damit sie nicht zappelt: 536 → „540“, 118,8 → „120“, 12,4 → „12“. */
-export function ungefaehr(rate) {
-  if (!(rate > 0)) return "";
-  if (rate >= 100) return zahl(Math.round(rate / 10) * 10);
-  return zahl(Math.max(1, Math.round(rate)));
-}
-
 /**
- * Der Kopf als Teile: { seit, satz }. `seit`: der erste Tag der Aufzeichnung („6. Oktober“).
- * `satz`: [text, fett]-Paare für den Satz unter der Überschrift. `rate` ist die aktuelle Rate je Sekunde.
+ * Der Kopf als Teile: { seit, satz }. `seit`: der erste Tag der Aufzeichnung („6. Oktober“). `satz`: was der Zähler
+ * zählt, als [text, fett]-Paare. Rate und Zahl der Halte stehen nicht da: damit kann niemand etwas anfangen.
  */
-export function kopf(stand, rate, jetzt = new Date()) {
+export function kopf(stand, jetzt = new Date()) {
   const seit = datum(tag(0, new Date(stand.aufzeichnung_ab)), jetzt);
-  const satz = [];
-  const r = ungefaehr(rate);
-  satz.push(["Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder."]);
-  if (r) satz.push([" Jede Sekunde kommen gerade etwa "], [r, true], [" dazu."]);
-  const halte = stand.tabellen?.find((t) => t.name === "ankunft")?.zeilen;
-  if (halte) satz.push([" Darunter sind "], [gross(halte), true], [" Halte von Bussen und Bahnen."]);
-  return { seit, satz };
+  return { seit, satz: [["Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder."]] };
 }

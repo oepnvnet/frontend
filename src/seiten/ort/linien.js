@@ -2,7 +2,6 @@
 
 import { prozent, stufe } from "@oepnvnet/style";
 import { pfad } from "../../lib/weg.svelte.js";
-import { zahl } from "../../lib/zeit.js";
 import { linienName } from "../linie/linie.js";
 
 /** Unter so vielen Halten mit Echtzeit sagt die Pünktlichkeit einer Linie an einem Halt nichts. */
@@ -33,8 +32,7 @@ export function linienAmHalt(v, z) {
   zeilen.sort((a, b) => (a.stufe ? 0 : 1) - (b.stufe ? 0 : 1));
   if (!zeilen.length) return { zeilen, satz: "" };
   const schlecht = mit.filter(genug).sort((a, b) => a.puenktlichkeit - b.puenktlichkeit)[0];
-  const satz = `${zeilen.length === 1 ? "Eine Linie hielt" : `${zahl(zeilen.length)} Linien hielten`} hier.` +
-    (schlecht && zeilen.length > 2 && schlecht.puenktlichkeit < 90 ? ` Am wenigsten pünktlich war ${linienName(schlecht.linie).kurz} mit ${prozent(schlecht.puenktlichkeit)}.` : "");
+  const satz = schlecht && zeilen.length > 2 && schlecht.puenktlichkeit < 90 ? `Am wenigsten pünktlich war ${linienName(schlecht.linie).kurz} mit ${prozent(schlecht.puenktlichkeit)}.` : "";
   return { zeilen, satz };
 }
 

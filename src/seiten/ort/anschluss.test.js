@@ -42,7 +42,7 @@ describe("anschlussSatz", () => {
 
   it("nennt Zahl, den unsichersten Umstieg und den Puffer", () => {
     const text = anschlussText(KOBLENZ, PUFFER).map(([t]) => t).join("");
-    expect(text).toBe("Gezählt sind 1.318 Umstiege, für die der Fahrplan 4 bis 30 Minuten Zeit lässt. Am seltensten klappte RB26 → RB23 aus Köln Messe/Deutz Bf: 0 von 4 Mal. Plan hier 11 Minuten zum Umsteigen ein: so viel Verspätung hatten 8 von 10 Zügen höchstens.");
+    expect(text).toBe("Am seltensten klappte RB26 → RB23 aus Köln Messe/Deutz Bf: 0 von 4 Mal. Plan hier 11 Minuten zum Umsteigen ein: so viel Verspätung hatten 8 von 10 Zügen höchstens.");
     expect(anschlussText(KOBLENZ, null).map(([t]) => t).join("")).not.toContain("Hier kamen");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basisAus, basisNachLive, kopf, ungefaehr, zaehle } from "./aufzeichnung.js";
+import { basisAus, basisNachLive, kopf, zaehle } from "./aufzeichnung.js";
 import { LIVE, STAND } from "./beispiel.js";
 
 const jetzt = new Date("2026-12-17T10:00:00Z");
@@ -30,28 +30,18 @@ describe("Zähler", () => {
 });
 
 describe("Kopf", () => {
-  it("rundet die Rate, damit sie im Satz ruhig bleibt", () => {
-    expect(ungefaehr(536.18)).toBe("540");
-    expect(ungefaehr(118.8)).toBe("120");
-    expect(ungefaehr(12.4)).toBe("12");
-    expect(ungefaehr(0.3)).toBe("1");
-    expect(ungefaehr(0)).toBe("");
-  });
-
-  it("sagt, was gesammelt ist, und nennt Beginn, Rate und Halte", () => {
-    const k = kopf(STAND, 536.18, jetzt);
+  it("sagt nur, was gesammelt ist, ohne Rate und Zahl der Halte", () => {
+    const k = kopf(STAND, jetzt);
     expect(k.seit).toBe("6. Oktober");
-    expect(text(k.satz)).toBe("Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder. Jede Sekunde kommen gerade etwa 540 dazu. Darunter sind 1,1 Milliarden Halte von Bussen und Bahnen.");
-    expect(k.satz.filter(([, fett]) => fett).map(([t]) => t)).toEqual(["540", "1,1 Milliarden"]);
+    expect(text(k.satz)).toBe("Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder.");
+    expect(k.satz.filter(([, fett]) => fett).map(([t]) => t)).toEqual([]);
   });
 
-  it("nennt das Jahr, wenn die Aufzeichnung in einem früheren begann, und lässt Fehlendes weg", () => {
-    expect(kopf(STAND, 0, new Date("2027-01-05T10:00:00Z")).seit).toBe("6. Oktober 2026");
-    expect(text(kopf({ ...STAND, tabellen: [] }, 0, jetzt).satz)).toBe("Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder.");
-    expect(kopf({ ...STAND, tabellen: [], fahrplan: null }, 0, jetzt).satz).toEqual([["Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder."]]);
+  it("nennt das Jahr, wenn die Aufzeichnung in einem früheren begann", () => {
+    expect(kopf(STAND, new Date("2027-01-05T10:00:00Z")).seit).toBe("6. Oktober 2026");
   });
 
   it("nimmt als Beginn den Tag in deutscher Zeit", () => {
-    expect(kopf({ ...STAND, aufzeichnung_ab: "2026-10-05T23:30:00Z" }, 0, jetzt).seit).toBe("6. Oktober");
+    expect(kopf({ ...STAND, aufzeichnung_ab: "2026-10-05T23:30:00Z" }, jetzt).seit).toBe("6. Oktober");
   });
 });

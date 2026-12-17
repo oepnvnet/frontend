@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { orteAuswerten, tagAuswerten } from "./auswertung.js";
 import { ORTE, PIVOT_15, PIVOT_5 } from "./beispiel.js";
-import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./saetze.js";
+import { satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./saetze.js";
 
 const jetzt = new Date("2026-12-17T10:00:00Z");
 
@@ -22,12 +22,7 @@ describe("satzTag", () => {
   });
 });
 
-describe("satzEchtzeit und satzMittel", () => {
-  it("nennt die Halte mit Echtzeit und alle Halte", () => {
-    expect(satzEchtzeit(13191555, 16125215)).toEqual({ mit: "13,2 Millionen", alle: "16,1 Millionen" });
-    expect(satzEchtzeit(500, 500)).toEqual({ mit: "500", alle: "" });
-  });
-
+describe("satzMittel", () => {
   it("nennt die mittlere Verspätung in Minuten", () => {
     expect(satzMittel(1.883)).toEqual({ vor: "Im Schnitt kamen sie", fett: "1,9 Minuten", nach: "später als geplant." });
     expect(satzMittel(-0.3)).toMatchObject({ fett: "0,3 Minuten", nach: "früher als geplant." });

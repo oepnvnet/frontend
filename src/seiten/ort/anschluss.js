@@ -93,14 +93,14 @@ export function anschlussSatz(d, tagWort) {
  */
 export function anschlussText(d, puffer) {
   const { n } = gesamt(d);
-  const teile = [["Gezählt sind "], [zahl(n), true], [` Umstiege, für die der Fahrplan ${d.umstieg_min} bis ${d.fenster_min} Minuten Zeit lässt.`]];
+  const teile = [];
   const w = (d.wacklig ?? []).find((p) => p.geplant + p.ausfall >= MINDESTENS);
   if (w) {
     const m = w.geplant + w.ausfall;
-    teile.push([" Am seltensten klappte "], [kurz(w), true], [` aus ${w.herkunft}: ${zahl(w.gehalten)} von ${zahl(m)} Mal.`]);
+    teile.push(["Am seltensten klappte "], [kurz(w), true], [` aus ${w.herkunft}: ${zahl(w.gehalten)} von ${zahl(m)} Mal.`]);
   }
   if (puffer?.faelle) {
-    teile.push([" Plan hier "], [`${zahl(puffer.puffer)} Minuten`, true], [` zum Umsteigen ein: so viel Verspätung hatten ${vonZehn(puffer.prozent)} von 10 Zügen höchstens.`]);
+    teile.push([teile.length ? " Plan hier " : "Plan hier "], [`${zahl(puffer.puffer)} Minuten`, true], [` zum Umsteigen ein: so viel Verspätung hatten ${vonZehn(puffer.prozent)} von 10 Zügen höchstens.`]);
   }
   return teile;
 }

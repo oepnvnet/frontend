@@ -1,7 +1,7 @@
 // Die Sätze des Überblicks. Jede Überschrift sagt, was die Daten des Tages zeigen.
 
 import { stufe, stufeVonZehn } from "@oepnvnet/style";
-import { gross, tag, vonZehn, zahl } from "../../lib/zeit.js";
+import { tag, vonZehn, zahl } from "../../lib/zeit.js";
 
 /** „3. Dezember“, aus einem anderen Jahr „3. Dezember 2025“. `mitJahr` erzwingt das Jahr. */
 export function tagLang(t, { jetzt = new Date(), mitJahr = false } = {}) {
@@ -19,11 +19,6 @@ export function satzTag(anteil, tagImSatz, { heute = false } = {}) {
   if (von >= 10) return { vor, zahl: "fast allen", nach: "Halten pünktlich.", stufe: "gut", von: 10 };
   if (von <= 0) return { vor, zahl: "weniger als 1 von 10", nach: "Halten pünktlich.", stufe: "schlecht", von: 0 };
   return { vor, zahl: `${von} von 10`, nach: "Halten pünktlich.", stufe: stufeVonZehn(von), von };
-}
-
-/** Wie viele Halte Echtzeit hatten: { mit, alle } als Text, `alle` fehlt, wenn es alle waren. */
-export function satzEchtzeit(mit, halte) {
-  return mit >= halte ? { mit: gross(halte), alle: "" } : { mit: gross(mit), alle: gross(halte) };
 }
 
 /** Die mittlere Verspätung im Satz: { vor, fett, nach }; null, wenn sie fehlt. */

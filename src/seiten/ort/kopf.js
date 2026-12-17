@@ -61,9 +61,7 @@ export function kopf(d, ort, tag, jetzt = new Date(), { fenster = false } = {}) 
   const satz = [];
   if (mittel != null) satz.push(["Im Schnitt kamen sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später als geplant."]);
   if (ausfall >= 0.5) satz.push([satz.length ? " " : ""], [`${zahl(ausfall, 1)} von 100`, true], [" Halten fielen aus."]);
-  const grundlage = d.mit_echtzeit < 0.9 * d.halte
-    ? `Gezählt sind nur die ${zahl(d.mit_echtzeit)} von ${zahl(d.halte)} Halten, für die die tatsächliche Zeit gemeldet wurde.`
-    : `Gezählt sind ${zahl(d.mit_echtzeit)} Halte, für die die tatsächliche Zeit gemeldet wurde.`;
+  const grundlage = "Gezählt sind nur Halte, für die die tatsächliche Zeit gemeldet wurde.";
   const gattungen = d.listen?.find((l) => l.dimension === "gattung")?.eintraege ?? [];
   return {
     leer: false,

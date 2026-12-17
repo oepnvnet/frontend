@@ -15,7 +15,7 @@
 
   // Der Stand gibt nur den Anfang vor; danach folgt der Zähler den frischen Zählungen (Uhr: Date.now wie im Zähler)
   let basis = $state(untrack(() => basisAus(stand, Date.now())));
-  const k = $derived(kopf(stand, basis.rate));
+  const k = $derived(kopf(stand));
 
   async function auffrischen() {
     if (document.hidden) return;

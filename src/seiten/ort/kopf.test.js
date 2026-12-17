@@ -65,8 +65,8 @@ describe("kopf", () => {
     expect(text(KOBLENZ)).toBe("Im Schnitt kamen sie 3,1 Minuten später als geplant.");
     expect(text(KOELN)).toBe("Im Schnitt kamen sie 4,2 Minuten später als geplant. 2,4 von 100 Halten fielen aus.");
     expect(text(KOELN)).not.toContain("Echtzeit");
-    expect(k(KOBLENZ).grundlage).toBe("Gezählt sind nur die 1.177 von 2.302 Halten, für die die tatsächliche Zeit gemeldet wurde.");
-    expect(k(KOELN).grundlage).toBe("Gezählt sind 1.232 Halte, für die die tatsächliche Zeit gemeldet wurde.");
+    expect(k(KOBLENZ).grundlage).toBe("Gezählt sind nur Halte, für die die tatsächliche Zeit gemeldet wurde.");
+    expect(k(KOELN).grundlage).toBe("Gezählt sind nur Halte, für die die tatsächliche Zeit gemeldet wurde.");
   });
 
   it("weiß, ob am Ort Züge halten", () => {

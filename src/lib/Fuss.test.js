@@ -101,13 +101,13 @@ it("zählt die Einträge ab dem Stand des Servers mit seiner Rate weiter", () =>
 it("sagt in Alltagsworten, was gesammelt ist, woher es kommt und dass der Code offen ist", async () => {
   render(Fuss);
   expect(await screen.findByText(/Angaben seit dem 6\. Oktober 2026: Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder\./)).toBeTruthy();
-  expect(screen.getByText("Darunter sind 1.057.453.825 Halte von Bussen und Bahnen.")).toBeTruthy();
   const text = document.querySelector("footer").textContent.replace(/\s+/g, " ");
   expect(text).toMatch(/DELFI \(Lizenz CC BY 4\.0\)/);
   expect(text).toMatch(/© OpenStreetMap-Mitwirkende \(Lizenz ODbL\)/);
   expect(screen.getByRole("heading", { name: "Offen für alle" })).toBeTruthy();
   expect(text).toMatch(/Jeder darf den Code lesen, prüfen und selbst betreiben \(Lizenz AGPL-3\.0\)/);
-  for (const wort of ["Datenpunkte", "Fassung", "Bausteine", "Quellcode", "Echtzeit", "Der Fahrplan kennt"]) {
+  // Zahlen, mit denen niemand etwas anfangen kann, stehen nicht da
+  for (const wort of ["Datenpunkte", "Fassung", "Bausteine", "Quellcode", "Echtzeit", "Der Fahrplan kennt", "Jede Sekunde", "Darunter sind"]) {
     expect(document.body.textContent).not.toContain(wort);
   }
   // Ein Verweis auf den Code, keine Reihe von Projekten
