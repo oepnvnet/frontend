@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lageSatz, minuteAus, ursachenSatz, uhrzeit, zeitpunkt, zusammen } from "./lage.js";
+import { entstehungZeilen, lageSatz, minuteAus, stundenDesTags, tagFrage, ursachenSatz, ursachenZeilen, uhrzeit, zeitpunkt, zusammen } from "./lage.js";
 
 const text = (teile) => teile.map(([t]) => t).join("");
 
@@ -25,7 +25,8 @@ describe("Lage", () => {
     ] } };
     const z = zusammen(antwort);
     expect(z).toMatchObject({ ankuenfte: 45, ausfaelle: 3, mittel: 2 });
-    expect(text(lageSatz(z, 8 * 60, 30))).toBe("Zwischen 7:45 und 8:15 Uhr gab es 45 Ankünfte von Zügen und S-Bahnen, im Mittel 2,0 Minuten verspätet. 3 Halte fielen aus.");
+    expect(text(lageSatz(z, 8 * 60, 30).kopf)).toBe("Um 08:00 Uhr kamen Züge und S-Bahnen im Mittel 2,0 Minuten zu spät.");
+    expect(text(lageSatz(z, 8 * 60, 30).satz)).toBe("Zwischen 7:45 und 8:15 Uhr kamen 45 an, 3 Halte fielen aus.");
     expect(lageSatz(zusammen({ halte: { features: [] } }), 0)).toBeNull();
   });
 
@@ -35,7 +36,8 @@ describe("Lage", () => {
     expect(zusammen(antwort)).toEqual({ ankuenfte: 12345, ausfaelle: 17, mittel: 1.84, halte: 812 });
     const ohneEchtzeit = zusammen({ summe: { ankuenfte: 3, ausfaelle: 0, mit_echtzeit: 0, mittel_min: null, halte: 2 } });
     expect(ohneEchtzeit.mittel).toBeNull();
-    expect(text(lageSatz(ohneEchtzeit, 8 * 60))).toBe("Zwischen 7:45 und 8:15 Uhr gab es 3 Ankünfte von Zügen und S-Bahnen.");
+    expect(text(lageSatz(ohneEchtzeit, 8 * 60).kopf)).toBe("Um 08:00 Uhr fuhren 3 Züge und S-Bahnen an ihre Halte.");
+    expect(text(lageSatz(ohneEchtzeit, 8 * 60).satz)).toBe("Zwischen 7:45 und 8:15 Uhr kamen 3 an.");
   });
 
   it("nennt den häufigsten Grund des Tages", () => {
@@ -45,5 +47,24 @@ describe("Lage", () => {
     ] };
     expect(ursachenSatz(u, "Gestern")).toBe("Gestern standen meist andere Züge im Weg (52 % der Begründungen der DB). Danach: schon verspätet losgefahren (16 %).");
     expect(ursachenSatz({ nennungen: 0, gruppen: [] }, "Gestern")).toBe("");
+  });
+});
+
+describe("Lage als Bild", () => {
+  it("zeichnet den Tag der Züge und S-Bahnen Stunde für Stunde, alle 24 Stunden", () => {
+    expect(tagFrage("2026-12-16").filter).toEqual([{ dimension: "verkehrsmittel", operator: "ist", werte: ["Zug", "S-Bahn"] }]);
+    const d = { verlauf: [{ wert: "2026-12-16 08", kennzahl: 85, mit_echtzeit: 900 }, { wert: "2026-12-16 09", kennzahl: 90, mit_echtzeit: 0 }] };
+    const s = stundenDesTags(d, "2026-12-16");
+    expect(s).toHaveLength(24);
+    expect(s[8]).toEqual({ zeit: "2026-12-16 08", wert: 85, blass: false });
+    expect(s[9].wert).toBeNull();
+  });
+
+  it("zeigt die Gründe als Rangfolge und die Abschnitte mit dem Halt danach", () => {
+    const u = { gruppen: [{ name: "Schon verspätet losgefahren", anteil: 16 }, { name: "Andere Züge im Weg", anteil: 52.4 }] };
+    expect(ursachenZeilen(u).map((z) => [z.name, z.text])).toEqual([["Andere Züge im Weg", "52\u00a0%"], ["Schon verspätet losgefahren", "16\u00a0%"]]);
+    const e = [{ von: "Köln Messe/Deutz Bf", nach: "Köln Hbf", minuten: 610, faelle: 263 }];
+    expect(entstehungZeilen(e)[0]).toEqual({ name: "Köln Messe/Deutz Bf → Köln Hbf", wert: 610, text: "610 min", href: "/ort/K%C3%B6ln%20Hbf" });
+    expect(entstehungZeilen(null)).toEqual([]);
   });
 });

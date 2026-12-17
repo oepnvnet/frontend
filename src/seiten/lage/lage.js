@@ -1,6 +1,7 @@
 // Lage: wie es zu einem Zeitpunkt im Netz aussah (GET /karte/lage) und warum es an dem Tag hakte (POST /muster/ursachen).
 
 import { prozent } from "@oepnvnet/style";
+import { pfad } from "../../lib/weg.svelte.js";
 import { gross, tag, zahl } from "../../lib/zeit.js";
 
 /** Ohne Zeit in der Adresse: heute jetzt, an anderen Tagen 8 Uhr. Schritte von 5 Minuten. */
@@ -63,15 +64,47 @@ export function fensterText(minute, fensterMin) {
   return `Zwischen ${kurz(minute - halb)} und ${kurz(minute + halb)} Uhr`;
 }
 
-/** Der Satz zum Zeitpunkt in Stücken [Text, fett]; null ohne Ankünfte. fensterMin: wie breit /karte/lage zählt. */
+/**
+ * Was zum Zeitpunkt los war: { kopf, satz } in Stücken [Text, fett]. kopf: die Verspätung im Mittel um diese Uhrzeit,
+ * satz: wie viele ankamen und ausfielen, im Fenster drumherum. null ohne Ankünfte. fensterMin: wie breit /karte/lage zählt.
+ */
 export function lageSatz(z, minute, fensterMin = 30) {
   if (!z.ankuenfte) return null;
-  const teile = [[`${fensterText(minute, fensterMin)} gab es `], [gross(z.ankuenfte), true], [" Ankünfte von Zügen und S-Bahnen"]];
-  if (z.mittel != null) teile.push([", im Mittel "], [`${zahl(Math.max(0, z.mittel), 1)} Minuten`, true], [" verspätet"]);
-  teile.push(["."]);
-  if (z.ausfaelle) teile.push([" "], [gross(z.ausfaelle), true], [z.ausfaelle === 1 ? " Halt fiel aus." : " Halte fielen aus."]);
-  return teile;
+  const um = `Um ${uhrzeit(minute)} Uhr`;
+  const kopf = z.mittel == null
+    ? [[`${um} fuhren `], [`${gross(z.ankuenfte)} Züge und S-Bahnen`, true], [" an ihre Halte."]]
+    : [[`${um} kamen Züge und S-Bahnen im Mittel `], [`${zahl(Math.max(0, z.mittel), 1)} Minuten`, true], [" zu spät."]];
+  const satz = [[`${fensterText(minute, fensterMin)} kamen `], [gross(z.ankuenfte), true], [" an"]];
+  if (z.ausfaelle) satz.push([", "], [gross(z.ausfaelle), true], [z.ausfaelle === 1 ? " Halt fiel aus" : " Halte fielen aus"]);
+  satz.push(["."]);
+  return { kopf, satz };
 }
+
+/** Die Frage nach dem Tag Stunde für Stunde, für Züge und S-Bahnen wie die Lage. */
+export const tagFrage = (t) => ({
+  kennzahl: "puenktlichkeit", toleranz_min: 5, von: t, bis: t, verlauf: true, kacheln: ["puenktlichkeit"], listen: [],
+  filter: [{ dimension: "verkehrsmittel", operator: "ist", werte: ["Zug", "S-Bahn"] }],
+});
+
+/** Die Stunden des Tags für den Verlauf: [{ zeit: "2026-12-16 08", wert, blass }], alle 24, ohne Daten mit wert null. */
+export function stundenDesTags(d, t) {
+  const je = new Map((d?.verlauf ?? []).map((v) => [String(v.wert).slice(0, 13), v]));
+  return Array.from({ length: 24 }, (_, h) => {
+    const zeit = `${t} ${String(h).padStart(2, "0")}`;
+    const v = je.get(zeit);
+    return { zeit, wert: v?.mit_echtzeit > 0 ? v.kennzahl : null, blass: !!v?.wenig_daten };
+  });
+}
+
+/** Die Gründe des Tages für die Balkenliste, der häufigste zuerst: [{ name, wert, text }]. */
+export const ursachenZeilen = (u, anzahl = 6) =>
+  [...(u?.gruppen ?? [])].sort((a, b) => b.anteil - a.anteil).slice(0, anzahl).map((g) => ({ name: g.name, wert: g.anteil, text: prozent(g.anteil) }));
+
+/** Die Abschnitte, auf denen am meisten Verspätung dazukam: [{ name: "A → B", wert, text, href }], href: der Halt danach. */
+export const entstehungZeilen = (e, anzahl = 8) =>
+  (Array.isArray(e) ? e : []).slice(0, anzahl).map((x) => ({
+    name: `${x.von} → ${x.nach}`, wert: x.minuten, text: `${zahl(x.minuten)} min`, href: pfad("ort", x.nach),
+  }));
 
 /** Der Satz zu den Ursachen des Tages: der häufigste Grund und sein Anteil. tagImSatz: „Gestern“, „Am 3. Dezember“. */
 export function ursachenSatz(u, tagImSatz) {
