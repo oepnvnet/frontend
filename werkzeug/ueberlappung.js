@@ -21,6 +21,8 @@ function befunde() {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const s = getComputedStyle(e);
       if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0 || e.hidden) return false;
+      // Der Inhalt eines geschlossenen <details> wird nicht gezeichnet, nur seine Zusammenfassung
+      if (e.parentElement?.tagName === "DETAILS" && !e.parentElement.open && e.tagName !== "SUMMARY") return false;
     }
     return true;
   };
