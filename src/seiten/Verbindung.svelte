@@ -2,6 +2,7 @@
   import { Hinweis, Knopf, Ladelinie, Leer } from "@oepnvnet/style";
   import { geh, pfad, weg } from "../lib/weg.svelte.js";
   import Abfahrten from "./verbindung/Abfahrten.svelte";
+  import Beispiele from "./verbindung/Beispiele.svelte";
   import Frage from "./verbindung/Frage.svelte";
   import { abfahrten, achse } from "./verbindung/abfahrten.js";
   import { adresse, gestellt, leseFrage, serverFrage } from "./verbindung/frage.js";
@@ -73,7 +74,9 @@
 
   <p class="ansage" aria-live="polite">{ansage}</p>
   <div class="antwort">
-    {#if lauf.zustand === "rechnet"}
+    {#if lauf.zustand === "leer"}
+      <Beispiele />
+    {:else if lauf.zustand === "rechnet"}
       {@const t = tageStand(lauf.stand)}
       <div class="lauf-anzeige">
         <Ladelinie name="Die Auskunft fährt die Abfahrten nach" anteil={lauf.stand.anteil ?? undefined} />
