@@ -52,13 +52,13 @@
 <style>
   /* Unter der Zeile bleibt Platz für eine Meldung an einem Feld; sie liegt dort, ohne etwas zu schieben */
   .frage { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr) auto; gap: var(--a-4);
-    align-items: end; max-width: 1040px; padding-bottom: var(--a-6); }
+    align-items: end; max-width: 1040px; padding-bottom: var(--a-5); }
   /* Beschriftung wie bei Feld und Liste, damit alle Felder auf einer Linie stehen */
   .ort { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a-1); min-width: 0; }
   .name { font-size: var(--t-klein); line-height: 20px; font-weight: 500; color: var(--tinte-2); }
 
   @media (max-width: 860px) {
-    .frage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: var(--a-6); }
+    .frage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: var(--a-4); }
     .frage > :global(:last-child) { justify-self: start; }
   }
   @media (max-width: 560px) {

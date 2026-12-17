@@ -130,22 +130,31 @@ export function listenFrage(dim, vz) {
   return { dimension: dim.schluessel, anzahl: vz?.liste_max ?? 200, reihenfolge: stufen ? "meiste" : "schlechteste", suche: "" };
 }
 
+/** Alltagssprachlicher Name einer Dimension (bis der Server „Gattung“ umbenennt). */
+export const dimLabel = (dim) => (dim?.schluessel === "gattung" ? "Zugart" : dim?.name ?? dim?.schluessel ?? "");
+
+const ZEIT_STUFEN = new Set(["wochentag", "stunde", "tag", "wetter"]);
+const GATTUNG_NAMEN = { "Fernzug sonstige": "andere Fernzüge", "Regionalzug sonstige": "andere Regionalzüge" };
+
 /**
- * Die Zeilen einer Liste aus /erkunden/abfrage für die Balkenliste: { zeilen, ordnung, ohne }. Dimensionen mit festen
- * Stufen (Wochentag, Gattung) stehen in ihrer Folge, andere vom schlechtesten Wert an. Werte mit wenig Daten fehlen
- * (ohne: wie viele), außer bei festen Stufen. Jede Zeile führt weiter (wertZiel).
+ * Die Zeilen einer Liste aus /erkunden/abfrage für die Balkenliste: { zeilen, ordnung, ohne }. Zeit- und Wetterstufen
+ * stehen in ihrer natürlichen Folge, alles andere nach Wert geordnet (bei Pünktlichkeit unpünktlichste zuerst).
+ * Werte mit wenig Daten fehlen (ohne: wie viele), außer bei Zeitstufen. Jede Zeile führt weiter (wertZiel).
  */
 export function listenZeilen(liste, dim, kennzahl, frage = {}) {
   const stufen = dim?.werte === "stufen" ? dim.stufen ?? [] : null;
+  const zeitFolge = stufen && ZEIT_STUFEN.has(dim.schluessel);
   let eintraege = liste?.eintraege ?? [];
-  const ohne = stufen ? 0 : eintraege.filter((e) => e.wenig_daten || e.kennzahl == null).length;
-  if (!stufen) eintraege = eintraege.filter((e) => !e.wenig_daten && e.kennzahl != null);
+  const ohne = zeitFolge ? 0 : eintraege.filter((e) => e.wenig_daten || e.kennzahl == null).length;
+  if (!zeitFolge) eintraege = eintraege.filter((e) => !e.wenig_daten && e.kennzahl != null);
   else eintraege = [...eintraege].sort((a, b) => stufen.indexOf(a.wert) - stufen.indexOf(b.wert));
   const zeilen = eintraege.map((e) => {
     const w = kennzahl === "halte" ? e.halte : e.kennzahl;
-    return { name: e.wert, wert: w ?? 0, text: wertText(kennzahl, w), stufe: kennzahl === "puenktlichkeit" && w != null ? stufe(w) : undefined, href: wertZiel(dim.schluessel, e.wert, frage) };
+    const name = dim.schluessel === "gattung" ? (GATTUNG_NAMEN[e.wert] ?? e.wert) : e.wert;
+    return { name, wert: w ?? 0, text: wertText(kennzahl, w), stufe: kennzahl === "puenktlichkeit" && w != null ? stufe(w) : undefined, href: wertZiel(dim.schluessel, e.wert, frage) };
   });
-  return { zeilen, ordnung: "gegeben", ohne, bis: ["puenktlichkeit", "ausfall", "echtzeitanteil"].includes(kennzahl) ? 100 : null };
+  const ordnung = zeitFolge ? "gegeben" : ["puenktlichkeit", "echtzeitanteil"].includes(kennzahl) ? "aufsteigend" : "absteigend";
+  return { zeilen, ordnung, ohne, bis: ["puenktlichkeit", "ausfall", "echtzeitanteil"].includes(kennzahl) ? 100 : null };
 }
 
 /** Eine Liste als CSV (Semikolon, für Tabellenprogramme mit deutscher Einstellung), mit Kopfzeile. */

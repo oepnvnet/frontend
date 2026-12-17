@@ -76,6 +76,7 @@ export function fahrt(z) {
   const neuesGleis = neu && neu !== gleis ? neu : "";
   const echtzeit = ausfall || z.verspaetung_min != null;
   return {
+    zeit: z.soll.slice(11, 16),
     minute: z.soll.slice(14, 16),
     linie: z.linie,
     ziel: z.richtung,

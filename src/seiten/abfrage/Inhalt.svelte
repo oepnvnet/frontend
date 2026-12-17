@@ -8,6 +8,7 @@
   import { hole, holeEinmal } from "../../lib/daten.js";
   import { weg } from "../../lib/weg.svelte.js";
   import { fenster } from "../../lib/zeit.js";
+  import { dimLabel } from "../erkunden/erkunden.js";
   import {
     abfrage, alsCsv, beispiele, beispielFragen, beispielQuelleICE, beispielQuelleRE, besteLinien, besteSatz, bildJe, csvName,
     gezeichnet, kopfAbfrage, linienFrage, pivotFrage,
@@ -92,13 +93,18 @@
     {@const satz = besteSatz(d)}
     <div class="lauf bild">
       {#if bild?.art === "stunden"}
+        <h2>Stunde für Stunde</h2>
         {#if bild.anteil}<Tagesverlauf werte={bild.werte} />{:else}<Verlauf werte={bild.werte.map((w, h) => w ?? { zeit: String(h).padStart(2, "0"), wert: null })} art="wert" />{/if}
       {:else if bild?.art === "tage"}
+        <h2>Tag für Tag</h2>
         <Verlauf werte={bild.werte} art={bild.anteil ? "anteil" : "wert"} />
       {:else if bild?.art === "liste" && bild.zeilen.length}
-        <Balkenliste zeilen={bild.zeilen} ordnung="gegeben" bis={bild.bis} menge="Werte" anzahl={12} />
+        <h2>Je {(d.dimensionen ?? []).map(dimLabel).join(" und ")}</h2>
+        <Balkenliste zeilen={bild.zeilen} ordnung={bild.ordnung ?? "gegeben"} bis={bild.bis} menge="Werte" anzahl={12} />
       {:else if bild?.art === "tabelle"}
+        <h2>{(d.dimensionen ?? []).map(dimLabel).join(" und ")}</h2>
         <Kreuztabelle zeilen={bild.zeilen} spalten={bild.spalten} werte={bild.werte} ecke={bild.ecke} art={bild.anteil ? "anteil" : "wert"} />
+        {#if bild.werte.some((r) => r.some((c) => c?.blass))}<p class="klein">Blasse Felder stützen sich auf wenige Halte.</p>{/if}
       {/if}
       {#if satz}<p class="lesen">{satz}</p>{/if}
       {#each (d.hinweise ?? []).filter((h) => !h.includes("schraffiert")) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
@@ -155,11 +161,12 @@
   @media (max-width: 640px) { .antwort.lang { min-height: calc(3 * 1.14 * var(--t-aussage)); } }
   .antwort :global(h1) { max-width: 24em; }
   @media (max-width: 1023px) { .antwort { min-height: calc(2 * 1.14 * var(--t-aussage)); } }
-  .bild { max-width: 860px; }
+  .bild { max-width: 880px; }
   .bild :global(h2), .fragen h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+  .klein { font-size: 12px; color: var(--tinte-2); margin-top: var(--a-2); }
   .linien { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-6); }
   .linien > div { display: grid; gap: var(--a-3); align-content: start; }
-  .fragen { margin-top: var(--a-7); max-width: 860px; }
+  .fragen { margin-top: var(--a-7); max-width: 880px; }
   .fragen ul { list-style: none; margin: var(--a-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--a-6); }
   .fragen a { display: grid; gap: 2px; padding: var(--a-3) 0; color: inherit; text-decoration: none; border-top: 1px solid var(--linie); }
   .fragen a b { font-weight: 600; }

@@ -35,7 +35,7 @@
   .kopf { font-size: var(--t-klein); line-height: 16px; color: var(--tinte-2); }
   .kopf .a { grid-column: 2; justify-self: center; }
   .kopf .r { grid-column: 3 / -1; padding-left: 8px; }
-  .zeile { grid-template-rows: minmax(16px, auto) 24px; row-gap: var(--a-1); margin-top: var(--a-1); }
+  .zeile { grid-template-rows: auto 24px; row-gap: var(--a-1); padding: 4px 0; }
   .gleis { grid-column: 1; grid-row: 2; align-self: center; padding-right: var(--a-2); font-weight: 600; line-height: 24px; white-space: nowrap; }
   .steig { grid-column: 2 / -1; grid-row: 2; align-self: center; height: 14px; border-radius: 7px; background: var(--flaeche); }
   .anlage { grid-row: 2; justify-self: center; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; position: relative;

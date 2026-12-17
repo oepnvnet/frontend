@@ -24,7 +24,7 @@
 <div class="wahlzeile tagwahl">
   <Wahl optionen={OPTIONEN} wert={art} name="Tag" onwahl={waehle} />
   <div class="datum">
-    <Datumswahl name="" wert={art === "datum" ? gewaehlt : ""} min={BEGINN} max={tag(0)} platzhalter="Anderer Tag" onwahl={nimmDatum} />
+    <Datumswahl name="" wert={art === "datum" ? gewaehlt : ""} min={BEGINN} max={tag(0)} platzhalter="Datum" onwahl={nimmDatum} />
   </div>
 </div>
 

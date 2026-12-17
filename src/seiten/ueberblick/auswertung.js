@@ -120,18 +120,56 @@ export function verlaufFortlaufend(stunden) {
   return werte.map((w) => ({ ...w, last: w.halte / voll }));
 }
 
+// Rahmen um Deutschland: Orte außerhalb (z. B. Ausland oder falsche Koordinaten) lägen neben der Karte
+const IN_DEUTSCHLAND = (o) => o.lon >= 5.8 && o.lon <= 15.1 && o.lat >= 47.2 && o.lat <= 55.1;
+
+// Verwaltungszusätze wie „(Kreisfreie Stadt Essen)“ oder „(Kreisfreie Stadt)“ gehören nicht in Karte und Rangliste
+const VERWALTUNG = /\s*\(Kreisfreie Stadt[^)]*\)|,\s*Kreisfreie Stadt\b/gi;
+export const ortKurzName = (name) => String(name ?? "").replace(VERWALTUNG, "").trim();
+
+/**
+ * Ob ein Ort ein kaputter Datenstrom statt echten Verkehrs ist (wie Ulm bei fehlerhaften DELFI-Meldungen):
+ * mindestens 10 Orte im Vergleich, die Mitte liegt bei mindestens 80 %, und der Ort fällt um mehr als 25 Punkte
+ * (oder um mehr als 20 Punkte und mindestens 10 Punkte unter den zweitschlechtesten) ab.
+ */
+export function ortGlaubhaft(ort, alle) {
+  if (!ort || !Number.isFinite(ort.anteil)) return false;
+  if (ort.anteil < 20) return false;
+  if (alle.length < 10) return true;
+  const sortiert = alle.map((o) => o.anteil).filter(Number.isFinite).sort((a, b) => a - b);
+  if (sortiert.length < 10) return true;
+  const mitte = sortiert.length % 2 ? sortiert[(sortiert.length - 1) / 2] : (sortiert[sortiert.length / 2 - 1] + sortiert[sortiert.length / 2]) / 2;
+  if (mitte < 80) return true;
+  if (ort.anteil < mitte - 25) return false;
+  const zweit = sortiert[1];
+  if (ort.anteil === sortiert[0] && ort.anteil < mitte - 20 && ort.anteil < zweit - 10) return false;
+  return true;
+}
+
 /**
  * Die Orte für Karte und Rangliste: die mit den meisten Halten zuerst, höchstens `anzahl`.
- * Die zehn größten tragen auf der Karte ihren Namen (gewicht 3), die nächsten fünfzehn sind etwas größer.
- * `bahnhof` ist der Halt mit den meisten Halten im Ort, zu ihm führt die Wahl eines Orts.
+ * Die zehn größten tragen auf der Karte ihren Namen (gewicht 3). Orte außerhalb Deutschlands, „unbekannt“ und
+ * offensichtlich fehlerhafte Datenströme fallen heraus.
+ * `bahnhof` ist der Halt mit den meisten Halten im Ort; `roh` bewahrt den Servernamen für die Adresse.
  */
 export function orteAuswerten(antwort, anzahl = ORTE_ANZAHL) {
-  return (antwort?.orte ?? [])
-    .filter((o) => o.puenktlichkeit != null && Number.isFinite(o.lat) && Number.isFinite(o.lon) && o.mit_echtzeit >= ORTE_MINDESTENS && o.bahnhof)
+  const gueltig = (antwort?.orte ?? [])
+    .filter((o) => o.puenktlichkeit != null && Number.isFinite(o.lat) && Number.isFinite(o.lon) && IN_DEUTSCHLAND(o)
+      && o.mit_echtzeit >= ORTE_MINDESTENS && o.bahnhof && !/^unbekannt$/i.test(String(o.name ?? "").trim()))
     .sort((a, b) => b.halte - a.halte)
     .slice(0, anzahl)
-    .map((o, i) => ({ name: o.name, bahnhof: o.bahnhof, lon: o.lon, lat: o.lat, anteil: o.puenktlichkeit, gewicht: i < 10 ? 3 : i < 25 ? 2 : 1 }));
+    .map((o) => ({
+      name: ortKurzName(o.name),
+      ...(ortKurzName(o.name) !== o.name ? { roh: o.name } : {}),
+      bahnhof: o.bahnhof,
+      lon: o.lon,
+      lat: o.lat,
+      anteil: o.puenktlichkeit,
+    }));
+  return gueltig
+    .filter((o) => ortGlaubhaft(o, gueltig))
+    .map((o, i) => ({ ...o, gewicht: i < 10 ? 3 : i < 25 ? 2 : 1 }));
 }
 
 /** Wohin die Wahl eines Orts auf Karte und Rangliste führt: zur Stadt selbst, nicht zu ihrem größten Bahnhof. */
-export const ortAdresse = (ort, tag) => pfad("ort", ort.name, { tag });
+export const ortAdresse = (ort, tag) => pfad("ort", ort.roh ?? ort.name, { tag });

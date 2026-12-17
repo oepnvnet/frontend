@@ -1,6 +1,7 @@
 <script>
   import { Leer, Rangliste, Verlauf, ZehnPunkte, Zurueck } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
+  import SoGerechnet from "../lib/SoGerechnet.svelte";
   import { holeEinmal } from "../lib/daten.js";
   import { geh, pfad, weg } from "../lib/weg.svelte.js";
   import { zugAuswerten, zugfrage } from "./zug/zug.js";
@@ -32,9 +33,12 @@
           {/if}
           {#if z.halte.length > 1}
             <h2>Wo er pünktlich ist und wo nicht</h2>
-            <Rangliste orte={z.halte} onwahl={(o) => geh(pfad("ort", o.name))} />
+            <Rangliste orte={z.halte} menge="Halte" onwahl={(o) => geh(pfad("ort", o.name))} />
           {/if}
         </div>
+        <SoGerechnet>
+          <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Gezählt sind Halte der letzten vier Wochen, für die die tatsächliche Zeit gemeldet wurde.</p>
+        </SoGerechnet>
       {/if}
     {/snippet}
   </Laden>

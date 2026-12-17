@@ -11,14 +11,14 @@
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 900);
-  const H = 260, L = 44, O = 8, U = 24, R = 8;
+  const H = 264, L = 44, O = 10, U = 44, R = 8;
 
   const alle = $derived(liste.flatMap((l) => l.werte.map((w) => w.anteil)));
-  // Achse von Gitterlinie zu Gitterlinie, alle 5 oder bei großer Spanne alle 10 Prozent
+  // Gleiche Prozentskala wie auf dem Rest der Seite: 60 bis 100 % (oder tiefer, falls eine Stunde darunter liegt)
   const achse = $derived.by(() => {
-    const min = Math.min(...alle), max = Math.max(...alle);
-    const schritt = max - min > 15 ? 10 : 5;
-    return { von: Math.floor((min - 1) / schritt) * schritt, bis: Math.min(100, Math.ceil((max + 1) / schritt) * schritt), schritt };
+    const von = Math.min(60, Math.max(0, Math.floor((Math.min(...alle) - 2) / 10) * 10));
+    const schritt = 100 - von > 40 ? 20 : 10;
+    return { von, bis: 100, schritt };
   });
   const marken = $derived.by(() => {
     const m = [];
@@ -37,10 +37,11 @@
 
 <svg use:messe={(b) => (gemessen = b)} class="bild" viewBox="0 0 {B} {H}" width="100%" role="img" aria-label="Anteil pünktlicher Halte je Stunde: {liste.map((l) => l.name).join(', ')}">
   {#each marken as m}
-    <path class="gitter" d="M{L} {y(m)}H{B}" />
+    <path class="gitter" class:hundert={m === 100} d="M{L} {y(m)}H{B}" />
     <text class="leise" x="0" y={y(m) + 4.5}>{prozent(m)}</text>
   {/each}
-  {#each STUNDEN as h}<text class="leise" x={x(h)} y={H - 4} text-anchor="middle">{h} Uhr</text>{/each}
+  {#each STUNDEN as h}<text class="leise" x={x(h)} y={H - 22} text-anchor="middle">{h} Uhr</text>{/each}
+  {#if achse.von > 0}<text class="klein" x={L} y={H - 4}>Ausschnitt ab {prozent(achse.von)}</text>{/if}
   {#each liste as l, i}
     <path class="linie {KLASSE[i]}" d={pfad(l.werte)}><title>{l.name}</title></path>
   {/each}
@@ -53,12 +54,15 @@
   .bild { display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
   text { font-size: 13px; fill: var(--tinte); }
   text.leise { fill: var(--tinte-2); }
+  text.klein { font-size: 12px; fill: var(--tinte-3); }
   text.name { font-weight: 600; paint-order: stroke; stroke: var(--grund); stroke-width: 3px; stroke-linejoin: round; }
   .gitter { stroke: var(--linie); stroke-width: 1; }
+  .gitter.hundert { stroke: var(--linie-2); stroke-dasharray: 4 4; }
   a:hover text.name { text-decoration: underline; }
   a:focus-visible { outline: 2px solid var(--fokus); }
-  .linie { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  /* Drei Linien ohne Schmuckfarbe: durchgehend, gestrichelt, gepunktet */
+  .linie { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
   .werktag { stroke: var(--tinte); }
-  .freitag { stroke: var(--gelb-2); }
-  .wochenende { stroke: var(--tinte-3); stroke-dasharray: 2 6; }
+  .freitag { stroke: var(--tinte-2); stroke-dasharray: 8 5; }
+  .wochenende { stroke: var(--tinte-3); stroke-dasharray: 2 5; }
 </style>

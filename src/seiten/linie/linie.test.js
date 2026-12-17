@@ -53,7 +53,7 @@ describe("Linie", () => {
     ] };
     const r = richtungen(v);
     expect(r).toHaveLength(1);
-    expect(r[0].halte.map((h) => [h.name, h.text])).toEqual([["Wesel", "+3,0 min"], ["Voerde", "+4,6 min"], ["Dinslaken", "+3,9 min"], ["Duisburg Hbf", "+7,4 min"], ["Klein", "ohne Echtzeit"], ["Umleitung", "+40,0 min"]]);
+    expect(r[0].halte.map((h) => [h.name, h.text])).toEqual([["Wesel", "+3,0 min"], ["Voerde", "+4,6 min"], ["Dinslaken", "+3,9 min"], ["Duisburg Hbf", "+7,4 min"], ["Klein", "keine Meldung"], ["Umleitung", "+40,0 min"]]);
     // Zwei Fahrten über eine Umleitung zählen nicht: grau, nicht im Satz, nicht im Maß der Balken
     expect(r[0].halte[5].stufe).toBeUndefined();
     expect(r[0].bis).toBe(7.4);

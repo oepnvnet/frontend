@@ -75,15 +75,28 @@ describe("teile", () => {
 describe("orteAuswerten", () => {
   const orte = orteAuswerten(ORTE);
 
-  it("nimmt die Orte mit den meisten Halten und genug Echtzeit", () => {
+  it("nimmt die Orte mit den meisten Halten und genug Echtzeit, lässt aber kaputte Datenströme wie Ulm weg", () => {
     expect(orte.map((o) => o.name)).not.toContain("Bad Kreuznach");
-    expect(orte).toHaveLength(13);
+    expect(orte.map((o) => o.name)).not.toContain("Ulm");
+    expect(orte).toHaveLength(12);
     expect(orte[0]).toEqual({ name: "Berlin", bahnhof: "S+U Berlin Hauptbahnhof", lon: 13.369075, lat: 52.525604, anteil: 94.2, gewicht: 3 });
-    expect(orte.at(-1).name).toBe("Ulm");
+  });
+
+  it("bereinigt Verwaltungszusätze im Namen, behält aber den Servernamen für die Adresse, und lässt „unbekannt“ weg", () => {
+    const gemischt = {
+      orte: [
+        { name: "Essen (Kreisfreie Stadt Essen)", bahnhof: "Essen Hbf", lon: 7.01, lat: 51.45, halte: 50000, mit_echtzeit: 45000, puenktlichkeit: 91 },
+        { name: "unbekannt", bahnhof: "X", lon: 10, lat: 51, halte: 40000, mit_echtzeit: 35000, puenktlichkeit: 93 },
+      ],
+    };
+    const aus = orteAuswerten(gemischt);
+    expect(aus).toHaveLength(1);
+    expect(aus[0].name).toBe("Essen");
+    expect(ortAdresse(aus[0])).toBe("/ort/Essen%20(Kreisfreie%20Stadt%20Essen)");
   });
 
   it("gibt den zehn größten einen Namen auf der Karte", () => {
-    expect(orte.map((o) => o.gewicht)).toEqual([3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2, 2]);
+    expect(orte.map((o) => o.gewicht)).toEqual([3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2, 2]);
     expect(orteAuswerten(ORTE, 4).map((o) => o.name)).toEqual(["Berlin", "Hamburg", "München", "Frankfurt am Main"]);
   });
 

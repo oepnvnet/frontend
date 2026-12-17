@@ -78,7 +78,7 @@
 </section>
 
 <style>
-  .beispiele { display: grid; gap: var(--a-2); max-width: 720px; }
+  .beispiele { display: grid; gap: var(--a-2); max-width: 880px; }
   h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; margin-bottom: var(--a-2); }
   /* Jede Strecke eine Zeile zum Tippen: der Name, darunter die Antwort; sie hat ihre Höhe, bevor sie da ist */
   .strecke { display: grid; gap: var(--a-1); min-height: 88px; padding: var(--a-3) var(--a-4); margin: 0 calc(-1 * var(--a-4));

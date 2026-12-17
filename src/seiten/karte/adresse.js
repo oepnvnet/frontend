@@ -7,7 +7,7 @@ export const VERKEHR = [
   { wert: "alle", name: "Alle", klassen: ["zug", "sbahn", "stadtbahn", "bus", "faehre", "sonst"] },
   { wert: "zug", name: "Züge", klassen: ["zug"] },
   { wert: "sbahn", name: "S-Bahn", klassen: ["sbahn"] },
-  { wert: "stadtbahn", name: "Tram und U-Bahn", klassen: ["stadtbahn"] },
+  { wert: "stadtbahn", name: "Tram & U", klassen: ["stadtbahn"] },
   { wert: "bus", name: "Bus", klassen: ["bus", "sonst"] },
 ];
 

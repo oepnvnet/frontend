@@ -67,12 +67,17 @@ describe("Erkunden: Verlauf, Listen, Karte", () => {
     expect(wertZiel("gattung", "ICE", { von: "2026-12-10", bis: "2026-12-16", bundesland: "Hessen" })).toBe("/erkunden?von=2026-12-10&bis=2026-12-16&bundesland=Hessen&gattung=ICE");
   });
 
-  it("ordnet feste Stufen in ihrer Folge und lässt sonst Werte mit wenig Daten weg", () => {
+  it("ordnet Zeitstufen in ihrer Folge, Zugarten nach Wert und lässt Werte mit wenig Daten weg", () => {
     const wochentag = { schluessel: "wochentag", werte: "stufen", stufen: ["Montag", "Dienstag", "Mittwoch"] };
     const l = { eintraege: [{ wert: "Mittwoch", kennzahl: 80, halte: 9 }, { wert: "Montag", kennzahl: 95, halte: 9, wenig_daten: true }] };
     const a = listenZeilen(l, wochentag, "puenktlichkeit");
     expect(a.zeilen.map((z) => [z.name, z.text, z.stufe])).toEqual([["Montag", `95,0${P}`, "gut"], ["Mittwoch", `80,0${P}`, "schlecht"]]);
+    expect(a.ordnung).toBe("gegeben");
     expect(a.bis).toBe(100);
+    const gattung = { schluessel: "gattung", name: "Gattung", werte: "stufen", stufen: ["ICE", "IC", "Fernzug sonstige"] };
+    const g = listenZeilen({ eintraege: [{ wert: "ICE", kennzahl: 75, halte: 90 }, { wert: "Fernzug sonstige", kennzahl: 62, halte: 80 }] }, gattung, "puenktlichkeit");
+    expect(g.ordnung).toBe("aufsteigend");
+    expect(g.zeilen.map((z) => z.name)).toEqual(["ICE", "andere Fernzüge"]);
     const linie = { schluessel: "linie", werte: "liste" };
     const b = listenZeilen({ eintraege: [{ wert: "RE1", kennzahl: 6.1, halte: 900 }, { wert: "RE2", kennzahl: 9, halte: 4, wenig_daten: true }] }, linie, "mittel");
     expect(b.zeilen.map((z) => [z.name, z.text, z.stufe])).toEqual([["RE1", "6,1 min", undefined]]);

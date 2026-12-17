@@ -48,6 +48,7 @@
                   {/if}
                   <p class="lesen">{#if r.length === 1}Nach {jetzt.ziel}:{" "}{/if}{#each jetzt.satz as [t, fett]}{#if fett}<b>{t}</b>{:else}{t}{/if}{/each}</p>
                   <Balkenliste zeilen={jetzt.halte} bis={jetzt.bis} ordnung="gegeben" menge="Halte" anzahl={10} />
+                  {#if jetzt.halte.some((h) => !h.stufe)}<p class="hinweis-grau">Graue Balken: hier hielten weniger als ein Fünftel der Fahrten.</p>{/if}
                 </div>
               {/if}
             {/snippet}
@@ -77,5 +78,6 @@
   .lauf :global(h2) { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
   .strecke { margin-top: var(--a-7); }
   .richtung { max-width: 360px; }
+  .hinweis-grau { font-size: 12px; color: var(--tinte-2); margin-top: var(--a-2); }
   .mehr { margin-left: -6px; }
 </style>

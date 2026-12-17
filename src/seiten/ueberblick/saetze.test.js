@@ -76,10 +76,12 @@ describe("satzVerlauf", () => {
 describe("satzOrte", () => {
   const orte = orteAuswerten(ORTE);
 
-  it("nennt die Marke, über der die meisten Orte liegen, und einen Ausreißer", () => {
-    expect(satzOrte(orte)).toBe("In den meisten großen Orten waren über 90 Prozent pünktlich, in Ulm nur 41 Prozent");
-    expect(satzOrte(orte.filter((o) => o.name !== "Ulm"))).toBe("In den meisten großen Orten waren über 90 Prozent pünktlich, in Köln nur 84 Prozent");
-    expect(satzOrte(orte.filter((o) => !["Ulm", "Köln", "Düsseldorf"].includes(o.name)))).toBe("In den meisten großen Orten waren über 90 Prozent pünktlich");
+  it("nennt die Marke, über der die meisten Orte liegen, und einen glaubhaften Ausreißer, aber keinen kaputten Datenstrom", () => {
+    // Ulm (41 %) ist ein kaputter Datenstrom und wird nicht zur Schlagzeile; Köln (84 %) ist echt
+    expect(satzOrte(orte)).toBe("In den meisten großen Orten waren über 90 Prozent pünktlich, in Köln nur 84 Prozent");
+    const mitUlm = [...orte, { name: "Ulm", anteil: 66 }];
+    expect(satzOrte(mitUlm)).toBe("In den meisten großen Orten waren über 90 Prozent pünktlich, in Köln nur 84 Prozent");
+    expect(satzOrte(orte.filter((o) => !["Köln", "Düsseldorf"].includes(o.name)))).toBe("In den meisten großen Orten waren über 90 Prozent pünktlich");
     expect(satzOrte(orte, { heute: true })).toMatch(/^In den meisten großen Orten waren bisher über 90 Prozent pünktlich/);
   });
 

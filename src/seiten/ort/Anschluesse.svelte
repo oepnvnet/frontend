@@ -17,7 +17,7 @@
     return () => w.disconnect();
   });
   const B = $derived(Math.round(gemessen) || 460);
-  const H = 232, L = 72, O = 12, U = 44;
+  const H = 244, L = 72, O = 12, U = 56;
   const x = (m) => L + 10 + ((Math.max(von, Math.min(bis, m)) - von) / (bis - von)) * (B - L - 20);
   const y = (w) => O + ((10 - w) / 10) * (H - U - O);
   const MARKEN_Y = [0, 5, 10];
@@ -30,14 +30,14 @@
     <path class="gitter" d="M{L} {y(w)}H{B}" />
     <text class="leise" x="0" y={y(w) + 4.5}>{w} von 10</text>
   {/each}
-  {#each marken as m}<text class="leise" x={x(m)} y={H - 24} text-anchor="middle">{m}</text>{/each}
+  {#each marken as m}<text class="leise" x={x(m)} y={H - 26} text-anchor="middle">{m}</text>{/each}
   <text class="leise" x={L + (B - L) / 2} y={H - 4} text-anchor="middle">Minuten zum Umsteigen</text>
   {#each lage as p (p.titel)}
     <a href={p.href} aria-label={p.titel}>
       <title>{p.titel}</title>
-      <circle class={p.stufe} cx={p.cx} cy={p.cy} r={Math.min(10, 5 + Math.sqrt(p.n))} />
+      <circle class={p.stufe} cx={p.cx} cy={p.cy} r="6" />
       {#if p.beschriftet}
-        <text class="name" x={p.links ? p.cx - 14 : p.cx + 14} y={p.cy + 4.5} text-anchor={p.links ? "end" : "start"}>{p.name}</text>
+        <text class="name" x={p.links ? p.cx - 12 : p.cx + 12} y={p.cy + 4.5} text-anchor={p.links ? "end" : "start"}>{p.name}</text>
       {/if}
     </a>
   {/each}

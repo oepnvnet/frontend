@@ -39,6 +39,7 @@
   {/each}
   <text class="leise" x="0" y="13">{m.achse}</text>
   {#each bild.marken as p}<text class="leise" x={bild.x(p)} y={H - 24} text-anchor="middle">{prozent(p)}</text>{/each}
+  {#if bild.achse.von > 0}<text class="leise klein" x="0" y={H - 4}>Ausschnitt ab {prozent(bild.achse.von)}</text>{/if}
   <text class="leise" x={L + (B - L) / 2} y={H - 4} text-anchor="middle">pünktlich</text>
   {#each bild.lage as p (p.name)}
     {#if p.strich}<path class="strich" d="M{p.strich.x1} {p.strich.y1}L{p.strich.x2} {p.strich.y2}" />{/if}
@@ -58,6 +59,7 @@
   .bild { display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
   text { font-size: 13px; fill: var(--tinte); }
   text.leise { fill: var(--tinte-2); }
+  text.klein { font-size: 12px; fill: var(--tinte-3); }
   text.name { font-weight: 600; paint-order: stroke; stroke: var(--grund); stroke-width: 3px; stroke-linejoin: round; }
   .gitter { stroke: var(--linie); stroke-width: 1; }
   .strich { stroke: var(--tinte-2); stroke-width: 1; }

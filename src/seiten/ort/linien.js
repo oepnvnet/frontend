@@ -11,28 +11,34 @@ export const MIN_ECHTZEIT = 5;
 export const linienfrage = (halt, tag, dimension) => ({ von: tag, bis: tag, toleranz_min: 5, filter: [{ dimension: "bahnhof", operator: "ist", werte: [halt] }],
   ...(dimension ? { dimension } : {}) });
 
+/** Unter so vielen Halten mit Echtzeit wird eine Linie nicht als schlechteste in der Überschrift genannt. */
+export const MIN_SCHLAGZEILE = 10;
+
 /**
- * Die Linien für die Balkenliste: { zeilen, satz }. v: Antwort von /erkunden/verbindungen (ihre Folge gilt: Züge vor Bus
- * und Tram, darin die mit den meisten Fahrten zuerst). z: Antwort von /erkunden/linien mit der Zahl der Halte mit
- * Echtzeit; eine Linie mit weniger als MIN_ECHTZEIT davon steht ohne Balken am Ende. Linien ohne Fahrt an dem Tag fehlen.
- * Tragen zwei Linien denselben kurzen Namen, steht ihr Betreiber dabei.
+ * Die Linien für die Balkenliste: { zeilen, satz }. Linien mit genug Meldungen stehen nach Pünktlichkeit geordnet
+ * (unpünktlichste oben, passend zur Überschrift); Linien mit weniger als MIN_ECHTZEIT Meldungen stehen ohne Balken am
+ * Ende. Linien ohne Fahrt an dem Tag fehlen. Tragen zwei Linien denselben kurzen Namen, steht ihr Betreiber dabei.
  */
 export function linienAmHalt(v, z) {
   const echt = new Map((z?.zeilen ?? []).map((x) => [x.wert, x]));
   const mit = (v?.linien ?? []).filter((l) => l.fahrten > 0);
   const kurz = mit.map((l) => linienName(l.linie));
   const doppelt = new Set(kurz.filter((k, i) => kurz.findIndex((x) => x.kurz === k.kurz) !== i).map((k) => k.kurz));
-  const genug = (l) => l.puenktlichkeit != null && (echt.get(l.linie)?.mit_echtzeit ?? (z ? 0 : MIN_ECHTZEIT)) >= MIN_ECHTZEIT;
+  const meldungen = (l) => echt.get(l.linie)?.mit_echtzeit ?? (z ? 0 : MIN_ECHTZEIT);
+  const genug = (l) => l.puenktlichkeit != null && meldungen(l) >= MIN_ECHTZEIT;
   const zeilen = mit.map((l, i) => ({
     name: doppelt.has(kurz[i].kurz) && kurz[i].betreiber ? `${kurz[i].kurz} (${kurz[i].betreiber})` : kurz[i].kurz,
     ...(genug(l) ? { wert: l.puenktlichkeit, text: prozent(l.puenktlichkeit), stufe: stufe(l.puenktlichkeit) } : { wert: 0, text: "zu wenig Daten" }),
     href: pfad("linie", l.linie),
   }));
-  // Linien mit genug Echtzeit zuerst, in der Folge des Servers; die übrigen danach
-  zeilen.sort((a, b) => (a.stufe ? 0 : 1) - (b.stufe ? 0 : 1));
+  // Nach Pünktlichkeit geordnet (unpünktlichste zuerst); Linien mit zu wenig Daten am Ende
+  zeilen.sort((a, b) => (a.stufe ? 0 : 1) - (b.stufe ? 0 : 1) || (a.stufe ? a.wert - b.wert : 0) || a.name.localeCompare(b.name, "de"));
   if (!zeilen.length) return { zeilen, satz: "" };
-  const schlecht = mit.filter(genug).sort((a, b) => a.puenktlichkeit - b.puenktlichkeit)[0];
-  const satz = schlecht && zeilen.length > 2 && schlecht.puenktlichkeit < 90 ? `Am wenigsten pünktlich war ${linienName(schlecht.linie).kurz} mit ${prozent(schlecht.puenktlichkeit)}.` : "";
+  const fuerSatz = mit.filter((l) => genug(l) && (!z || meldungen(l) >= MIN_SCHLAGZEILE));
+  const schlecht = (fuerSatz.length ? fuerSatz : mit.filter(genug)).sort((a, b) => a.puenktlichkeit - b.puenktlichkeit)[0];
+  const satz = schlecht && zeilen.length > 2 && schlecht.puenktlichkeit < 90 && (!z || meldungen(schlecht) >= MIN_SCHLAGZEILE)
+    ? `Am wenigsten pünktlich war ${linienName(schlecht.linie).kurz} mit ${prozent(schlecht.puenktlichkeit)}.`
+    : "";
   return { zeilen, satz };
 }
 

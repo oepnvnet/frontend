@@ -1,10 +1,12 @@
 <script>
-  import { Balkenliste, Knopf, Verweis, Wahl } from "@oepnvnet/style";
+  import { Balkenliste, Knopf, Verweis, Wahl, prozent, stufe } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
   import { hole, holeEinmal } from "../../lib/daten.js";
   import { pfad } from "../../lib/weg.svelte.js";
   import { ausschnitt, fenster } from "../../lib/zeit.js";
+  import { glaubhaft, LINIE_MIN_HALTE, LINIE_UNGLAUBHAFT, linieGesagt } from "../abfrage/abfrage.js";
   import { listenZeilen } from "../erkunden/erkunden.js";
+  import { linienName } from "../linie/linie.js";
 
   /**
    * Linien und Verkehrsunternehmen des Tags, die mit der schlechtesten Pünktlichkeit zuerst. Erst auf Wunsch: der
@@ -27,7 +29,17 @@
         listen: [{ dimension: a, anzahl: 50, reihenfolge: "schlechteste", suche: "" }],
       });
       const erkunden = pfad("erkunden", { von: mitFenster ? "" : tag, bis: mitFenster ? "" : tag, liste: a });
-      return { ...listenZeilen(d.listen?.[0], { schluessel: a, werte: "liste" }, "puenktlichkeit", { von: zeit.stunden ? "" : tag, bis: zeit.stunden ? "" : tag }), erkunden };
+      const roh = d.listen?.[0];
+      if (a === "linie") {
+        // Wie auf der Abfrage-Seite: Linien mit kaputtem Datenstrom oder zu wenigen Halten bleiben außen vor
+        const eintraege = roh?.eintraege ?? [];
+        const verdaechtig = new Set(eintraege.filter((e) => e.kennzahl != null && e.kennzahl < LINIE_UNGLAUBHAFT && (e.mit_echtzeit ?? 0) >= LINIE_MIN_HALTE)
+          .map((e) => linienName(e.wert).betreiber).filter(Boolean));
+        const zeilen = eintraege.filter((e) => glaubhaft(e, verdaechtig))
+          .map((e) => ({ name: linieGesagt(e.wert), wert: e.kennzahl, text: prozent(e.kennzahl), stufe: stufe(e.kennzahl), href: pfad("linie", e.wert) }));
+        return { zeilen, erkunden };
+      }
+      return { ...listenZeilen(roh, { schluessel: a, werte: "liste" }, "puenktlichkeit", { von: zeit.stunden ? "" : tag, bis: zeit.stunden ? "" : tag }), erkunden };
     };
   });
 </script>

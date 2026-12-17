@@ -1,5 +1,5 @@
 <script>
-  import { Fahrt, Knopf, Stunde } from "@oepnvnet/style";
+  import { Fahrt, Knopf } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
   import { pfad } from "../../lib/weg.svelte.js";
   import { fahrt, hatMehr, ladeStunde, mehrText, zugName, ZUERST } from "./tafel.js";
@@ -84,7 +84,7 @@
         {@const zeilen = offen[k] ? ganz.zeilen : ganz.zeilen.slice(0, ZUERST)}
         {@const platz = merkeHoehe(i, Math.min(zeilen.length, ZUERST), hatMehr(ganz))}
         <section class="stunde" aria-label="{s} Uhr">
-          <Stunde stunde={s} klein={schmal} />
+          <h3 class="uhr">{s} Uhr</h3>
           <div class="inhalt" class:leer={alleLeer} style:--reihen={platz.reihen} style:--mehr={platz.mehr}>
             {#if ganz.zeilen.length}
               <div class="fahrten">
@@ -116,13 +116,15 @@
 </Laden>
 
 <style>
-  .stunde { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 var(--a-5); align-items: start; padding: var(--a-3) 0; }
+  .stunde { display: grid; gap: var(--a-2); padding: var(--a-4) 0; border-top: 1px solid var(--linie); }
+  .stunde:first-child { border-top: 0; padding-top: var(--a-2); }
+  .uhr { font-size: var(--t-klein); font-weight: 600; line-height: 20px; color: var(--tinte-2); font-variant-numeric: tabular-nums; }
   /* Jede Stunde ist so hoch wie die meisten Fahrten, die sie bisher zeigte (höchstens acht, ZUERST), und der Verweis
      auf alle, wenn es ihn gab: Wechselt die Wahl
      (Ankunft, Bus und Tram), bleiben die Stunden an ihrem Platz */
   .inhalt { min-height: calc(var(--reihen, 8) * (var(--h) + 2px) + var(--mehr, 1) * var(--h)); display: grid; align-content: start; }
   /* Fährt in keiner Stunde etwas, ist jede Stunde eine Zeile hoch: sonst stünden unter den Sätzen leere Flächen */
-  .inhalt.leer { min-height: 0; padding-top: var(--a-3); }
+  .inhalt.leer { min-height: 0; padding-top: var(--a-1); }
   /* Eine Spalte, von oben nach unten in der Reihenfolge der Abfahrt; jede Fahrt führt zu ihrem Zug */
   .fahrten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .zug { display: block; min-height: var(--h); padding: 6px var(--a-2); margin: 0 calc(-1 * var(--a-2)); border-radius: 10px; color: inherit; text-decoration: none; }
@@ -131,7 +133,6 @@
   .mehr { margin: var(--a-1) 0 0 -6px; }
   .fehler { color: var(--schlecht); font-size: var(--t-klein); margin-left: 6px; }
   @media (max-width: 640px) {
-    .stunde { grid-template-columns: 48px minmax(0, 1fr); gap: 0 var(--a-4); }
     .inhalt { min-height: calc(var(--reihen, 8) * 50px + var(--mehr, 1) * var(--h)); }
   }
 </style>

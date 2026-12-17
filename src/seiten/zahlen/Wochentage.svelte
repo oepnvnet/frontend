@@ -13,14 +13,15 @@
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 560);
-  const H = 260, L = 44, O = 8, U = 46;
+  const H = 264, L = 44, O = 10, U = 60;
 
   const alle = $derived(spalten.flatMap((s) => s.tage.map((t) => t.anteil)));
-  // Achse von Gitterlinie zu Gitterlinie, alle 5 Prozent, mit etwas Luft um die Punkte
-  const achse = $derived({ von: Math.floor((Math.min(...alle) - 1) / 5) * 5, bis: Math.min(100, Math.ceil((Math.max(...alle) + 1) / 5) * 5) });
+  // Gleiche Prozentskala wie auf dem Rest der Seite: 60 bis 100 % (oder tiefer, falls ein Tag darunter liegt)
+  const achse = $derived({ von: Math.min(60, Math.max(0, Math.floor((Math.min(...alle) - 2) / 10) * 10)), bis: 100 });
   const marken = $derived.by(() => {
     const m = [];
-    for (let p = achse.von; p <= achse.bis; p += 5) m.push(p);
+    const schritt = achse.bis - achse.von > 40 ? 20 : 10;
+    for (let p = achse.von; p <= achse.bis; p += schritt) m.push(p);
     return m;
   });
   const y = (p) => O + ((achse.bis - p) / (achse.bis - achse.von)) * (H - U - O);
@@ -33,7 +34,7 @@
 
 <svg use:messe={(b) => (gemessen = b)} class="bild" viewBox="0 0 {B} {H}" width="100%" role="img" aria-label="Pünktlichkeit jedes Tages, nach Wochentag geordnet">
   {#each marken as m}
-    <path class="gitter" d="M{L} {y(m)}H{B}" />
+    <path class="gitter" class:hundert={m === 100} d="M{L} {y(m)}H{B}" />
     <text class="leise" x="0" y={y(m) + 4.5}>{prozent(m)}</text>
   {/each}
   {#each spalten as s, i}
@@ -41,17 +42,20 @@
       <a class="punkt" href={pfad("ueberblick", { tag: t.tag })} aria-label={titel(t)}><circle class={stufe(t.anteil)} cx={xTag(i, k, s.tage.length)} cy={y(t.anteil)} r="4"><title>{titel(t)}</title></circle></a>
     {/each}
     <path class="mittel" d="M{mitte(i) - spalte * 0.36} {y(s.mittel)}H{mitte(i) + spalte * 0.36}" />
-    <a class="wochentag" href={pfad("erkunden", { von, bis, wochentag: s.name })} aria-label="{s.adverb} in Erkunden zeigen"><text class="tag" class:fett={i === beste} x={mitte(i)} y={H - 26} text-anchor="middle">{s.kurz}</text></a>
-    <text class="leise" x={mitte(i)} y={H - 6} text-anchor="middle">{prozent(s.mittel)}</text>
+    <a class="wochentag" href={pfad("erkunden", { von, bis, wochentag: s.name })} aria-label="{s.adverb} in Erkunden zeigen"><text class="tag" class:fett={i === beste} x={mitte(i)} y={H - 40} text-anchor="middle">{s.kurz}</text></a>
+    <text class="leise" x={mitte(i)} y={H - 22} text-anchor="middle">{prozent(s.mittel)}</text>
   {/each}
+  {#if achse.von > 0}<text class="klein" x={L} y={H - 4}>Ausschnitt ab {prozent(achse.von)}</text>{/if}
 </svg>
 
 <style>
   .bild { display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
   text { font-size: 13px; fill: var(--tinte); }
   text.leise { fill: var(--tinte-2); }
+  text.klein { font-size: 12px; fill: var(--tinte-3); }
   text.fett { font-weight: 600; }
   .gitter { stroke: var(--linie); stroke-width: 1; }
+  .gitter.hundert { stroke: var(--linie-2); stroke-dasharray: 4 4; }
   .mittel { stroke: var(--tinte); stroke-width: 3; stroke-linecap: round; }
   circle { stroke: var(--grund); stroke-width: 1; }
   circle.gut { fill: var(--f-gut); }

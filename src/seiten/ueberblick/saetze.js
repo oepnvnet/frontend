@@ -2,6 +2,7 @@
 
 import { stufe, stufeVonZehn } from "@oepnvnet/style";
 import { tag, vonZehn, zahl } from "../../lib/zeit.js";
+import { ortGlaubhaft } from "./auswertung.js";
 
 /** „3. Dezember“, aus einem anderen Jahr „3. Dezember 2025“. `mitJahr` erzwingt das Jahr. */
 export function tagLang(t, { jetzt = new Date(), mitJahr = false } = {}) {
@@ -96,9 +97,11 @@ export function satzOrte(orte, { heute = false } = {}) {
   else if (mehrAlsHalb(orte.filter((o) => o.anteil < 80).length)) satz = `In den meisten großen Orten ${verb} unter 80 Prozent pünktlich`;
   else satz = `In den großen Orten ${verb} um 80 Prozent pünktlich`;
 
-  const sortiert = orte.map((o) => o.anteil).sort((a, b) => a - b);
+  const glaubhaft = orte.filter((o) => ortGlaubhaft(o, orte));
+  const quelle = glaubhaft.length >= 3 ? glaubhaft : orte;
+  const sortiert = quelle.map((o) => o.anteil).sort((a, b) => a - b);
   const mitte = sortiert.length % 2 ? sortiert[(sortiert.length - 1) / 2] : (sortiert[sortiert.length / 2 - 1] + sortiert[sortiert.length / 2]) / 2;
-  const schlechtester = orte.reduce((a, b) => (b.anteil < a.anteil ? b : a));
+  const schlechtester = quelle.reduce((a, b) => (b.anteil < a.anteil ? b : a));
   if (schlechtester.anteil < mitte - AUSREISSER) satz += `, in ${schlechtester.name} nur ${zahl(schlechtester.anteil)} Prozent`;
   return satz;
 }

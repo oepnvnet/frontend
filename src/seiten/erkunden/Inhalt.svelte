@@ -9,7 +9,7 @@
   import { setze, weg } from "../../lib/weg.svelte.js";
   import { fenster } from "../../lib/zeit.js";
   import { stunden } from "../ort/kopf.js";
-  import { gleisBild, gleisPasst, gleisSatz, grundlageSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.js";
+  import { dimLabel, gleisBild, gleisPasst, gleisSatz, grundlageSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.js";
 
   /**
    * Erkunden mit geladenem Verzeichnis (vz): zuerst die Antwort, darunter die Auswahl in einer Zeile, dann der Verlauf,
@@ -103,7 +103,7 @@
         {#if kopf && a.kennzahl === "puenktlichkeit" && einTag(a) && d.verlauf_stufe === "stunde"}
           {@const werte = stunden(d.verlauf, a.von || null)}
           <h2>Stunde für Stunde</h2>
-          <Tagesverlauf werte={werte.map((w) => (w.leer ? null : { anteil: w.anteil }))} />
+          <Tagesverlauf werte={werte.map((w) => (w.leer ? null : { anteil: w.anteil }))} ab={werte[0]?.stunde ?? 0} />
         {/if}
 
         {#if kopf && tageVerlauf(d, a.kennzahl).length}
@@ -126,9 +126,9 @@
 
         {#if kopf}
           <div class="liste">
-            <h2>Je {listenDim.name}</h2>
+            <h2>Je {dimLabel(listenDim)}</h2>
             <div class="listenwahl">
-              <Liste name="Aufteilen nach" optionen={vz.listen.map((k) => ({ wert: k, name: vz.dimensionen.find((x) => x.schluessel === k)?.name ?? k }))}
+              <Liste name="Aufteilen nach" optionen={vz.listen.map((k) => ({ wert: k, name: dimLabel(vz.dimensionen.find((x) => x.schluessel === k) ?? { schluessel: k }) }))}
                 wert={listenDim.schluessel} onwahl={(w) => setze({ liste: w })} />
             </div>
             <Laden frage={frageListe} zeilen={6}>
@@ -148,7 +148,8 @@
         {/if}
       </div>
       {#if karte}
-        <div class="karte">
+        <div class="karte lauf">
+          <h2>Die größten Bahnhöfe auf der Karte</h2>
           <Deutschlandkarte {orte} legende={kartenLegende(a.kennzahl, vz)} onwahl={(o) => setze(mitWert(weg.frage, "bahnhof", "ist", o.name))} />
         </div>
       {/if}
@@ -166,7 +167,7 @@
   .antwort :global(h1) { max-width: 20em; }
   .erkunden { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--a-8); align-items: start; }
   .erkunden.ohneKarte { grid-template-columns: minmax(0, 1fr); }
-  .lauf :global(h2) { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+  .lauf :global(h2), .karte h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
   .liste { display: grid; gap: var(--a-4); }
   .mehr { margin-left: -6px; }
   .listenwahl { max-width: 320px; }

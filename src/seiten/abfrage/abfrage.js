@@ -96,10 +96,12 @@ export function gezeichnet(a, frage = {}) {
     return { art: "tage", anteil, werte };
   }
   if (dims.length === 1) {
+    const zeitFolge = ["wochentag", "stunde", "tag", "wetter"].includes(dims[0].schluessel);
     const reihe = folge(a, 0);
     const je = new Map(a.zellen.map((z) => [z.stufen[0], z]));
     return {
       art: "liste", bis: k.einheit === "%" ? 100 : null,
+      ordnung: zeitFolge ? "gegeben" : k.hoeher_besser ? "aufsteigend" : "absteigend",
       zeilen: reihe.map((w) => je.get(w)).filter((z) => z.wert != null && !z.wenig_daten).map((z) => ({
         name: z.stufen[0], wert: z.wert, text: text(k, z.wert), stufe: anteil ? stufe(z.wert) : undefined, href: wertZiel(dims[0].schluessel, z.stufen[0], ohneJe),
       })),

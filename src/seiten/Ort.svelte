@@ -110,7 +110,7 @@
       </div>
       <SoGerechnet>
         <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Fällt ein Halt aus, zählt er als unpünktlich. {k.grundlage}</p>
-        <p>Die Tafel zeigt Plan und tatsächliche Zeit so, wie die Verkehrsunternehmen sie gemeldet haben. Fehlt eine Meldung, steht dort „ohne Echtzeit“.</p>
+        <p>Die Tafel zeigt Plan und tatsächliche Zeit so, wie die Verkehrsunternehmen sie gemeldet haben. Fehlt eine Meldung, steht dort „nach Fahrplan“.</p>
       </SoGerechnet>
     {/if}
   {/snippet}

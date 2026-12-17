@@ -79,54 +79,66 @@
         {@const mittel = satzMittel(d.mittel)}
         {@const verlauf = satzVerlauf(d.verlauf, d.anteil, { heute: d.heute, fenster: d.fenster })}
         {@const orte = d.orte.fehler ? [] : d.orte}
-        <div class="links lauf">
-          <h1>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</h1>
-          <ZehnPunkte von={satz.von} />
-          {#if mittel}<p class="lesen">{mittel.vor} <b>{mittel.fett}</b> {mittel.nach}</p>{/if}
-          <Band teile={d.teile} />
-
+        <div class="oben">
+          <div class="links lauf">
+            <h1>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</h1>
+            <ZehnPunkte von={satz.von} />
+            {#if mittel}<p class="lesen">{mittel.vor} <b>{mittel.fett}</b> {mittel.nach}</p>{/if}
+            <Band teile={d.teile} />
+          </div>
           {#if d.verlauf.length}
-            {#if verlauf}<h2>{verlauf}</h2>{/if}
-            <Tagesverlauf werte={d.verlauf} ab={d.fenster ? d.verlauf[0].stunde : 0} />
+            <section class="verlauf-teil lauf">
+              {#if verlauf}<h2>{verlauf}</h2>{/if}
+              <Tagesverlauf werte={d.verlauf} ab={d.fenster ? d.verlauf[0].stunde : 0} />
+            </section>
           {/if}
+        </div>
 
-          {#if d.orte.fehler}
+        {#if d.orte.fehler}
+          <section class="orte-teil">
             <Leer titel={d.orte.fehler} fehler>
               {#snippet aktion()}<Knopf art="zweit" onclick={() => nochmal++}>Noch einmal versuchen</Knopf>{/snippet}
             </Leer>
-          {:else if orte.length}
-            {@const satzO = satzOrte(orte, { heute: d.heute })}
+          </section>
+        {:else if orte.length}
+          {@const satzO = satzOrte(orte, { heute: d.heute })}
+          <section class="orte-teil">
             {#if satzO}<h2>{satzO}</h2>{/if}
-            <Rangliste {orte} onwahl={zumOrt} />
-          {/if}
+            <div class="orte-raster">
+              <div class="rang"><Rangliste {orte} onwahl={zumOrt} /></div>
+              <div class="karte"><Deutschlandkarte {orte} onwahl={zumOrt} /></div>
+            </div>
+          </section>
+        {/if}
 
+        <div class="unten lauf">
           <Linien t={d.tag} heute={d.heute || d.fenster} mitTag={tagGewaehlt(weg.frage)} />
           <SoGerechnet>
             <p>Pünktlich heißt: höchstens {TOLERANZ} Minuten später als im Fahrplan. Fällt ein Halt aus, zählt er als unpünktlich.</p>
             <p>Gezählt sind die Halte, für die Bus- und Bahnunternehmen die tatsächliche Zeit gemeldet haben.</p>
-            <p>Auf der Karte stehen die Städte und Gemeinden mit dem meisten Verkehr, jede in der Farbe ihrer Pünktlichkeit.</p>
+            <p>Die Farben bedeuten überall dasselbe: grün ab 90 % pünktlich, gelb von 82 bis 89 %, rot darunter. Orte mit offensichtlich fehlerhaften Meldungen bleiben außen vor.</p>
           </SoGerechnet>
         </div>
-        {#if orte.length}
-          <div class="karte"><Deutschlandkarte {orte} onwahl={zumOrt} /></div>
-        {/if}
       {/if}
     {/snippet}
   </Laden>
 </div>
 
 <style>
-  /* Links die Aussagen, rechts die Karte. Laden legt Gerüst und Fehler direkt in das Raster, dorthin, wo der Inhalt steht. */
-  .ueberblick { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--a-8); align-items: start; }
-  .ueberblick > :global(*) { grid-column: 1; }
-  .ueberblick > .karte { grid-column: 2; grid-row: 1 / span 2; }
-  .wahl { margin-bottom: var(--a-5); }
+  /* Ein gemeinsames Raster (7 zu 5): oben Deutschland und der Tagesverlauf, darunter die Orte als Rangliste neben ihrer Karte */
+  .ueberblick { display: grid; gap: var(--a-7); }
+  .wahl { margin-bottom: calc(-1 * var(--a-2)); }
+  .oben, .orte-raster { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--a-7) var(--a-8); align-items: start; }
+  .verlauf-teil { padding-top: var(--a-1); }
 
   .links > h1 + :global(.zehn) { margin-top: var(--a-4); }
-  .links h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+  .ueberblick h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+  .orte-teil { display: grid; gap: var(--a-5); }
+  .orte-teil > h2 { max-width: 34em; }
+  .unten { max-width: 860px; }
 
   @media (max-width: 860px) {
-    .ueberblick { grid-template-columns: minmax(0, 1fr); }
-    .ueberblick > .karte { grid-column: 1; grid-row: auto; margin-top: var(--a-7); }
+    .oben, .orte-raster { grid-template-columns: minmax(0, 1fr); gap: var(--a-6); }
+    .verlauf-teil { padding-top: 0; }
   }
 </style>

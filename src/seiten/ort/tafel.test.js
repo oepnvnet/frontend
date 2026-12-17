@@ -69,9 +69,9 @@ describe("ladeStunde", () => {
 });
 
 describe("fahrt", () => {
-  it("nimmt die Gleisnummer ohne Abschnitte und meldet einen Wechsel", () => {
+  it("nimmt die Gleisnummer ohne Abschnitte, liefert ganze Uhrzeiten und meldet einen Wechsel", () => {
     expect(gleisNummer("10 A-B")).toBe("10");
-    expect(fahrt(SEITE_17.zeilen[2])).toMatchObject({ minute: "03", linie: "RB24", ziel: "Euskirchen Bf", gleis: "6", neuesGleis: "7", verspaetung: 2 });
+    expect(fahrt(SEITE_17.zeilen[2])).toMatchObject({ zeit: "17:03", minute: "03", linie: "RB24", ziel: "Euskirchen Bf", gleis: "6", neuesGleis: "7", verspaetung: 2 });
     expect(fahrt(z("17:03", "RB24", "1", "x", { gleis: "6 D-G", gleis_ist: "6" })).neuesGleis).toBe("");
   });
 

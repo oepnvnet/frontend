@@ -12,5 +12,11 @@
 </script>
 
 <div class="stundenwahl">
+  <h2>Wähl eine Stunde für die Tafel</h2>
   <Tagesverlauf werte={saeulen} wahlbar {gewaehlt} {onwahl} ab={werte[0]?.stunde ?? 0} />
 </div>
+
+<style>
+  .stundenwahl { display: grid; gap: var(--a-3); }
+  h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+</style>

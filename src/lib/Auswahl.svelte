@@ -14,7 +14,7 @@
    */
   let { verzeichnis, auswahl, je = false } = $props();
 
-  const dimName = (k) => verzeichnis.dimensionen.find((d) => d.schluessel === k)?.name ?? k;
+  const dimName = (k) => (k === "gattung" ? "Zugart" : verzeichnis.dimensionen.find((d) => d.schluessel === k)?.name ?? k);
 
   // Zeitraum: die Vorgaben als eine Liste; ein eigener Zeitraum steht als weitere Option darin
   const zeitArt = $derived(zeitraumArt(auswahl));

@@ -117,7 +117,7 @@ export function richtungen(v) {
     const grenze = Math.max(3, (r.fahrten ?? 0) / 5);
     const sicher = (h) => h.mittel != null && (h.mit_echtzeit ?? h.halte ?? grenze) >= grenze;
     const halte = r.halte.map((h) => ({
-      name: h.bahnhof, wert: h.mittel ?? 0, text: h.mittel == null ? "ohne Echtzeit" : plus(h.mittel),
+      name: h.bahnhof, wert: h.mittel ?? 0, text: h.mittel == null ? "keine Meldung" : plus(h.mittel),
       stufe: h.puenktlich == null || !sicher(h) ? undefined : stufe(h.puenktlich), href: pfad("ort", h.bahnhof),
     }));
     const mit = r.halte.filter(sicher);
