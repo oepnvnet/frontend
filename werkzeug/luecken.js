@@ -9,15 +9,18 @@ import { chromium } from "playwright";
 const BASIS = (process.argv[2] ?? "http://localhost:5173").replace(/\/$/, "");
 const BREITEN = [360, 1440];
 // So viel Leere ist erlaubt: am Ende vor dem Fuß und zwischen zwei Teilen
-const ENDE = 120, STREIFEN = 140;
-const SEITEN = ["/", "/ort/K%C3%B6ln", "/ort/K%C3%B6ln%20Hbf", "/verbindung", "/zahlen", "/erkunden", "/abfrage", "/lage", "/aufzuege",
+const ENDE = 120, STREIFEN = 120;
+const gestern = new Date(Date.now() - 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+const SEITEN = ["/", "/ort/K%C3%B6ln", "/ort/K%C3%B6ln%20Hbf", "/verbindung", "/zahlen", `/zahlen?tag=${gestern}`, "/erkunden", "/abfrage", "/lage", "/aufzuege",
   "/linie/RE5%20%C2%B7%20National%20Express", "/zug/ICE%20578"];
 
 function messe({ ende, streifen }) {
   const main = document.querySelector("main"), fuss = document.querySelector("footer");
   const sichtbar = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.height > 0 && r.width > 0 && s.visibility !== "hidden" && s.opacity !== "0"; };
-  // Blätter des Inhalts: Elemente ohne sichtbare Kinder mit Fläche, dazu Bilder und Grafiken
-  const teile = [...main.querySelectorAll("*")].filter((e) => sichtbar(e) && (e.matches("svg, img, input, button, a, i") || ![...e.children].some(sichtbar)) && (e.textContent.trim() || e.matches("svg, img, input, button, i")));
+  // Inhalt: Elemente ohne sichtbare Kinder mit Fläche, Elemente mit eigenem Text (eine Überschrift, deren fetter Teil erst
+  // in der vierten Zeile steht, ist ab der ersten Zeile Inhalt), dazu Bilder und Grafiken
+  const eigenerText = (e) => [...e.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim());
+  const teile = [...main.querySelectorAll("*")].filter((e) => sichtbar(e) && (e.matches("svg, img, input, button, a, i") || eigenerText(e) || ![...e.children].some(sichtbar)) && (e.textContent.trim() || e.matches("svg, img, input, button, i")));
   const kanten = teile.map((e) => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; }).sort((a, b) => a[0] - b[0]);
   const befunde = [];
   let unten = kanten.length ? kanten[0][1] : 0;
