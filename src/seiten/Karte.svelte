@@ -123,13 +123,10 @@
     gewaehlt = { id, daten: d };
     bild?.waehle(id);
     if (passen && d.halte?.length) {
+      // Erst die Tafel, dann passen: Ihr Platz ist dann als Rand der Karte gesetzt (siehe unten)
       await tick();
       const lon = d.halte.map((h) => h.lon), lat = d.halte.map((h) => h.lat);
-      // Die Tafel deckt rechts (breit) oder unten (schmal) einen Teil der Karte zu: die Fahrt im freien Teil zeigen
-      const tafel = behaelter?.parentElement?.querySelector(".tafel")?.getBoundingClientRect();
-      const rand = 48;
-      const padding = !tafel ? rand : innerWidth > 760 ? { top: rand, left: rand, bottom: rand, right: tafel.width + rand } : { top: rand, left: rand, right: rand, bottom: tafel.height + rand };
-      bild?.passe([[Math.min(...lon), Math.min(...lat)], [Math.max(...lon), Math.max(...lat)]], { padding });
+      bild?.passe([[Math.min(...lon), Math.min(...lat)], [Math.max(...lon), Math.max(...lat)]]);
     }
   }
 
@@ -160,6 +157,24 @@
     bild?.zeigeFahrt(null);
     setze({ fahrzeug: "" });
   }
+
+  // Die Tafel deckt rechts (breit) oder unten (schmal) einen Teil der Karte zu. Ihr Platz ist Rand der Karte: Die Mitte
+  // (aus der Adresse, beim Zoomen mit den Knöpfen, beim Passen einer Fahrt) liegt so im freien Teil, das gewählte
+  // Fahrzeug nicht unter der Tafel.
+  $effect(() => {
+    const offen = Boolean(gewaehlt), b = bild;
+    if (!b) return;
+    const tafel = offen ? behaelter?.parentElement?.querySelector(".tafel") : null;
+    if (!tafel) { b.karte.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }); return; }
+    const setze = () => {
+      const r = tafel.getBoundingClientRect(), breit = innerWidth > 760;
+      b.karte.setPadding({ top: 0, left: 0, right: breit ? Math.round(r.width) : 0, bottom: breit ? 0 : Math.round(r.height) });
+    };
+    setze();
+    const beobachter = new ResizeObserver(setze);
+    beobachter.observe(tafel);
+    return () => beobachter.disconnect();
+  });
 
   // Zurück im Verlauf: die Adresse nennt ein anderes oder kein Fahrzeug
   $effect(() => {

@@ -14,7 +14,8 @@
     "pruefe:ueberlappung": "node werkzeug/ueberlappung.js",
     "pruefe:luecken": "node werkzeug/luecken.js",
     "pruefe:kartenanker": "node werkzeug/kartenanker.js",
-    "pruefe:kartenverlauf": "node werkzeug/kartenverlauf.js"
+    "pruefe:kartenverlauf": "node werkzeug/kartenverlauf.js",
+    "pruefe:kartentafel": "node werkzeug/kartentafel.js"
   },
   "dependencies": {
     "@oepnvnet/style": "github:oepnvnet/style",
