@@ -24,7 +24,7 @@
       {#if z.satz}
         <h2>{z.satz}</h2>
         <Bahnsteige zeilen={z.zeilen} />
-        <p class="feed"><Verweis href={feedAdresse(halt)} target="_blank" rel="noopener">Meldungen zu Aufzügen und Rolltreppen als Feed</Verweis></p>
+        <p class="feed"><Verweis href={feedAdresse(halt)} target="_blank" rel="noopener">Meldungen als Feed</Verweis>{" "}<Verweis href="/aufzuege">Aufzüge in ganz Deutschland</Verweis></p>
       {:else if z.hinweis}
         <p class="lesen">{z.hinweis}</p>
       {/if}
@@ -45,7 +45,7 @@
 
 <style>
   .bahnhof { display: grid; gap: var(--a-4); }
-  .feed { font-size: var(--t-klein); color: var(--tinte-2); }
+  .feed { display: flex; flex-wrap: wrap; gap: var(--a-2) var(--a-5); font-size: var(--t-klein); }
   .bahnhof :global(h2) { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
   .bahnhof :global(h2:not(:first-child)) { margin-top: var(--a-7); }
 </style>

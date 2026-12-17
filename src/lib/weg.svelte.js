@@ -7,6 +7,7 @@
 //   /karte            Karte mit allem, was gerade fährt (vorgemerkt, baut ein anderer Teil)
 //   /zug/S19 32005    ein Zug: Linie und Nummer der Fahrt, wie der Server sie nennt (Dimension zugnummer)
 //   /linie/RE5 · National Express   eine Linie, wie der Server sie nennt (Dimension linie)
+//   /aufzuege         Aufzüge und Rolltreppen in ganz Deutschland, gerade jetzt
 //   /lage             Lage zu einer Zeit     ?tag= &zeit= &verkehr= &wissen=
 //   /erkunden         Erkunden               ?von= &bis= &kennzahl= &toleranz= &<dimension>= &nicht_<dimension>=
 //   /abfrage          Abfrage                wie Erkunden, dazu &je=
@@ -19,7 +20,7 @@
 import { tag as tagVon } from "./zeit.js";
 
 const SEITEN = {
-  "": "ueberblick", ort: "ort", zug: "zug", linie: "linie", verbindung: "verbindung", zahlen: "zahlen", karte: "karte", lage: "lage", erkunden: "erkunden", abfrage: "abfrage",
+  "": "ueberblick", ort: "ort", zug: "zug", linie: "linie", aufzuege: "aufzuege", verbindung: "verbindung", zahlen: "zahlen", karte: "karte", lage: "lage", erkunden: "erkunden", abfrage: "abfrage",
 };
 
 /** Werte, die eine Seite annimmt, wenn sie fehlen. Sie stehen nie in der Adresse. */

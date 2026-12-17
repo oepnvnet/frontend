@@ -12,8 +12,9 @@
   import Lage from "./seiten/Lage.svelte";
   import Zug from "./seiten/Zug.svelte";
   import Linie from "./seiten/Linie.svelte";
+  import Aufzuege from "./seiten/Aufzuege.svelte";
 
-  const SEITEN = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie };
+  const SEITEN = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege };
   const Seite = $derived(SEITEN[weg.seite]);
 
   function melde(fehler) {

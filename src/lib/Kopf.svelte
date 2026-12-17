@@ -23,6 +23,7 @@
     { wert: "erkunden", name: "Erkunden", href: "/erkunden" },
     { wert: "abfrage", name: "Abfrage", href: "/abfrage" },
     { wert: "lage", name: "Lage", href: "/lage" },
+    { wert: "aufzuege", name: "Aufzüge", href: "/aufzuege" },
     { wert: "quellcode", name: "Quellcode", href: quellcode, extern: true },
   ];
   // Ein Ort gehört zum Überblick
