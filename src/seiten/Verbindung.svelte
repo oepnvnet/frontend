@@ -11,7 +11,7 @@
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Beispiele from "./verbindung/Beispiele.svelte";
   import Frage from "./verbindung/Frage.svelte";
-  import { abfahrten, achse } from "./verbindung/abfahrten.js";
+  import { abfahrten } from "./verbindung/abfahrten.js";
   import { adresse, BEISPIEL, gestellt, leseFrage, serverFrage } from "./verbindung/frage.js";
   import { anfang, holeReisezeiten, schreite, tageStand } from "./verbindung/rechnung.js";
   import { antwortSatz, grundlage, TAGE_WORT } from "./verbindung/saetze.js";
@@ -53,7 +53,7 @@
       (antwort) => {
         if (steuerung.signal.aborted) return;
         const zeilen = abfahrten(antwort);
-        lauf = { zustand: "fertig", antwort, zeilen, achse: achse(zeilen), satz: antwortSatz(zeilen, antwort, f) };
+        lauf = { zustand: "fertig", antwort, zeilen, satz: antwortSatz(zeilen, antwort, f) };
       },
       (e) => {
         if (e.name !== "AbortError" && !steuerung.signal.aborted) lauf = { zustand: "fehler", fehler: e };
@@ -134,7 +134,7 @@
         {/if}
         {#each hinweise(d) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
         <div class="bild">
-          <Abfahrten zeilen={d.zeilen} achse={d.achse} beste={d.satz.beste} tagesart={d.antwort.tagesart} {fahrtHref} />
+          <Abfahrten zeilen={d.zeilen} beste={d.satz.beste} tagesart={d.antwort.tagesart} {fahrtHref} />
         </div>
         <SoGerechnet>
           <p>{grundlage(d.antwort)}</p>

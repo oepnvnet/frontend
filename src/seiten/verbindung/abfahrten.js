@@ -82,26 +82,6 @@ export function abfahrten(antwort) {
   }).filter((z) => z.n > 0).sort((a, b) => a.minute - b.minute || a.linie.localeCompare(b.linie));
 }
 
-/**
- * Die Achse für das Bild: { unten, oben, marken } in Minuten Fahrzeit. Eine einzelne sehr lange Fahrt dehnt sie nicht
- * beliebig: höchstens eine Stunde über die längste übliche Fahrzeit, was darüber liegt, läuft an den Rand.
- */
-export function achse(zeilen) {
-  const ueblich = zeilen.flatMap((z) => [z.plan, z.meist]).filter((m) => m != null);
-  if (!ueblich.length) return { unten: 0, oben: 60, marken: [0, 30, 60] };
-  const lang = Math.max(...ueblich, ...zeilen.map((z) => z.laengste ?? 0));
-  const kurz = Math.min(...ueblich);
-  const oben = Math.min(lang, Math.max(...ueblich) + 60);
-  const spanne = Math.max(1, oben - kurz);
-  const schritt = spanne <= 40 ? 10 : spanne <= 100 ? 20 : spanne <= 180 ? 30 : 60;
-  // Die Achse beginnt und endet auf vollen zehn Minuten nahe an den Daten; beschriftet sind die Vielfachen des Schritts
-  const u = Math.max(0, Math.floor((kurz - 3) / 10) * 10);
-  const o = Math.ceil((oben + 3) / 10) * 10;
-  const marken = [];
-  for (let m = Math.ceil(u / schritt) * schritt; m <= o; m += schritt) marken.push(m);
-  return { unten: u, oben: o, marken };
-}
-
 /** Eine Fahrzeit kurz: „72 min“, ab zwei Stunden „2 h 30“ und „5 h“. */
 export function dauer(m) {
   if (m < 120) return `${m} min`;
@@ -118,8 +98,6 @@ export function tagKurz(t) {
   return `${d.toLocaleDateString("de-DE", { weekday: "short", timeZone: "UTC" }).replace(".", "")} ${d.getUTCDate()}.${d.getUTCMonth() + 1}.`;
 }
 
-/** Wo eine Fahrzeit auf der Achse liegt, in Prozent der Breite; was über den Rand ginge, steht am Rand. */
-export const lage = ({ unten, oben }, m) => Math.max(0, Math.min(100, ((m - unten) / (oben - unten)) * 100));
 
 // Minuten zwischen zwei Uhrzeiten „HH:MM“, über Mitternacht weiter
 const spanne = (von, bis) => { const d = minuten(bis) - minuten(von); return d < -720 ? d + 1440 : d; };
@@ -147,3 +125,64 @@ export function schritte(zeile) {
   return aus;
 }
 
+
+// ---------- Nach der Uhr: die Zeilen für die Zeitleiste aus @oepnvnet/style ----------
+
+// Eine Uhrzeit „HH:MM“ als Minuten, nahe an `bei` (Minuten seit Mitternacht, nach Mitternacht über 1440)
+const naheBei = (hhmm, bei) => {
+  let m = minuten(hhmm);
+  while (m < bei - 720) m += 1440;
+  return m;
+};
+
+/**
+ * Die Zeilen der Zeitleiste: je Zug ein Balken von der Abfahrt bis zur Ankunft laut Plan, mit üblicher und spätester
+ * Ankunft. Mit Umstieg je Abschnitt ein Stück, dazwischen der Umstieg; ein Umstieg, an dem der Anschluss an manchen
+ * Tagen riss, ist markiert und nennt, wie oft. zeilen: aus abfahrten(). beste: Schlüssel der empfohlenen Abfahrt.
+ * viele: das Wort für die Tage („Werktagen“).
+ */
+export function zeitleiste(zeilen, beste = "", viele = "Tagen") {
+  return zeilen.map((z) => {
+    const ab = z.minute;
+    const mitAbschnitten = z.tage.filter((t) => t.abschnitte?.length > 1);
+    const muster = mitAbschnitten[0]?.abschnitte;
+    let teile = [{ ab, an: ab + z.plan }];
+    const verpasst = [], hinweise = [];
+    if (muster) {
+      // Die Zeiten des Plans aus dem ersten Tag mit Abschnitten, an die Abfahrt des Zugs gelegt
+      const versatz = ab - naheBei(muster[0].soll_ab, ab);
+      teile = muster.map((a, i) => {
+        const istAn = mitAbschnitten.map((t) => t.abschnitte[i]).filter((x) => x?.ist_an && x?.soll_an).map((x) => naheBei(x.ist_an, ab) - naheBei(x.soll_an, ab));
+        const an = naheBei(a.soll_an, ab) + versatz;
+        return { ab: naheBei(a.soll_ab, ab) + versatz, an, ...(i < muster.length - 1 && istAn.length ? { meist: an + Math.max(0, mitte(istAn)), spaet: an + Math.max(0, ...istAn) } : {}) };
+      });
+      // Die letzte Ankunft laut Plan ist die der ganzen Fahrt
+      teile.at(-1).an = ab + z.plan;
+      let u = 0;
+      for (const s of schritte(z)) {
+        if (s.art !== "umstieg") continue;
+        if (s.riss > 0) {
+          verpasst.push(u);
+          hinweise.push(`Anschluss in ${s.bei} an ${s.riss === 1 ? "einem" : s.riss} von ${s.n} ${viele} verpasst`);
+        }
+        u++;
+      }
+    }
+    const titel = [`${z.ab} ${z.linie}: Ankunft laut Plan ${uhr(ab + z.plan)}`];
+    if (z.meist != null) titel.push(`meist ${uhr(ab + z.meist)}`, `spätestens ${uhr(ab + z.laengste)}`);
+    if (z.nie) titel.push(`an ${z.nie === 1 ? "einem Tag" : `${z.nie} Tagen`} nicht angekommen`);
+    return {
+      schluessel: z.schluessel, zeit: z.ab, name: z.linie, beste: z.schluessel === beste,
+      titel: `${titel.join(", ")}. ${hinweise.length ? hinweise.join(". ") + ". " : ""}Pünktlich an ${z.puenktlich} von ${z.n} ${viele}.`,
+      rechts: `${z.puenktlich} von ${z.n}`, stufe: z.anteil >= 0.9 ? "gut" : z.anteil >= 0.82 ? "zaeh" : "schlecht",
+      teile, meist: z.meist == null ? null : ab + z.meist, spaet: z.laengste == null ? null : ab + z.laengste, nie: z.nie > 0,
+      verpasst, hinweis: hinweise.join(". "),
+    };
+  });
+}
+
+/** Ein Tag einer Zeile nach der Uhr: { ab, plan, ist } in Minuten, ist null ohne Ankunft. t: aus abfahrten().tage. */
+export function tagNachUhr(t, beiMinute) {
+  const ab = naheBei(t.ab, beiMinute);
+  return { ab, plan: ab + t.plan, ist: t.ist == null ? null : ab + t.ist };
+}

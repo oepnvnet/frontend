@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abfahrten, achse, dauer, lage, schritte, stufeMehr, tagKurz } from "./abfahrten.js";
+import { abfahrten, dauer, schritte, stufeMehr, tagKurz, tagNachUhr, zeitleiste } from "./abfahrten.js";
 import { KOELN, SONNTAG } from "./beispiel.js";
 
 const zeile = (zeilen, ab) => zeilen.find((z) => z.ab === ab);
@@ -76,19 +76,6 @@ describe("abfahrten", () => {
   });
 });
 
-describe("achse", () => {
-  it("reicht von der kürzesten bis zur längsten Fahrt, höchstens eine Stunde über die übliche", () => {
-    const a = achse(abfahrten(KOELN));
-    expect(a).toEqual({ unten: 50, oben: 170, marken: [60, 90, 120, 150] });
-    expect(lage(a, 50)).toBe(0);
-    expect(lage(a, 110)).toBe(50);
-    expect(lage(a, 400)).toBe(100);
-  });
-
-  it("wählt feinere Schritte für kurze Strecken", () => {
-    expect(achse([{ plan: 12, meist: 14, laengste: 25 }])).toEqual({ unten: 0, oben: 30, marken: [0, 10, 20, 30] });
-  });
-});
 
 describe("Kleinigkeiten", () => {
   it("benennt Tage und Verspätungen", () => {
@@ -125,5 +112,45 @@ describe("schritte", () => {
       { art: "fahrt", linie: "S4", von: "Hildesheim Hbf", nach: "Hannover Hbf", n: 3, spaet: 0 },
     ]);
     expect(schritte(abfahrten(KOELN)[0])).toEqual([]);
+  });
+});
+
+describe("nach der Uhr", () => {
+  const f = (tag, ab, ankunftIst, rest = {}) => ({
+    tag, zug_ab: ab, linie: "RB79", soll_min: 35, ist_min: ankunftIst, umstiege: 1, gerissen: false, ...rest,
+    abschnitte: [
+      { linie: "RB79", von: "Ortberg", nach: "Hildesheim Hbf", soll_ab: ab, soll_an: "07:45", ist_ab: ab, ist_an: rest.istAn ?? "07:46", ausfall: false },
+      { linie: "S4", von: "Hildesheim Hbf", nach: "Ziel", soll_ab: "07:50", soll_an: "08:05", ist_ab: "07:50", ist_an: "08:05", ausfall: false },
+    ],
+  });
+  const antwort = { abfahrten: [
+    { ab: "06:45", fahrten: [{ tag: "2026-12-14", zug_ab: "06:51", linie: "RB79", soll_min: 39, ist_min: 39 }] },
+    { ab: "07:15", fahrten: [
+      f("2026-12-14", "07:27", 50), f("2026-12-15", "07:27", 50),
+      f("2026-12-16", "07:27", 80, { gerissen: true, riss: "Hildesheim Hbf", istAn: "07:58" }),
+    ] },
+  ] };
+  const zeilen = abfahrten(antwort);
+  const zl = zeitleiste(zeilen, zeilen[1].schluessel, "Werktagen");
+
+  it("legt jede Abfahrt an ihre Uhrzeit, die spätere beginnt weiter rechts", () => {
+    expect(zl.map((z) => z.teile[0].ab)).toEqual([6 * 60 + 51, 7 * 60 + 27]);
+    expect(zl[0].teile).toEqual([{ ab: 411, an: 411 + 39 - 6 }]);
+    expect(zl[1].beste).toBe(true);
+  });
+
+  it("zeichnet die Abschnitte mit dem Umstieg und markiert den verpassten Anschluss mit seiner Zahl", () => {
+    const z = zl[1];
+    expect(z.teile.map((t) => [t.ab, t.an])).toEqual([[447, 465], [470, 447 + z.teile.at(-1).an - 447]]);
+    expect(z.teile[0]).toMatchObject({ meist: 466, spaet: 478 });
+    expect(z.verpasst).toEqual([0]);
+    expect(z.hinweis).toBe("Anschluss in Hildesheim Hbf an einem von 3 Werktagen verpasst");
+    expect(z.titel).toContain("Anschluss in Hildesheim Hbf an einem von 3 Werktagen verpasst");
+    expect(zl[0].verpasst).toEqual([]);
+  });
+
+  it("legt einen Tag an seine Abfahrt", () => {
+    expect(tagNachUhr({ ab: "00:10", plan: 30, ist: 41 }, 23 * 60 + 50)).toEqual({ ab: 1450, plan: 1480, ist: 1491 });
+    expect(tagNachUhr({ ab: "07:27", plan: 35, ist: null }, 447).ist).toBeNull();
   });
 });
