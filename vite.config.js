@@ -21,8 +21,20 @@ const platzhalter = () => ({
   transformIndexHtml: (html) => html.replace(/%%([A-Z]+)%%/g, (alles, n) => PLATZHALTER[n] ?? alles),
 });
 
+// Poppins vorab laden: Ohne das zeichnet der Browser erst mit einer Ersatzschrift und springt beim Wechsel
+const schriftVorab = () => ({
+  name: "schrift-vorab",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler: (html, { bundle }) => Object.keys(bundle ?? {})
+      .filter((n) => /poppins-[0-9]+-.*\.woff2$/.test(n))
+      .map((n) => ({ tag: "link", attrs: { rel: "preload", href: "/" + n, as: "font", type: "font/woff2", crossorigin: "" }, injectTo: "head" })),
+  },
+});
+
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte(), platzhalter()],
+  plugins: [svelte(), platzhalter(), schriftVorab()],
   resolve: mode === "test" ? { conditions: ["browser"] } : {},
   server: {
     proxy: Object.fromEntries(DATEN.map((p) => [p, { target: SERVER, changeOrigin: true }])),

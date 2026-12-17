@@ -1,0 +1,89 @@
+// Misst, wie weit sich die Seite verschiebt, während jemand zwischen allen Seiten wechselt und jede Wahl anklickt.
+// Gezählt wird jede Verschiebung (Layout Shift), auch die direkt nach einem Klick, die der Browser sonst verzeiht:
+// Nichts soll springen, wenn eine Seite wechselt, ein Knopf gedrückt wird oder Daten ankommen.
+//
+//   npm run dev                                   (oder npm run build && npx vite preview)
+//   node werkzeug/verschiebung.js http://localhost:5173
+//
+// Ein Schritt mit mehr als GRENZE Verschiebung lässt die Prüfung scheitern; die Ausgabe nennt die Elemente.
+
+import { chromium } from "playwright";
+
+const GRENZE = 0.02;
+const BASIS = (process.argv[2] ?? "http://localhost:5173").replace(/\/$/, "");
+
+// Gestern: ein abgeschlossener Tag, dessen Daten der Server schnell liefert
+const gestern = new Date(Date.now() - 86400000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
+
+/** Die Schritte: eine Adresse aufrufen oder etwas anklicken. Klicks gehen auf sichtbare Namen, wie ein Mensch sie sieht. */
+const SCHRITTE = [
+  { name: "Überblick laden", adresse: "/" },
+  { name: "Gestern wählen", klick: { rolle: "radio", name: "Gestern" } },
+  { name: "Datum öffnen", klick: { rolle: "radio", name: "Datum" } },
+  { name: "Heute wählen", klick: { rolle: "radio", name: "Heute" } },
+  { name: "zur Reise", klick: { rolle: "link", name: "Reise", kopf: true } },
+  { name: "zu den Zahlen", klick: { rolle: "link", name: "Zahlen", kopf: true } },
+  { name: "Zahlen: Gestern", klick: { rolle: "radio", name: "Gestern" } },
+  { name: "zu Auswerten", klick: { rolle: "link", name: "Auswerten", kopf: true } },
+  { name: "Erkunden: 7 Tage", klick: { rolle: "radio", name: "7 Tage" } },
+  { name: "zur Abfrage", klick: { rolle: "radio", name: "Abfrage" } },
+  { name: "zur Lage", klick: { rolle: "radio", name: "Lage" } },
+  { name: "Lage: wie damals bekannt", klick: { rolle: "radio", name: "Wie damals bekannt" } },
+  { name: "zum Überblick", klick: { rolle: "link", name: "Überblick", kopf: true } },
+  { name: "Ort laden", adresse: `/ort/K%C3%B6ln?tag=${gestern}` },
+  { name: "Ort: Ankunft", klick: { rolle: "radio", name: "Ankunft" } },
+  { name: "Ort: Bus und Tram", klick: { rolle: "radio", name: "Bus und Tram" } },
+  { name: "Ort: Heute", klick: { rolle: "radio", name: "Heute" } },
+];
+
+const browser = await chromium.launch();
+const seite = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" });
+await seite.addInitScript(() => {
+  window.__verschiebungen = [];
+  new PerformanceObserver((liste) => {
+    for (const e of liste.getEntries()) {
+      const wer = (e.sources ?? []).map((q) => {
+        const n = q.node;
+        if (!n || !n.tagName) return "?";
+        return n.tagName.toLowerCase() + (n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).filter((k) => !k.startsWith("s-")).join(".") : "");
+      });
+      window.__verschiebungen.push({ wert: e.value, wer });
+    }
+  }).observe({ type: "layout-shift", buffered: true });
+});
+
+async function ruhe() {
+  await seite.waitForLoadState("networkidle", { timeout: 60000 }).catch(() => {});
+  await seite.waitForTimeout(1200);
+}
+
+let gescheitert = 0;
+for (const s of SCHRITTE) {
+  await seite.evaluate(() => (window.__verschiebungen = [])).catch(() => {});
+  try {
+    if (s.adresse) {
+      await seite.goto(BASIS + s.adresse, { waitUntil: "domcontentloaded" });
+    } else {
+      const bereich = s.klick.kopf ? seite.locator("header") : seite.locator("main");
+      await bereich.getByRole(s.klick.rolle, { name: s.klick.name, exact: true }).first().click({ timeout: 15000 });
+    }
+  } catch (e) {
+    console.log(`?  ${s.name}: ließ sich nicht ausführen (${e.message.split("\n")[0]})`);
+    gescheitert++;
+    continue;
+  }
+  await ruhe();
+  const v = await seite.evaluate(() => window.__verschiebungen);
+  const summe = v.reduce((a, x) => a + x.wert, 0);
+  const schlecht = summe > GRENZE;
+  if (schlecht) gescheitert++;
+  console.log(`${schlecht ? "✗" : "✓"}  ${s.name}: ${summe.toFixed(4)}`);
+  if (schlecht) {
+    const je = new Map();
+    for (const x of v) for (const w of x.wer) je.set(w, (je.get(w) ?? 0) + x.wert);
+    for (const [w, n] of [...je].sort((a, b) => b[1] - a[1]).slice(0, 5)) console.log(`     ${n.toFixed(4)}  ${w}`);
+  }
+}
+await browser.close();
+console.log(gescheitert ? `\n${gescheitert} Schritte über ${GRENZE} oder nicht ausführbar.` : `\nKein Schritt über ${GRENZE}.`);
+process.exit(gescheitert ? 1 : 0);
