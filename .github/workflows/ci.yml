@@ -1,13 +1,20 @@
 name: CI
 
+# Prüft jeden Stand. Auf main wird danach dist/ als frontend.tar.gz veröffentlicht: das neueste Release ist
+# immer der aktuelle Stand von main, und deploy/oberflaeche.sh im Server holt genau diese Datei.
+
 on:
   push:
     branches: [main]
   pull_request:
 
+# Auf main wird kein Lauf mitten im Veröffentlichen abgebrochen
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
 
 jobs:
   seite:
@@ -22,3 +29,21 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+      - name: Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEHALTEN: 10
+        run: |
+          tar -czf frontend.tar.gz -C dist .
+          tar -tzf frontend.tar.gz | grep -qx './index.html'
+          kurz="$(git rev-parse --short HEAD)"
+          name="stand-$(date -u +%Y%m%d-%H%M%S)-$kurz"
+          # Erst als Entwurf mit der Datei, dann veröffentlicht: latest zeigt nie auf ein Release ohne frontend.tar.gz
+          gh release create "$name" frontend.tar.gz --draft --target "$GITHUB_SHA" --title "$name" \
+            --notes "Stand von main bei $GITHUB_SHA."
+          gh release edit "$name" --draft=false --latest
+          gh release list --limit 200 --exclude-drafts --json tagName,createdAt \
+            --jq "sort_by(.createdAt) | reverse | .[$BEHALTEN:][] | .tagName" \
+            | while read -r alt; do gh release delete "$alt" --cleanup-tag --yes; done
