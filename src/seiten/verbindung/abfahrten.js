@@ -73,7 +73,7 @@ export function abfahrten(antwort) {
       meist: mitte(ist),
       laengste: ist.length ? Math.max(...ist) : null,
       nie: tage.length - ist.length,
-      tage: tage.map(({ tag, plan, ist: i, mehr, grund, abschnitte, riss }) => ({ tag, plan, ist: i, mehr, grund, abschnitte, riss })),
+      tage: tage.map(({ tag, ab: abMin, plan, ist: i, mehr, grund, abschnitte, riss }) => ({ tag, ab: uhr(abMin), plan, ist: i, mehr, grund, abschnitte, riss })),
     };
   }).sort((a, b) => a.minute - b.minute || a.linie.localeCompare(b.linie));
 }

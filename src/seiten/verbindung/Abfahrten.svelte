@@ -10,8 +10,9 @@
    * Eine Zeile wählen klappt ihre Tage auf. zeilen: aus abfahrten(), achse: aus achse(), beste: Schlüssel der
    * Zeile, die die Antwort nennt, tagesart: werktag, samstag, sonntag oder alle.
    * Fährt eine Verbindung mit Umstieg, steht aufgeklappt zuerst je Abschnitt und Umstieg, wie oft er hakte.
+   * fahrtHref(tag, ab): wohin ein Tag führt, die Abfahrt an diesem Tag im Einzelnen.
    */
-  let { zeilen, achse, beste = "", tagesart = "alle" } = $props();
+  let { zeilen, achse, beste = "", tagesart = "alle", fahrtHref } = $props();
 
   let offen = $state("");
   const x = (m) => lage(achse, m);
@@ -70,7 +71,7 @@
       {/if}
       <div class="tage" role="list" aria-label="{z.ab} {z.linie} an jedem Tag">
         {#each z.tage as t (t.tag)}
-          <div class="tag" role="listitem">
+          <a class="tag" role="listitem" href={fahrtHref?.(t.tag, t.ab)} title="Diese Fahrt am {tagKurz(t.tag)} im Einzelnen">
             <span class="datum">{tagKurz(t.tag)}</span>
             <span class="spur" aria-hidden="true">
               {#each achse.marken as m}<i class="gitter" style:left="{x(m)}%"></i>{/each}
@@ -79,7 +80,7 @@
             </span>
             <span class="mehr {stufeMehr(t.mehr)}">{mehrText(t)}</span>
             {#if t.grund}<span class="grund"><span>{t.grund}</span></span>{/if}
-          </div>
+          </a>
         {/each}
       </div>
     {/if}
@@ -127,7 +128,9 @@
 
   /* Die Tage eines Zuges: dieselbe Achse, je Tag ein Punkt */
   /* Die Spur reicht über alle Reihen eines Tages, so laufen die Gitterlinien ohne Lücke durch */
-  .tag { grid-template-rows: 28px auto; align-items: center; }
+  .tag { grid-template-rows: 28px auto; align-items: center; color: inherit; text-decoration: none; border-radius: var(--a-2); }
+  .tag:hover .datum { color: var(--tinte); text-decoration: underline; text-underline-offset: 3px; }
+  .tag:focus-visible { outline: 2px solid var(--fokus); outline-offset: 1px; }
   .tag:last-child { grid-template-rows: 28px auto var(--a-3); }
   .datum, .mehr { grid-row: 1; }
   .datum { grid-column: 1; }

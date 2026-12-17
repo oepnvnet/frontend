@@ -1,6 +1,8 @@
 <script>
-  import { Hinweis, Knopf, Ladelinie, Leer } from "@oepnvnet/style";
-  import { geh, pfad, weg } from "../lib/weg.svelte.js";
+  import { Fenster, Hinweis, Knopf, Ladelinie, Leer } from "@oepnvnet/style";
+  import { geh, pfad, setze, weg } from "../lib/weg.svelte.js";
+  import Nachfahren from "./verbindung/Nachfahren.svelte";
+  import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.js";
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Beispiele from "./verbindung/Beispiele.svelte";
   import Frage from "./verbindung/Frage.svelte";
@@ -57,6 +59,11 @@
     else geh(pfad("verbindung", adresse(neu)));
   }
 
+  // Eine Abfahrt an einem Tag im Einzelnen, aus der Adresse (fahrt=2026-12-16T08:05)
+  const fahrt = $derived(gestellt(frage) ? liesFahrt(weg.frage.fahrt) : null);
+  const fahrtHref = (tag, ab) => pfad("verbindung", { ...adresse(frage), fahrt: fahrtWert(tag, ab) });
+  const langTag = (t) => new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
   const tageWort = (art) => (TAGE_WORT[art] ?? TAGE_WORT.alle)[1];
   // Den Hinweis auf zu wenige Tage sagt die Überschrift schon
   const hinweise = (d) => (d.satz.art === "wenige" ? [] : d.antwort.hinweise ?? []);
@@ -97,12 +104,18 @@
         <p class="lesen">{grundlage(d.antwort)}</p>
         {#each hinweise(d) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
         <div class="bild">
-          <Abfahrten zeilen={d.zeilen} achse={d.achse} beste={d.satz.beste} tagesart={d.antwort.tagesart} />
+          <Abfahrten zeilen={d.zeilen} achse={d.achse} beste={d.satz.beste} tagesart={d.antwort.tagesart} {fahrtHref} />
         </div>
       {/if}
     {/if}
   </div>
 </div>
+
+{#if fahrt}
+  <Fenster offen={true} titel="{langTag(fahrt.tag)}, ab {fahrt.ab}" onzu={() => setze({ fahrt: "" })}>
+    <Nachfahren von={frage.von} nach={frage.nach} {fahrt} />
+  </Fenster>
+{/if}
 
 <style>
   .reise > h1 { margin-bottom: var(--a-5); }
