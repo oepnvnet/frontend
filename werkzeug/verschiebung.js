@@ -31,7 +31,7 @@ const SCHRITTE = [
   { name: "Erkunden mit zwei Bedingungen", adresse: `/erkunden?von=${gestern}&bis=${gestern}&bahnhof=K%C3%B6ln+Hbf&nicht_bereich=Fernverkehr` },
   { name: "zur eigenen Frage", klick: { rolle: "link", name: "Eigene Frage" } },
   { name: "zur Lage", klick: { rolle: "link", name: "Lage" } },
-  { name: "Lage: was angezeigt wurde", klick: { rolle: "radio", name: "Was angezeigt wurde" } },
+  { name: "Lage: angezeigt", klick: { rolle: "radio", name: "Angezeigt" } },
   { name: "zum Überblick", klick: { rolle: "link", name: "Überblick", kopf: true } },
   { name: "Ort laden", adresse: `/ort/K%C3%B6ln?tag=${gestern}` },
   { name: "Ort: Ankunft", klick: { rolle: "radio", name: "Ankunft" } },

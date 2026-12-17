@@ -14,7 +14,7 @@
    * Stunde für Stunde (ein Klick auf eine Stunde wählt sie), warum es hakte und wo Verspätung dazukam.
    * Tag und Uhrzeit stehen in der Adresse; der Regler schreibt die Uhrzeit erst beim Loslassen hinein.
    */
-  const WISSEN = [{ wert: "ist", name: "Was geschah" }, { wert: "stand", name: "Was angezeigt wurde" }];
+  const WISSEN = [{ wert: "ist", name: "Tatsächlich" }, { wert: "stand", name: "Angezeigt" }];
 
   const tag = $derived(gewaehlterTag(weg.frage));
   const heute = $derived(tag === tagVon(0));
@@ -92,7 +92,7 @@
         {/if}
       </div>
       <SoGerechnet>
-        <p>Der Satz oben zählt Züge und S-Bahnen, die um die gewählte Uhrzeit ankamen. „Was angezeigt wurde“ zeigt die Verspätungen so, wie die Anzeigen sie damals kannten, „Was geschah“ so, wie es am Ende kam.</p>
+        <p>Der Satz oben zählt Züge und S-Bahnen, die um die gewählte Uhrzeit ankamen. „Angezeigt“ zeigt die Verspätungen so, wie die Anzeigen sie damals kannten, „Tatsächlich“ so, wie es am Ende kam.</p>
         <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Stunden mit wenigen Fahrten sind blass, weil sie wenig aussagen.</p>
         {#if d.hinweis}<p>Gründe: {d.hinweis}</p>{/if}
         <p>Verspätung, die dazukam: die Minuten, um die Züge zwischen zwei Halten später wurden, über alle Fahrten des Tages zusammengezählt.</p>
