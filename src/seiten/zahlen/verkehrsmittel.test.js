@@ -8,7 +8,7 @@ describe("verkehrsmittel", () => {
     expect(v.map((x) => x.name)).toEqual(["ICE", "Intercity und Eurocity", "andere Fernzüge", "Regionalexpress", "Regionalbahn", "S-Bahn", "U-Bahn", "Straßenbahn", "Bus"]);
     // Fähre (42 Prozent mit Echtzeit), Seilbahn (16) und Fernbus (12 Halte mit Echtzeit) fehlen
     const ic = v.find((x) => x.name === "Intercity und Eurocity");
-    expect(ic).toMatchObject({ fahrten: 403, halte: 3093, mit: 2323 });
+    expect(ic).toMatchObject({ fahrten: 403, halte: 3093, echtzeit: 2323 });
     expect(ic.anteil).toBeCloseTo((1394 * 63.7 + 929 * 73.6) / 2323, 6);
     expect(v.find((x) => x.name === "Regionalbahn").fahrten).toBe(15850 + 2527);
   });

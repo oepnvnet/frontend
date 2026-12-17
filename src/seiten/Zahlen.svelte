@@ -1,8 +1,9 @@
 <script>
-  import { Leer } from "@oepnvnet/style";
+  import { Balkenliste, Leer, Wahl, prozent, stufe } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
+  import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
-  import { weg } from "../lib/weg.svelte.js";
+  import { setze, weg } from "../lib/weg.svelte.js";
   import { gewaehlterTag, tag as tagVon, tagImSatz } from "../lib/zeit.js";
   import Aufzeichnung from "./zahlen/Aufzeichnung.svelte";
   import Prognosen from "./zahlen/Prognosen.svelte";
@@ -13,7 +14,7 @@
   import { holePrognosen, holeStand, holeZahlen, holeZusammenhang } from "./zahlen/fragen.js";
   import { reihen, satzPrognosen } from "./zahlen/prognosen.js";
   import { linien, satzStunden } from "./zahlen/stunden.js";
-  import { satzVerkehrsmittel, verkehrsmittel } from "./zahlen/verkehrsmittel.js";
+  import { MASSE, laengen, mitStrecke, satzVerkehrsmittel, verkehrsmittel } from "./zahlen/verkehrsmittel.js";
   import { fuerTag } from "./zahlen/text.js";
   import { satzWetter, wetter } from "./zahlen/wetter.js";
   import { satzWochentage, wochentage } from "./zahlen/wochentage.js";
@@ -30,7 +31,18 @@
   // Hat der laufende Tag noch zu wenige Fahrten, gilt der letzte volle Tag; der Satz nennt ihn
   const verkehrAm = (t) => holeZahlen(t).then((d) => {
     const liste = verkehrsmittel(d.gattungen);
-    return { tag: t, liste, satz: satzVerkehrsmittel(liste, tagImSatz(t), { heute: t === tagVon(0) }) };
+    return { tag: t, liste, strecke: mitStrecke(liste), satz: satzVerkehrsmittel(liste, tagImSatz(t), { heute: t === tagVon(0) }) };
+  });
+  // Wogegen die Pünktlichkeit steht (gegen= in der Adresse); ohne Strecke vom Server gibt es nur die Fahrten
+  const gegen = $derived(MASSE[weg.frage.gegen] ? weg.frage.gegen : "fahrten");
+  const WAHL = Object.entries(MASSE).map(([wert, m]) => ({ wert, name: m.wahl }));
+  const frageLaengen = $derived.by(() => {
+    const t = tag;
+    return async () => {
+      const am = (x) => holeZahlen(x).then((d) => ({ tag: x, l: laengen(d.laengen_stufen, tagImSatz(x), { heute: x === tagVon(0), drittel: d.drittel }) }));
+      const d = await am(t);
+      return !d.l && t === tagVon(0) ? am(tagVon(-1)) : d;
+    };
   });
   const frageVerkehr = $derived.by(() => {
     const t = tag;
@@ -89,9 +101,23 @@
       <Laden frage={frageVerkehr} zeilen={6}>
         {#snippet children(d)}
           {#if d.satz}
-            <h2>{d.satz.titel}</h2>
-            <p class="satz">{d.satz.satz}</p>
-            <div class="bild"><Verkehrsmittel liste={d.liste} tag={d.tag === tagVon(0) ? "" : d.tag} /></div>
+            {@const mass = d.strecke ? gegen : "fahrten"}
+            {@const s = satzVerkehrsmittel(d.liste, tagImSatz(d.tag), { heute: d.tag === tagVon(0), mass })}
+            <h2>{s.titel}</h2>
+            <p class="satz">{s.satz}</p>
+            {#if d.strecke}
+              <div class="gegen">
+                <Wahl optionen={WAHL} wert={mass} name="Pünktlichkeit nach" onwahl={(w) => setze({ gegen: w === "fahrten" ? "" : w })} />
+              </div>
+            {/if}
+            <div class="bild"><Verkehrsmittel liste={d.liste} {mass} tag={d.tag === tagVon(0) ? "" : d.tag} /></div>
+            {#if d.strecke}
+              <SoGerechnet>
+                <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan, gezählt an jedem Halt mit Echtzeit.</p>
+                <p>Strecke je Fahrt ist die geplante Länge vom ersten bis zum letzten Halt, entlang der Gleise und Straßen, wo sie bekannt sind, sonst in Luftlinie von Halt zu Halt. Abstand der Halte ist diese Strecke geteilt durch die Abschnitte zwischen zwei Halten. Tempo ist die Strecke geteilt durch die Fahrzeit laut Fahrplan von der ersten Abfahrt bis zur letzten Ankunft, die Halte eingerechnet.</p>
+                <p>Die Überschrift nennt einen Zusammenhang, wenn die Reihenfolge der Verkehrsmittel nach dem gewählten Maß und nach der Pünktlichkeit deutlich übereinstimmt (Rangkorrelation nach Spearman von mindestens 0,6).</p>
+              </SoGerechnet>
+            {/if}
           {:else}
             <Leer titel="Für {fuerTag(d.tag)} liegen zu wenige Fahrten mit Echtzeit vor.">Oben einen anderen Tag wählen.</Leer>
           {/if}
@@ -146,6 +172,34 @@
         {/snippet}
       </Laden>
     </section>
+
+    <!-- Zuletzt: ohne Längen vom Server bleibt hier nichts stehen, und nichts darunter rückt nach -->
+    <section class="befund breit laengen">
+      <Laden frage={frageLaengen} zeilen={5}>
+        {#snippet children(d)}
+          {#if d.l}
+            <h2>{d.l.titel}</h2>
+            <p class="satz">{d.l.satz}</p>
+            <div class="paar">
+              <div>
+                <h3>Nach Länge der Fahrt</h3>
+                <Balkenliste zeilen={d.l.zeilen.map((z) => ({ ...z, stufe: stufe(z.wert) }))} ordnung="gegeben" bis={100} format={(w) => prozent(w)} />
+              </div>
+              {#if d.l.drittel.length}
+                <div>
+                  <h3>Nach Abschnitt der Fahrt</h3>
+                  <Balkenliste zeilen={d.l.drittel.map((z) => ({ ...z, stufe: stufe(z.wert) }))} ordnung="gegeben" bis={100} format={(w) => prozent(w)} />
+                </div>
+              {/if}
+            </div>
+            <SoGerechnet>
+              <p>Gezählt sind alle Halte mit Echtzeit an diesem Tag; pünktlich heißt höchstens 5 Minuten später als im Fahrplan. Die Länge einer Fahrt ist ihre geplante Strecke vom ersten bis zum letzten Halt; eine Grenze wie 20 km gehört zur längeren Stufe.</p>
+              <p>Die Drittel teilen jede Fahrt nach der Zahl ihrer Halte: das erste Drittel der Halte, das mittlere und das letzte.</p>
+            </SoGerechnet>
+          {/if}
+        {/snippet}
+      </Laden>
+    </section>
   </div>
 </div>
 
@@ -163,13 +217,21 @@
   .befund:nth-child(1), .befund:nth-child(2), .befund:nth-child(5) { min-height: 360px; }
   .befund.breit { min-height: 384px; }
   .befund:nth-child(4) { min-height: 240px; }
+  /* Länge der Fahrt: nur da, wenn der Server sie kennt; ohne sie bleibt kein leerer Platz vor dem Fuß */
+  .befund.laengen { min-height: 0; }
+  .befund.laengen:not(:has(*)) { display: none; }
   .befund h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
   .satz { margin-top: var(--a-2); color: var(--tinte-2); max-width: 40em; }
   .bild { margin-top: var(--a-5); }
+  .gegen { margin-top: var(--a-5); }
+  /* Länge und Abschnitt der Fahrt nebeneinander, auf schmalen Schirmen untereinander */
+  .paar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--a-5) var(--a-8); margin-top: var(--a-5); }
+  .paar h3 { font-size: var(--t-klein); font-weight: 500; color: var(--tinte-2); margin-bottom: var(--a-3); }
 
   @media (max-width: 860px) {
     .kopf { max-width: none; }
     .befunde { grid-template-columns: minmax(0, 1fr); }
+    .paar { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 640px) {
     .befund:nth-child(1), .befund:nth-child(5) { min-height: 384px; }
