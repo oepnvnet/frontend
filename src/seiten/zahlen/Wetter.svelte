@@ -6,7 +6,10 @@
    * Je Stufe der Wetterwarnung eine Zeile mit einem Punkt beim Anteil pünktlicher Halte. Die senkrechte Linie
    * markiert den Wert ohne Warnung. reihen, basis: aus wetter() in wetter.js.
    */
-  let { reihen, basis } = $props();
+  import { pfad } from "../../lib/weg.svelte.js";
+
+  /* von, bis: der Zeitraum der Zahlen; ein Klick auf eine Stufe zeigt sie in Erkunden für diesen Zeitraum */
+  let { reihen, basis, von = "", bis = "" } = $props();
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 560);
@@ -35,8 +38,11 @@
   {/each}
   <path class="basis" d="M{x(basis)} {O}V{H - U}" />
   {#each reihen as r, i}
-    <text class:fett={r.basis} x="0" y={y(i) + 4.5}>{r.name}</text>
-    <circle class={stufe(r.anteil)} cx={x(r.anteil)} cy={y(i)} r={R}><title>{r.name}: {prozent(r.anteil, 1)} pünktlich</title></circle>
+    <a class="stufe" href={pfad("erkunden", { von, bis, wetter: r.filter })} aria-label="{r.name}: {prozent(r.anteil, 1)} pünktlich, in Erkunden zeigen">
+      <rect class="flaeche" x="0" y={y(i) - 16} width={B} height="32" />
+      <text class:fett={r.basis} x="0" y={y(i) + 4.5}>{r.name}</text>
+      <circle class={stufe(r.anteil)} cx={x(r.anteil)} cy={y(i)} r={R}><title>{r.name}: {prozent(r.anteil, 1)} pünktlich</title></circle>
+    </a>
     <!-- Werte unter der Linie ohne Warnung stehen links vom Punkt, damit sie die Linie nicht kreuzen -->
     {@const links = r.anteil < basis}
     <text class="wert" x={links ? x(r.anteil) - R - 6 : x(r.anteil) + R + 6} y={y(i) + 4.5} text-anchor={links ? "end" : "start"}>{prozent(r.anteil, 1)}</text>
@@ -55,4 +61,9 @@
   circle.gut { fill: var(--f-gut); }
   circle.zaeh { fill: var(--f-zaeh); }
   circle.schlecht { fill: var(--f-schlecht); }
+  /* Jede Stufe ist ein Verweis nach Erkunden: beim Zeigen hebt sich ihre Zeile leicht ab */
+  .stufe { cursor: pointer; }
+  .flaeche { fill: transparent; }
+  .stufe:hover .flaeche, .stufe:focus-visible .flaeche { fill: var(--flaeche); }
+  .stufe:focus-visible { outline: none; }
 </style>

@@ -6,11 +6,12 @@ import { paar, zeitraum } from "./text.js";
 
 /** Die Stufen des Wetterdienstes: Name in der Reihe und wie die Überschrift sie nennt („bei …“). */
 export const STUFEN = [
-  { wert: "keine Warnung", name: "ohne Warnung" },
-  { wert: "Minor", name: "Wetterwarnung", bei: "einfachen Warnungen" },
-  { wert: "Moderate", name: "markante Warnung", bei: "markanten Warnungen" },
-  { wert: "Severe", name: "Unwetterwarnung", bei: "Unwetterwarnungen" },
-  { wert: "Extreme", name: "extreme Unwetterwarnung", bei: "extremen Unwetterwarnungen" },
+  // filter: der Wert der Dimension wetter in /erkunden, damit ein Klick auf die Stufe genau sie zeigt
+  { wert: "keine Warnung", name: "ohne Warnung", filter: "keine Warnung" },
+  { wert: "Minor", name: "Wetterwarnung", bei: "einfachen Warnungen", filter: "Wetterwarnung" },
+  { wert: "Moderate", name: "markante Warnung", bei: "markanten Warnungen", filter: "markante Wetterwarnung" },
+  { wert: "Severe", name: "Unwetterwarnung", bei: "Unwetterwarnungen", filter: "Unwetterwarnung" },
+  { wert: "Extreme", name: "extreme Unwetterwarnung", bei: "extremen Unwetterwarnungen", filter: "extreme Unwetterwarnung" },
 ];
 
 /** Ab so vielen Prozentpunkten unter dem Wert ohne Warnung heißt es „deutlich unpünktlicher“. */

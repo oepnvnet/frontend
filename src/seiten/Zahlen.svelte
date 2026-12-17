@@ -105,7 +105,7 @@
           {#if d}
             <h2>{d.satz.titel}</h2>
             <p class="satz">{d.satz.satz}</p>
-            <div class="bild"><Wochentage spalten={d.w.spalten} beste={d.satz.beste} /></div>
+            <div class="bild"><Wochentage spalten={d.w.spalten} beste={d.satz.beste} von={d.w.von} bis={d.w.bis} /></div>
           {/if}
         {/snippet}
       </Laden>
@@ -141,7 +141,7 @@
           {#if d}
             <h2>{d.satz.titel}</h2>
             <p class="satz">{d.satz.satz}</p>
-            <div class="bild"><Wetter reihen={d.w.reihen} basis={d.w.basis} /></div>
+            <div class="bild"><Wetter reihen={d.w.reihen} basis={d.w.basis} von={d.w.von} bis={d.w.bis} /></div>
           {/if}
         {/snippet}
       </Laden>

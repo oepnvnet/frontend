@@ -200,9 +200,12 @@ export function starte() {
   addEventListener("click", (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target.closest?.("a[href]");
-    if (!a || a.target || a.hasAttribute("download") || a.origin !== location.origin) return;
-    if (lies(a.pathname).seite === "fehlt") return; // führt aus der Anwendung heraus, etwa /teilen/…
+    // Auch Verweise in Grafiken (SVG): deren href und target sind keine einfachen Texte, darum über die Attribute
+    if (!a || a.getAttribute("target") || a.hasAttribute("download")) return;
+    const ziel = new URL(a.getAttribute("href"), location.href);
+    if (ziel.origin !== location.origin) return;
+    if (lies(ziel.pathname).seite === "fehlt") return; // führt aus der Anwendung heraus, etwa /teilen/…
     e.preventDefault();
-    geh(a.pathname + a.search);
+    geh(ziel.pathname + ziel.search);
   });
 }

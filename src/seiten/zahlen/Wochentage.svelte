@@ -6,7 +6,10 @@
    * Je Wochentag eine Spalte: jeder Tag ein Punkt, von links nach rechts in zeitlicher Folge, der Strich ist das Mittel.
    * Unter der Spalte Wochentag und Mittel. spalten: aus wochentage() in wochentage.js. beste: Index der besten Spalte.
    */
-  let { spalten, beste = -1 } = $props();
+  import { pfad } from "../../lib/weg.svelte.js";
+
+  /* Ein Klick auf einen Tag zeigt seinen Überblick, einer auf den Wochentag ihn in Erkunden (von, bis: der Zeitraum) */
+  let { spalten, beste = -1, von = "", bis = "" } = $props();
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 560);
@@ -35,10 +38,10 @@
   {/each}
   {#each spalten as s, i}
     {#each s.tage as t, k}
-      <circle class={stufe(t.anteil)} cx={xTag(i, k, s.tage.length)} cy={y(t.anteil)} r="4"><title>{titel(t)}</title></circle>
+      <a class="punkt" href={pfad("ueberblick", { tag: t.tag })} aria-label={titel(t)}><circle class={stufe(t.anteil)} cx={xTag(i, k, s.tage.length)} cy={y(t.anteil)} r="4"><title>{titel(t)}</title></circle></a>
     {/each}
     <path class="mittel" d="M{mitte(i) - spalte * 0.36} {y(s.mittel)}H{mitte(i) + spalte * 0.36}" />
-    <text class="tag" class:fett={i === beste} x={mitte(i)} y={H - 26} text-anchor="middle">{s.kurz}</text>
+    <a class="wochentag" href={pfad("erkunden", { von, bis, wochentag: s.name })} aria-label="{s.adverb} in Erkunden zeigen"><text class="tag" class:fett={i === beste} x={mitte(i)} y={H - 26} text-anchor="middle">{s.kurz}</text></a>
     <text class="leise" x={mitte(i)} y={H - 6} text-anchor="middle">{prozent(s.mittel)}</text>
   {/each}
 </svg>
@@ -54,4 +57,9 @@
   circle.gut { fill: var(--f-gut); }
   circle.zaeh { fill: var(--f-zaeh); }
   circle.schlecht { fill: var(--f-schlecht); }
+  /* Tage und Wochentage sind Verweise: beim Zeigen wächst der Punkt, der Wochentag wird unterstrichen */
+  .punkt, .wochentag { cursor: pointer; }
+  .punkt:hover circle, .punkt:focus-visible circle { r: 6; }
+  .wochentag:hover .tag, .wochentag:focus-visible .tag { text-decoration: underline; }
+  .punkt:focus-visible, .wochentag:focus-visible { outline: none; }
 </style>

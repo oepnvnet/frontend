@@ -4,9 +4,9 @@ import { tag as heute } from "../../lib/zeit.js";
 import { mittel, paar, zeitraum } from "./text.js";
 
 export const WOCHENTAGE = [
-  { kurz: "Mo", adverb: "montags" }, { kurz: "Di", adverb: "dienstags" }, { kurz: "Mi", adverb: "mittwochs" },
-  { kurz: "Do", adverb: "donnerstags" }, { kurz: "Fr", adverb: "freitags" }, { kurz: "Sa", adverb: "samstags" },
-  { kurz: "So", adverb: "sonntags" },
+  { kurz: "Mo", adverb: "montags", name: "Montag" }, { kurz: "Di", adverb: "dienstags", name: "Dienstag" }, { kurz: "Mi", adverb: "mittwochs", name: "Mittwoch" },
+  { kurz: "Do", adverb: "donnerstags", name: "Donnerstag" }, { kurz: "Fr", adverb: "freitags", name: "Freitag" }, { kurz: "Sa", adverb: "samstags", name: "Samstag" },
+  { kurz: "So", adverb: "sonntags", name: "Sonntag" },
 ];
 
 /** Wochentag eines Tags JJJJ-MM-TT: 0 Montag … 6 Sonntag. */
