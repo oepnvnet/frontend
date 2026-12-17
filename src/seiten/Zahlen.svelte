@@ -151,7 +151,7 @@
             <h2>{d.satz.titel}</h2>
             <p class="satz">{d.satz.satz}</p>
             <div class="bild"><Wochentage spalten={d.w.spalten} beste={d.satz.beste} von={d.w.von} bis={d.w.bis} /></div>
-          {/if}
+          {:else}<span class="ohne"></span>{/if}
         {/snippet}
       </Laden>
     </section>
@@ -163,7 +163,7 @@
             <h2>{d.satz.titel}</h2>
             <p class="satz">{d.satz.satz}</p>
             <div class="bild"><Stunden liste={d.liste} von={d.von} bis={d.bis} /></div>
-          {/if}
+          {:else}<span class="ohne"></span>{/if}
         {/snippet}
       </Laden>
     </section>
@@ -175,7 +175,7 @@
             <h2>{d.satz.titel}</h2>
             <p class="satz">{d.satz.satz}</p>
             <div class="bild"><Prognosen reihen={d.reihen} /></div>
-          {/if}
+          {:else}<span class="ohne"></span>{/if}
         {/snippet}
       </Laden>
     </section>
@@ -187,7 +187,7 @@
             <h2>{d.satz.titel}</h2>
             <p class="satz">{d.satz.satz}</p>
             <div class="bild"><Wetter reihen={d.w.reihen} basis={d.w.basis} von={d.w.von} bis={d.w.bis} /></div>
-          {/if}
+          {:else}<span class="ohne"></span>{/if}
         {/snippet}
       </Laden>
     </section>
@@ -203,7 +203,7 @@
             <SoGerechnet>
               <p>Gezählt sind alle Halte des Tages, für die die tatsächliche Zeit gemeldet wurde. Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Die Länge einer Fahrt ist ihre geplante Strecke vom ersten bis zum letzten Halt; eine Fahrt von genau 20 km zählt zu „20 bis 50 km“.</p>
             </SoGerechnet>
-          {/if}
+          {:else}<span class="ohne"></span>{/if}
         {/snippet}
       </Laden>
     </section>
@@ -217,7 +217,7 @@
             <SoGerechnet>
               <p>Jede Fahrt ist nach der Zahl ihrer Halte in drei Teile geteilt: das erste Drittel der Halte, das mittlere und das letzte. Gezählt sind Halte, für die die tatsächliche Zeit gemeldet wurde.</p>
             </SoGerechnet>
-          {/if}
+          {:else}<span class="ohne"></span>{/if}
         {/snippet}
       </Laden>
     </section>
@@ -234,6 +234,9 @@
   /* Zwei Befunde nebeneinander, der Tagesverlauf über die ganze Breite; auf schmalen Schirmen untereinander */
   .befunde { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--a-7) var(--a-8); align-items: start; }
   .breit { grid-column: 1 / -1; }
+  /* Ein Befund ohne Daten verschwindet ganz; der nächste halbe rückt in seine Lücke, statt sie frei zu lassen */
+  .befunde { grid-auto-flow: dense; }
+  .befund:has(> .ohne) { display: none; }
   /* Jeder Befund hat seine Höhe, bevor er geladen ist: Befunde, die später kommen, schieben die anderen nicht */
   .befund:nth-child(1), .befund:nth-child(2), .befund:nth-child(5) { min-height: 360px; }
   .befund.breit { min-height: 384px; }

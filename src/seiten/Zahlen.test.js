@@ -32,3 +32,16 @@ it("zeigt früh am Morgen den letzten vollen Tag statt eines leeren Befunds", as
   await waitFor(() => expect(screen.getAllByText(/^Gestern/, { selector: ".satz" })).toHaveLength(2));
   expect(screen.queryByText(/zu wenige Fahrten/)).toBeNull();
 });
+
+it("lässt einen Befund ohne Daten ganz weg, statt seinen Platz frei zu halten", async () => {
+  // Ohne Tage gibt es keine Wochentage: der Befund meldet sich als leer, das Raster schließt die Lücke
+  vi.stubGlobal("fetch", async (adresse) => {
+    const a = String(adresse);
+    const d = a.startsWith("/start/zahlen") ? STAND : a.startsWith("/muster/zahlen") ? { ...ZAHLEN, tage: [] } : a.startsWith("/muster/zusammenhang") ? ZUSAMMENHANG : {};
+    return { ok: true, status: 200, text: async () => JSON.stringify(d) };
+  });
+  geh("/zahlen?tag=2026-12-16");
+  render(Zahlen);
+  await screen.findByText(/^Gestern/, { selector: ".satz" });
+  await waitFor(() => expect(document.querySelectorAll("section.befund > .ohne").length).toBeGreaterThan(0));
+});
