@@ -1,7 +1,7 @@
 <script>
-  import { Knopf, Leer } from "@oepnvnet/style";
   import Fuss from "./lib/Fuss.svelte";
   import Kopf from "./lib/Kopf.svelte";
+  import Stoerung from "./lib/Stoerung.svelte";
   import { weg } from "./lib/weg.svelte.js";
   import Ueberblick from "./seiten/Ueberblick.svelte";
   import Ort from "./seiten/Ort.svelte";
@@ -10,6 +10,10 @@
 
   const SEITEN = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen };
   const Seite = $derived(SEITEN[weg.seite]);
+
+  function melde(fehler) {
+    console.error(fehler); // der Fehler bleibt für die Suche nach der Ursache in der Konsole
+  }
 </script>
 
 <div class="rahmen">
@@ -17,13 +21,15 @@
   <main>
     {#if Seite}
       {#key weg.seite + "/" + weg.teile.join("/")}
-        <Seite />
+        <svelte:boundary onerror={melde}>
+          <Seite />
+          {#snippet failed(_, nochmal)}
+            <Stoerung art="fehler" {nochmal} />
+          {/snippet}
+        </svelte:boundary>
       {/key}
     {:else}
-      <Leer titel="Diese Seite gibt es nicht.">
-        Die Adresse ist vertippt oder veraltet.
-        {#snippet aktion()}<Knopf href="/">Zum Überblick</Knopf>{/snippet}
-      </Leer>
+      <Stoerung adresse={location.pathname} />
     {/if}
   </main>
 </div>
