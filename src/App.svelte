@@ -26,5 +26,5 @@
       </Leer>
     {/if}
   </main>
-  <Fuss />
 </div>
+<Fuss />

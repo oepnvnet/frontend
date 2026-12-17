@@ -47,6 +47,7 @@
 </script>
 
 <footer class="fuss">
+  <div class="innen">
   <div class="linie">
     <nav class="halte" aria-label="Seiten im Fuß" style="--halt: {steht}" onpointerleave={() => (gezeigt = null)}>
       <span class="scheibe" aria-hidden="true"></span>
@@ -99,10 +100,13 @@
       </p>
     </section>
   </div>
+  </div>
 </footer>
 
 <style>
-  .fuss { margin-top: var(--a-8); }
+  /* Der Fuß hat einen eigenen, leicht abgesetzten Grund über die ganze Breite */
+  .fuss { --fuss-grund: color-mix(in srgb, var(--flaeche) 60%, var(--grund)); background: var(--fuss-grund); }
+  .innen { max-width: 1180px; margin: 0 auto; padding: var(--a-6) var(--a-5) var(--a-7); }
   .linie { display: flex; align-items: flex-start; }
 
   /* Die Linie läuft durch die Mitte der Ringe bis an die Uhr */
@@ -114,7 +118,7 @@
   .halte a:hover, .halte a[aria-current] { color: var(--tinte); }
   .halte a[aria-current] { font-weight: 600; }
   .halte a:focus-visible { outline-offset: 6px; border-radius: 4px; }
-  .ring { width: 20px; height: 20px; border-radius: 50%; border: 4px solid var(--tinte); background: var(--grund); position: relative; z-index: 1; }
+  .ring { width: 20px; height: 20px; border-radius: 50%; border: 4px solid var(--tinte); background: var(--fuss-grund); position: relative; z-index: 1; }
 
   /* Die Scheibe ist so groß wie der Ring und sitzt wie im Zeichen ein Stück links unten dahinter, über der
      Beschriftung. Sie fährt um ganze Spalten weiter. */
@@ -135,6 +139,7 @@
 
   @media (prefers-reduced-motion: reduce) { .scheibe { transition: none; } }
   @media (max-width: 860px) {
+    .innen { padding: var(--a-5) var(--a-4) var(--a-6); }
     .spalten { grid-template-columns: minmax(0, 1fr); gap: var(--a-5); margin-right: 0; }
     .spalten section { padding-right: 0; }
   }
