@@ -1,6 +1,7 @@
 // Ein Zug über die letzten vier Wochen, aus POST /erkunden/abfrage mit dem Zug (Dimension zugnummer) als Bedingung.
 
 import { prozent, stufeVonZehn } from "@oepnvnet/style";
+import { pfad } from "../../lib/weg.svelte.js";
 import { tag, vonZehn, zahl } from "../../lib/zeit.js";
 
 /** So viele Tage blickt die Seite zurück, bis gestern. */
@@ -42,9 +43,19 @@ export function zugAuswerten(d, name) {
     .filter((e) => e.kennzahl != null)
     .map((e) => ({ name: e.wert, anteil: e.kennzahl }));
   const richtung = d.listen?.find((l) => l.dimension === "richtung")?.eintraege?.[0]?.wert ?? "";
+  // Jeder Tag des Zeitraums eine Säule, auch ohne Fahrt; jeder Tag führt nach Erkunden mit dem Zug
+  const je = new Map((d.verlauf ?? []).map((v) => [String(v.wert).slice(0, 10), v]));
+  const reihe = [];
+  if (d.von && d.bis) {
+    for (let t = Date.parse(d.von + "T12:00:00Z"); t <= Date.parse(d.bis + "T12:00:00Z"); t += 864e5) {
+      const zeit = new Date(t).toISOString().slice(0, 10);
+      const v = je.get(zeit);
+      reihe.push({ zeit, wert: v?.mit_echtzeit > 0 ? v.kennzahl : null, href: pfad("erkunden", { von: zeit, bis: zeit, zugnummer: name }) });
+    }
+  }
   return {
     leer: false,
     kopf: { vorne: `${name}: in den letzten vier Wochen waren `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
-    satz, halte, richtung, tage: tage.length,
+    satz, halte, richtung, tage: tage.length, reihe,
   };
 }

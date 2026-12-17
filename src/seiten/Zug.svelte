@@ -1,5 +1,5 @@
 <script>
-  import { Leer, Rangliste, ZehnPunkte, Zurueck } from "@oepnvnet/style";
+  import { Leer, Rangliste, Verlauf, ZehnPunkte, Zurueck } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import { holeEinmal } from "../lib/daten.js";
   import { geh, pfad, weg } from "../lib/weg.svelte.js";
@@ -26,6 +26,10 @@
           <h1>{z.kopf.vorne}<span class={z.kopf.stufe}>{z.kopf.zahl}</span>{z.kopf.hinten}</h1>
           <ZehnPunkte von={z.kopf.von} />
           <p class="lesen">{#if z.richtung}Richtung {z.richtung}.{" "}{/if}{#each z.satz as [t, fett]}{#if fett}<b>{t}</b>{:else}{t}{/if}{/each}</p>
+          {#if z.reihe.length > 1}
+            <h2>Tag für Tag</h2>
+            <Verlauf werte={z.reihe} />
+          {/if}
           {#if z.halte.length > 1}
             <h2>Wo er pünktlich ist und wo nicht</h2>
             <Rangliste orte={z.halte} onwahl={(o) => geh(pfad("ort", o.name))} />

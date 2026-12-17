@@ -29,3 +29,9 @@ it("sagt, wie pünktlich der Zug war, und nennt jeden seiner Halte, auch mit wen
   expect(z.satz.map(([t]) => t).join("")).toContain("Am schlechtesten am 10.12.");
   expect(zugAuswerten({ halte: 0, kacheln: [] }, "x").leer).toBe(true);
 });
+
+it("zeichnet jeden Tag des Zeitraums, auch Tage ohne Fahrt, und jeder Tag führt nach Erkunden", () => {
+  const z = zugAuswerten({ ...S19, von: "2026-12-09", bis: "2026-12-12" }, "S19 32005");
+  expect(z.reihe.map((r) => [r.zeit, r.wert])).toEqual([["2026-12-09", 80], ["2026-12-10", 30], ["2026-12-11", 90], ["2026-12-12", null]]);
+  expect(z.reihe[0].href).toBe("/erkunden?von=2026-12-09&bis=2026-12-09&zugnummer=S19+32005");
+});
