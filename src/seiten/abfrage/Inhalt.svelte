@@ -3,6 +3,7 @@
   import Auswahl from "../../lib/Auswahl.svelte";
   import Laden from "../../lib/Laden.svelte";
   import SoGerechnet from "../../lib/SoGerechnet.svelte";
+  import { wasWort } from "./abfrage.js";
   import { leseAuswahl, serverAuswahl } from "../../lib/auswahl.js";
   import { hole, holeEinmal } from "../../lib/daten.js";
   import { weg } from "../../lib/weg.svelte.js";
@@ -74,8 +75,8 @@
   }
 </script>
 
-<div class="antwort">
-  <Laden {frage} zeilen={2}>
+<div class="antwort" class:lang={!!wasWort(auswahl)}>
+  <Laden {frage} zeilen={1}>
     {#snippet children({ d, mitFenster })}
       {@const kopf = kopfAbfrage(d, auswahl, mitFenster)}
       <h1>{#if kopf}{#each kopf as [t, s]}{#if s}<span class={s}>{t}</span>{:else}{t}{/if}{/each}{:else}In dieser Auswahl gibt es keine Halte mit Echtzeit.{/if}</h1>
@@ -149,6 +150,9 @@
 <style>
   /* Die Antwort hat ihre Höhe, bevor sie da ist */
   .antwort { min-height: calc(1.14 * var(--t-aussage)); max-width: 1080px; }
+  /* Mit einer Wahl vorn („Köln Hbf: gestern …“) braucht die Antwort zwei Zeilen */
+  .antwort.lang { min-height: calc(2 * 1.14 * var(--t-aussage)); }
+  @media (max-width: 640px) { .antwort.lang { min-height: calc(3 * 1.14 * var(--t-aussage)); } }
   .antwort :global(h1) { max-width: 24em; }
   @media (max-width: 1023px) { .antwort { min-height: calc(2 * 1.14 * var(--t-aussage)); } }
   .bild { max-width: 860px; }

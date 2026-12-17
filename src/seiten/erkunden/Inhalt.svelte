@@ -71,8 +71,8 @@
   });
 </script>
 
-<div class="antwort">
-  <Laden {frage} zeilen={2}>
+<div class="antwort" class:lang={!!wasWort(auswahl)}>
+  <Laden {frage} zeilen={1}>
     {#snippet children({ a, d, vorn })}
       {@const kopf = kopfsatz(d, a.kennzahl, a.toleranz, vorn)}
       {#if kopf}
@@ -160,6 +160,9 @@
 <style>
   /* Die Antwort hat ihre Höhe, bevor sie da ist: zwei Zeilen der Überschrift, auf Telefonen drei */
   .antwort { min-height: calc(1.14 * var(--t-aussage)); }
+  /* Mit einer Wahl vorn („Köln Hbf: gestern …“) braucht die Antwort zwei Zeilen */
+  .antwort.lang { min-height: calc(2 * 1.14 * var(--t-aussage)); }
+  @media (max-width: 640px) { .antwort.lang { min-height: calc(3 * 1.14 * var(--t-aussage)); } }
   .antwort :global(h1) { max-width: 20em; }
   .erkunden { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--a-8); align-items: start; }
   .erkunden.ohneKarte { grid-template-columns: minmax(0, 1fr); }
