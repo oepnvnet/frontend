@@ -94,7 +94,7 @@ it("zählt die Einträge ab dem Stand des Servers mit seiner Rate weiter", () =>
 
 it("zeigt den Stand der Aufzeichnung, die Quellen der Daten und die drei Projekte", async () => {
   render(Fuss);
-  expect(await screen.findByText(/Einträge seit dem 6\. Oktober 2026/)).toBeTruthy();
+  expect(await screen.findByText(/Datenpunkte seit dem 6\. Oktober 2026/)).toBeTruthy();
   expect(screen.getByText(/3\.637\.513 Fahrten an 548\.970 Halten, Echtzeit kommt gerade aus 2 Quellen/)).toBeTruthy();
   expect(screen.getByText(/DELFI \(CC BY 4\.0\)/)).toBeTruthy();
   for (const [name, ziel] of [["Server", "server"], ["Oberfläche", "frontend"], ["Bausteine", "style"]]) {

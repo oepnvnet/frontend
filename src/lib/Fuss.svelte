@@ -66,7 +66,7 @@
       <h2>Aufzeichnung</h2>
       {#if stand}
         <p>
-          <b class="zaehler">{zahl(stand.eintraege)}</b> Einträge{stand.seit ? ` seit dem ${stand.seit}` : ""}.
+          <b class="zaehler">{zahl(stand.eintraege)}</b> Datenpunkte{stand.seit ? ` seit dem ${stand.seit}` : ""}.
           {#if stand.jeSekunde > 0}Jede Sekunde kommen {zahl(stand.jeSekunde)} dazu.{/if}
         </p>
         {#if stand.fahrten > 0}
