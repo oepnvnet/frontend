@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
-import { aufzeichnung } from "./aufzeichnung.js";
+import { aufzeichnung, fremdBetrieben } from "./aufzeichnung.js";
 import Fuss from "./Fuss.svelte";
 import { zeiger } from "./uhr.js";
 import { geh } from "./weg.svelte.js";
@@ -9,7 +9,7 @@ import { geh } from "./weg.svelte.js";
 const ZAHLEN = {
   aufzeichnung_ab: "2026-10-06T02:09:03.831+02:00", zeilen_gesamt: 4232714226, zeilen_je_s: 176.2, alter_s: 10,
   fahrplan: { fahrten: 3637513, halte: 548970 },
-  echtzeit: [{ quelle: "a", aenderungen: 5 }, { quelle: "b", aenderungen: 0 }, { quelle: "c", aenderungen: 9 }],
+  tabellen: [{ name: "echtzeit_aenderung", zeilen: 1253242540 }, { name: "ankunft", zeilen: 1057453825 }],
 };
 
 beforeEach(() => {
@@ -30,22 +30,31 @@ function meta(inhalt) {
 }
 
 
-it("zeigt den Hinweis aus der Lizenz mit Verweis auf den Server", () => {
+it("zeigt den Hinweis aus der Lizenz mit Verweis auf den Server, wo jemand anderes die Software betreibt", () => {
   render(Fuss);
   expect(screen.getByText(/Betrieben mit/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "oepnv.net" }).getAttribute("href")).toBe("https://github.com/oepnvnet/server");
 });
 
-it("führt beim Quellcode zur Fassung, die der Server nennt", () => {
-  meta("https://example.org/meine-fassung");
-  render(Fuss);
-  expect(screen.getByRole("link", { name: "Quellcode" }).getAttribute("href")).toBe("https://example.org/meine-fassung");
+it("braucht den Hinweis nur, wo die Seite nicht auf oepnv.net läuft", () => {
+  expect(fremdBetrieben("oepnv.net")).toBe(false);
+  expect(fremdBetrieben("next.oepnv.net")).toBe(false);
+  expect(fremdBetrieben("localhost")).toBe(true);
+  expect(fremdBetrieben("bahn.example.org")).toBe(true);
+  expect(fremdBetrieben("oepnv.network")).toBe(true);
+  expect(fremdBetrieben("nicht-oepnv.net.example.org")).toBe(true);
 });
 
-it("nimmt ohne brauchbare Angabe den Quellcode des Servers", () => {
+it("führt mit „Code ansehen“ zum Code der Version, die der Server nennt", () => {
+  meta("https://example.org/meine-fassung");
+  render(Fuss);
+  expect(screen.getByRole("link", { name: "Code ansehen" }).getAttribute("href")).toBe("https://example.org/meine-fassung");
+});
+
+it("nimmt ohne brauchbare Angabe den Code des Servers", () => {
   meta("%%QUELLCODE%%");
   render(Fuss);
-  expect(screen.getByRole("link", { name: "Quellcode" }).getAttribute("href")).toBe("https://github.com/oepnvnet/server");
+  expect(screen.getByRole("link", { name: "Code ansehen" }).getAttribute("href")).toBe("https://github.com/oepnvnet/server");
 });
 
 it("zeigt die aktuelle Seite auf der Linie, ein Ort zählt zum Überblick", () => {
@@ -82,25 +91,32 @@ it("sagt Vorlesern die Uhrzeit", () => {
 });
 
 it("zählt die Einträge ab dem Stand des Servers mit seiner Rate weiter", () => {
-  expect(aufzeichnung(ZAHLEN, 0)).toEqual({ seit: "6. Oktober 2026", eintraege: 4232715988, jeSekunde: 176, fahrten: 3637513, halte: 548970, quellen: 2 });
+  expect(aufzeichnung(ZAHLEN, 0)).toEqual({ seit: "6. Oktober 2026", eintraege: 4232715988, jeSekunde: 176, halte: 1057453825 });
   expect(aufzeichnung(ZAHLEN, 100).eintraege).toBe(4232733608);
   expect(aufzeichnung({}, 0)).toBeNull();
-  expect(aufzeichnung({ zeilen_gesamt: 5 }, 3)).toMatchObject({ seit: "", eintraege: 5, jeSekunde: 0, quellen: 0 });
+  expect(aufzeichnung({ zeilen_gesamt: 5 }, 3)).toMatchObject({ seit: "", eintraege: 5, jeSekunde: 0, halte: 0 });
 });
 
-it("zeigt den Stand der Aufzeichnung, die Quellen der Daten und die drei Projekte", async () => {
+it("sagt in Alltagsworten, was gesammelt ist, woher es kommt und dass der Code offen ist", async () => {
   render(Fuss);
-  expect(await screen.findByText(/Datenpunkte seit dem 6\. Oktober 2026/)).toBeTruthy();
-  expect(screen.getByText(/3\.637\.513 Fahrten an 548\.970 Halten, Echtzeit kommt gerade aus 2 Quellen/)).toBeTruthy();
-  expect(screen.getByText(/DELFI \(CC BY 4\.0\)/)).toBeTruthy();
-  for (const [name, ziel] of [["Server", "server"], ["Oberfläche", "frontend"], ["Bausteine", "style"]]) {
-    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe("https://github.com/oepnvnet/" + ziel);
+  expect(await screen.findByText(/Angaben seit dem 6\. Oktober 2026: Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder\./)).toBeTruthy();
+  expect(screen.getByText("Darunter sind 1.057.453.825 Halte von Bussen und Bahnen.")).toBeTruthy();
+  const text = document.querySelector("footer").textContent.replace(/\s+/g, " ");
+  expect(text).toMatch(/DELFI \(Lizenz CC BY 4\.0\)/);
+  expect(text).toMatch(/© OpenStreetMap-Mitwirkende \(Lizenz ODbL\)/);
+  expect(screen.getByRole("heading", { name: "Offen für alle" })).toBeTruthy();
+  expect(text).toMatch(/Jeder darf den Code lesen, prüfen und selbst betreiben \(Lizenz AGPL-3\.0\)/);
+  for (const wort of ["Datenpunkte", "Fassung", "Bausteine", "Quellcode", "Echtzeit", "Der Fahrplan kennt"]) {
+    expect(document.body.textContent).not.toContain(wort);
   }
+  // Ein Verweis auf den Code, nicht drei
+  expect(screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("https://github.com/oepnvnet/")).map((a) => a.textContent))
+    .toEqual(["oepnv.net", "Code ansehen"]);
 });
 
 it("sagt es, wenn der Stand nicht abrufbar ist, und zeigt den Rest trotzdem", async () => {
   vi.stubGlobal("fetch", async () => ({ ok: false, status: 503, text: async () => "" }));
   render(Fuss);
-  expect(await screen.findByText("Der Stand der Aufzeichnung ist gerade nicht abrufbar.")).toBeTruthy();
+  expect(await screen.findByText("Wie viel gesammelt ist, lässt sich gerade nicht laden.")).toBeTruthy();
   expect(screen.getByText(/Betrieben mit/)).toBeTruthy();
 });

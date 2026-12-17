@@ -1,7 +1,7 @@
 // Was der Fuß über die Aufzeichnung sagt, aus der Antwort von /start/zahlen.
 
 /**
- * aufzeichnung(antwort, vergangenS) → { seit, eintraege, jeSekunde, fahrten, halte, quellen } oder null,
+ * aufzeichnung(antwort, vergangenS) → { seit, eintraege, jeSekunde, halte } oder null,
  * wenn die Antwort keine Zahlen trägt. vergangenS: Sekunden seit dem Empfang der Antwort; die Einträge
  * zählen ab dem Stand des Servers (alter_s) mit seiner Rate weiter.
  */
@@ -14,8 +14,10 @@ export function aufzeichnung(antwort, vergangenS = 0) {
       ? ab.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }) : "",
     eintraege: Math.floor(antwort.zeilen_gesamt + rate * (Math.max(0, antwort.alter_s ?? 0) + Math.max(0, vergangenS))),
     jeSekunde: Math.round(rate),
-    fahrten: antwort.fahrplan?.fahrten ?? 0,
-    halte: antwort.fahrplan?.halte ?? 0,
-    quellen: (antwort.echtzeit ?? []).filter((q) => q.aenderungen > 0).length,
+    // Halte von Bus und Bahn, die aufgezeichnet sind (eine Zeile je Halt einer Fahrt)
+    halte: antwort.tabellen?.find((t) => t.name === "ankunft")?.zeilen ?? 0,
   };
 }
+
+/** Ob jemand anderes diese Software betreibt: dann verlangt ihre Lizenz den Hinweis „Betrieben mit oepnv.net“. */
+export const fremdBetrieben = (host) => !/(^|\.)oepnv\.net$/.test(host ?? "");
