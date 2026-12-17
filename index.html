@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>%%TITEL%%</title>
+<meta name="description" content="%%BESCHREIBUNG%%">
+<meta name="application-name" content="%%NAME%%">
+<link rel="canonical" href="%%ADRESSE%%/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="%%NAME%%">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="%%TITEL%%">
+<meta property="og:description" content="%%BESCHREIBUNG%%">
+<meta property="og:url" content="%%ADRESSE%%/">
+<meta property="og:image" content="%%ADRESSE%%/vorschau.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="%%TITEL%%">
+<meta name="twitter:description" content="%%BESCHREIBUNG%%">
+<meta name="twitter:image" content="%%ADRESSE%%/vorschau.png">
+<script type="application/ld+json">%%STRUKTUR%%</script>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+<meta name="quellcode" content="%%QUELLCODE%%">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>
+  // Vor dem ersten Bild, damit die Seite nicht erst hell und dann dunkel erscheint
+  try { const m = localStorage.getItem("modus"); if (m === "hell" || m === "dunkel") document.documentElement.dataset.modus = m; } catch {}
+</script>
+</head>
+<body>
+<div id="seite"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

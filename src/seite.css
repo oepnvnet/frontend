@@ -1,0 +1,18 @@
+/* Aufbau, den alle Seiten teilen. Farben und Maße kommen aus @oepnvnet/style. */
+.rahmen { max-width: 1180px; margin: 0 auto; padding: 0 var(--a-5) var(--a-8); }
+
+/* Zwei Spalten nebeneinander, auf schmalen Schirmen untereinander */
+.zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--a-7); align-items: start; }
+
+/* Abstände im Lauf einer Seite: Aussage, dann Bild, dann die nächste Aussage */
+.lauf > * + * { margin-top: var(--a-5); }
+.lauf > * + h2 { margin-top: var(--a-7); }
+.lauf > h2 + * { margin-top: var(--a-4); }
+.lesen { font-size: var(--t-lesen); line-height: 1.5; color: var(--tinte-2); max-width: 34em; }
+.lesen b { color: var(--tinte); font-weight: 600; }
+.wahlzeile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-2) var(--a-4); }
+
+@media (max-width: 860px) {
+  .rahmen { padding: 0 var(--a-4) var(--a-7); }
+  .zwei { grid-template-columns: minmax(0, 1fr); gap: var(--a-6); }
+}

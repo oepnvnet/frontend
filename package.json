@@ -1,0 +1,25 @@
+{
+  "name": "@oepnvnet/frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Die Oberfläche von oepnv.net",
+  "license": "AGPL-3.0-or-later",
+  "repository": "github:oepnvnet/frontend",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@oepnvnet/style": "github:oepnvnet/style"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^5.0.0",
+    "@testing-library/svelte": "^5.2.0",
+    "jsdom": "^25.0.0",
+    "svelte": "^5.0.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,44 @@
+<script>
+  import { Reiter, Rundknopf, Zeichen } from "@oepnvnet/style";
+  import Ortssuche from "./Ortssuche.svelte";
+  import { geh, pfad, weg } from "./weg.svelte.js";
+
+  /** Die Leiste über jeder Seite: Zeichen, die drei Seiten, Suche nach einem Ort, hell oder dunkel. */
+
+  const SEITEN = [
+    { wert: "ueberblick", name: "Überblick", href: "/" },
+    { wert: "verbindung", name: "Reise", href: "/verbindung" },
+    { wert: "zahlen", name: "Zahlen", href: "/zahlen" },
+  ];
+  // Ein Ort gehört zum Überblick
+  const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
+
+  const geraetDunkel = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  let dunkel = $state((document.documentElement.dataset.modus ?? (geraetDunkel ? "dunkel" : "hell")) === "dunkel");
+
+  function wechsle() {
+    dunkel = !dunkel;
+    const modus = dunkel ? "dunkel" : "hell";
+    document.documentElement.dataset.modus = modus;
+    try { localStorage.setItem("modus", modus); } catch { /* gilt dann bis zum Neuladen */ }
+  }
+</script>
+
+<header class="kopf">
+  <a class="marke" href="/" aria-label="oepnv.net, zum Überblick"><Zeichen /></a>
+  <Reiter seiten={SEITEN} wert={aktuell} name="Seiten" />
+  <div class="suche"><Ortssuche onwahl={(ort) => geh(pfad("ort", ort, { tag: weg.frage.tag }))} /></div>
+  <Rundknopf symbol={dunkel ? "sonne" : "mond"} titel={dunkel ? "Hell anzeigen" : "Dunkel anzeigen"} onclick={wechsle} />
+</header>
+
+<style>
+  .kopf { display: flex; align-items: center; gap: var(--a-6); height: 76px; margin-bottom: var(--a-5); }
+  .marke { display: inline-flex; align-items: center; height: var(--h); color: inherit; border-radius: var(--r); }
+  .suche { margin-left: auto; flex: 0 1 320px; min-width: 0; }
+  @media (max-width: 860px) {
+    .kopf { flex-wrap: wrap; height: auto; gap: var(--a-2) var(--a-4); padding-top: var(--a-4); margin-bottom: var(--a-4); }
+    .marke { margin-right: auto; }
+    .suche { order: 3; flex: 1 1 100%; margin: 0; }
+    .kopf :global(.reiter) { order: 4; flex: 1 1 100%; }
+  }
+</style>
