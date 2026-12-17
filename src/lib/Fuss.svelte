@@ -106,20 +106,21 @@
   .linie { display: flex; align-items: flex-start; }
 
   /* Die Linie läuft durch die Mitte der Ringe bis an die Uhr */
-  .halte { position: relative; flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 24px; }
-  .halte::before { content: ""; position: absolute; left: 8px; right: 0; top: 30.5px; height: 3px; background: var(--tinte); }
+  .halte { position: relative; flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 22px; }
+  .halte::before { content: ""; position: absolute; left: 10px; right: 0; top: 30.5px; height: 3px; background: var(--tinte); }
 
   .halte a { position: relative; display: grid; justify-items: start; gap: var(--a-3); padding-bottom: var(--a-2);
     color: var(--tinte-2); font-weight: 500; text-decoration: none; transition: color .12s; }
   .halte a:hover, .halte a[aria-current] { color: var(--tinte); }
   .halte a[aria-current] { font-weight: 600; }
   .halte a:focus-visible { outline-offset: 6px; border-radius: 4px; }
-  .ring { width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--tinte); background: var(--grund); position: relative; z-index: 1; }
+  .ring { width: 20px; height: 20px; border-radius: 50%; border: 4px solid var(--tinte); background: var(--grund); position: relative; z-index: 1; }
 
-  /* Die Scheibe sitzt links unten hinter dem Ring ihres Halts und fährt um ganze Spalten weiter */
-  .scheibe { position: absolute; left: 0; top: 24px; width: calc(100% / 3); height: 16px; pointer-events: none;
+  /* Die Scheibe ist so groß wie der Ring und sitzt wie im Zeichen ein Stück links unten dahinter, über der
+     Beschriftung. Sie fährt um ganze Spalten weiter. */
+  .scheibe { position: absolute; left: 0; top: 22px; width: calc(100% / 3); height: 20px; pointer-events: none;
     transform: translateX(calc(var(--halt) * 100%)); transition: transform .32s cubic-bezier(.3, 0, .2, 1); }
-  .scheibe::before { content: ""; position: absolute; left: -12px; top: 2px; width: 28px; height: 28px; border-radius: 50%; background: var(--gelb); }
+  .scheibe::before { content: ""; position: absolute; left: -6px; top: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--gelb); }
 
   .linie :global(.uhr) { margin-left: -1px; }
 
