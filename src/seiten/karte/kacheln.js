@@ -1,0 +1,84 @@
+// Welche Antworten die Karte vom Server holt: Stufe nach Zoom, die Kacheln über dem Ausschnitt, die Linien der Wege.
+// Vertrag: state.md im Repo der Agenten, "Live vehicle map: server contract". GET /karte/konfig nennt unter
+// fahrzeuge die Stufen; je Stufe gibt es Kacheln GET /karte/fahrzeuge/{z}/{x}/{y}.
+
+/** Die Stufen, wenn /karte/konfig keine nennt: bis Zoom 8 nur Züge, bis 11 alle Bahnen, darüber auch Busse. */
+export const STUFEN = [
+  { kachel_zoom: 5, ab_zoom: 0, klassen: ["zug"] },
+  { kachel_zoom: 8, ab_zoom: 8, klassen: ["zug", "sbahn", "stadtbahn", "faehre"] },
+  { kachel_zoom: 10, ab_zoom: 11, klassen: ["zug", "sbahn", "stadtbahn", "faehre", "bus", "sonst"] },
+];
+
+/** Die letzte Stufe, deren ab_zoom der Zoom der Karte erreicht. */
+export function stufeFuer(zoom, stufen = STUFEN) {
+  let gewaehlt = stufen[0];
+  for (const s of stufen) if (zoom >= s.ab_zoom && s.ab_zoom >= gewaehlt.ab_zoom) gewaehlt = s;
+  return gewaehlt;
+}
+
+/** Länge und Breite in Web-Mercator zwischen 0 und 1, wie MapLibre rechnet. */
+export const mercatorX = (lon) => (lon + 180) / 360;
+export const mercatorY = (lat) => {
+  const s = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180);
+  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+};
+export const laengeAus = (x) => x * 360 - 180;
+export const breiteAus = (y) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+
+/**
+ * Die Kacheln bei Zoom z, die den Ausschnitt [West, Süd, Ost, Nord] decken, mit einer Kachel Rand ringsum.
+ * Ergebnis: Liste aus "z/x/y", von der Mitte nach außen geordnet (die Mitte lädt zuerst).
+ */
+export function kachelnFuer([west, sued, ost, nord], z, rand = 1) {
+  const n = 2 ** z;
+  const kx = (lon) => Math.floor(mercatorX(lon) * n), ky = (lat) => Math.floor(mercatorY(lat) * n);
+  const x0 = Math.max(0, kx(west) - rand), x1 = Math.min(n - 1, kx(ost) + rand);
+  const y0 = Math.max(0, ky(nord) - rand), y1 = Math.min(n - 1, ky(sued) + rand);
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  const liste = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) liste.push([x, y, (x - mx) ** 2 + (y - my) ** 2]);
+  return liste.sort((a, b) => a[2] - b[2]).map(([x, y]) => `${z}/${x}/${y}`);
+}
+
+/**
+ * Liest eine Google-kodierte Linie (Genauigkeit 5, Breite vor Länge) in Mercator-Punkte [x0, y0, x1, y1, …].
+ * Kaputte Linien geben null zurück: lieber kein Weg als einer quer übers Land.
+ */
+export function dekodiere(text) {
+  if (typeof text !== "string" || !text) return null;
+  const werte = [];
+  let i = 0, lat = 0, lon = 0;
+  const zahl = () => {
+    let ergebnis = 0, verschiebung = 0, b;
+    do {
+      if (i >= text.length) return null;
+      b = text.charCodeAt(i++) - 63;
+      ergebnis |= (b & 0x1f) << verschiebung;
+      verschiebung += 5;
+    } while (b >= 0x20);
+    return ergebnis & 1 ? ~(ergebnis >> 1) : ergebnis >> 1;
+  };
+  while (i < text.length) {
+    const dlat = zahl(), dlon = zahl();
+    if (dlat == null || dlon == null) return null;
+    lat += dlat; lon += dlon;
+    werte.push(mercatorX(lon / 1e5), mercatorY(lat / 1e5));
+  }
+  return werte.length >= 2 ? Float64Array.from(werte) : null;
+}
+
+/** Kodiert Länge/Breite-Paare als Google-Linie (für Beispieldaten und Tests). */
+export function kodiere(punkte) {
+  let text = "", plat = 0, plon = 0;
+  const zahl = (v) => {
+    let w = v < 0 ? ~(v << 1) : v << 1;
+    while (w >= 0x20) { text += String.fromCharCode((0x20 | (w & 0x1f)) + 63); w >>= 5; }
+    text += String.fromCharCode(w + 63);
+  };
+  for (const [lon, lat] of punkte) {
+    const la = Math.round(lat * 1e5), lo = Math.round(lon * 1e5);
+    zahl(la - plat); zahl(lo - plon);
+    plat = la; plon = lo;
+  }
+  return text;
+}

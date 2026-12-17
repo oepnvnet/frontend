@@ -1,6 +1,6 @@
 <script>
   import { Kopf } from "@oepnvnet/style";
-  import { hole } from "./daten.js";
+  import { hole, holeEinmal } from "./daten.js";
   import { ARTEN, gruppenAus, ziel } from "./kopfsuche.js";
   import Teilen from "./Teilen.svelte";
   import { geh, weg } from "./weg.svelte.js";
@@ -11,12 +11,15 @@
    * Suche nach Halt, Ort, Linie oder Zug, Teilen und hell oder dunkel. Die Karte steht darin, sobald ihre Seite da ist.
    */
 
-  const EINTRAEGE = [
+  // Die Karte steht im Menü, sobald der Server ihre Fahrzeuge liefert (fahrzeuge in /karte/konfig, ab Version 0.11.0)
+  let karteBereit = $state(false);
+  holeEinmal("/karte/konfig").then((k) => (karteBereit = Boolean(k?.fahrzeuge?.stufen?.length))).catch(() => {});
+  const EINTRAEGE = $derived([
     { wert: "ueberblick", name: "Überblick", href: "/" },
-    { wert: "karte", name: "Karte", href: "/karte", bereit: false }, // vorgemerkt; erscheint mit der Seite
+    { wert: "karte", name: "Karte", href: "/karte", bereit: karteBereit },
     { wert: "verbindung", name: "Reise", href: "/verbindung" },
     { wert: "zahlen", name: "Zahlen", href: "/zahlen" },
-  ].filter((e) => e.bereit !== false);
+  ].filter((e) => e.bereit !== false));
   const MEHR = [
     { wert: "erkunden", name: "Erkunden", href: "/erkunden" },
     { wert: "abfrage", name: "Eigene Frage", href: "/abfrage" },

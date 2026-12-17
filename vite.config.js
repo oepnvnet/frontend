@@ -37,12 +37,93 @@ const schriftVorab = () => ({
   },
 });
 
+// Erfundene Fahrzeuge für die Karte, solange der Server sie nicht liefert: OEPNV_KARTE=beispiel npm run dev.
+// OEPNV_KARTE_ANZAHL: wie viele gleichzeitig fahren (Vorgabe 8000). OEPNV_KARTE_ALLE=1: jede Klasse schon bei Zoom 0
+// als Fahrzeug (für die Messung mit vielen Fahrzeugen auf einmal). Nie in der gebauten Seite.
+const kartenBeispiel = () => ({
+  name: "karten-beispiel",
+  configureServer: (server) => beispielDienst(server),
+  configurePreviewServer: (server) => beispielDienst(server),
+});
+async function beispielDienst(server) {
+  if (process.env.OEPNV_KARTE !== "beispiel") return;
+  const { readFileSync } = await import("node:fs");
+  const { baueWelt, kachelAntwort, fahrzeugAntwort, TAKT_S } = await import("./werkzeug/kartenbeispiel.js");
+  const grund = JSON.parse(readFileSync(new URL("./src/seiten/karte/grund.json", import.meta.url), "utf8"));
+  const welt = baueWelt(grund.orte, +(process.env.OEPNV_KARTE_ANZAHL || 8000));
+  const alle = ["zug", "sbahn", "stadtbahn", "bus", "faehre", "sonst"];
+  const stufen = process.env.OEPNV_KARTE_ALLE ? [{ kachel_zoom: 5, ab_zoom: 0, klassen: alle }]
+    : [{ kachel_zoom: 5, ab_zoom: 0, klassen: ["zug"] }, { kachel_zoom: 8, ab_zoom: 8, klassen: ["zug", "sbahn", "stadtbahn", "faehre"] }, { kachel_zoom: 10, ab_zoom: 11, klassen: alle }];
+  const json = (res, wert, status = 200) => {
+    const jetzt = Date.now() / 1000, rest = Math.max(1, Math.ceil(TAKT_S - (jetzt % TAKT_S)));
+    res.statusCode = status;
+    res.setHeader("Content-Type", "application/json");
+    res.setHeader("Cache-Control", `public, max-age=${rest}`);
+    res.end(JSON.stringify(wert));
+  };
+  server.middlewares.use((req, res, weiter) => {
+    const u = new URL(req.url, "http://x");
+    const jetzt = Date.now() / 1000;
+    let m;
+    if (u.pathname === "/karte/konfig") return json(res, { fahrzeuge: { takt_s: TAKT_S, stufen }, jetzt: new Date().toISOString() });
+    if ((m = u.pathname.match(/^\/karte\/fahrzeuge\/(\d+)\/(\d+)\/(\d+)$/))) {
+      const stufe = stufen.find((s) => s.kachel_zoom === +m[1]);
+      if (!stufe) return json(res, { fehler: "Diese Kachelstufe gibt es nicht.", code: "eingabe" }, 400);
+      return json(res, kachelAntwort(welt, +m[1], +m[2], +m[3], jetzt, stufe.klassen));
+    }
+    if (u.pathname === "/karte/fahrzeug") {
+      const a = fahrzeugAntwort(welt, u.searchParams.get("id") ?? "", jetzt);
+      return a ? json(res, a) : json(res, { fehler: "Dieses Fahrzeug fährt gerade nicht.", code: "nicht_gefunden" }, 404);
+    }
+    weiter();
+  });
+}
+
+// Eine Aufnahme echter Fahrzeuge abspielen, als liefe sie jetzt: OEPNV_KARTE=aufnahme OEPNV_KARTE_SERVER=<Auskunft ab
+// 0.11.0, etwa eine lokale mit der Aufnahme vom 15.12.> OEPNV_KARTE_ZEIT=2026-12-15T08:00+01:00. Die Seite fragt wie
+// sonst; der Entwicklungsserver fragt die Auskunft mit zeit= und verschiebt alle Zeiten der Antwort auf jetzt.
+const kartenAufnahme = () => ({
+  name: "karten-aufnahme",
+  apply: "serve",
+  configureServer(server) {
+    if (process.env.OEPNV_KARTE !== "aufnahme") return;
+    const quelle = process.env.OEPNV_KARTE_SERVER || "http://127.0.0.1:18283";
+    const versatz = Math.floor(Date.now() / 1000) - Math.floor(Date.parse(process.env.OEPNV_KARTE_ZEIT || "2026-12-15T08:00+01:00") / 1000);
+    const ZEITEN = new Set(["stand", "naechster", "ab", "an", "ab_soll", "an_soll"]);
+    const schiebe = (w) => {
+      if (Array.isArray(w)) return w.map(schiebe);
+      if (w && typeof w === "object") return Object.fromEntries(Object.entries(w).map(([k, v]) => [k, ZEITEN.has(k) && typeof v === "number" ? v + versatz : schiebe(v)]));
+      return w;
+    };
+    server.middlewares.use(async (req, res, weiter) => {
+      const u = new URL(req.url, "http://x");
+      if (!/^\/karte\/fahrzeuge?(\/|$)/.test(u.pathname)) return weiter();
+      const damals = new Date((Math.floor(Date.now() / 1000) - versatz) * 1000);
+      // Ortszeit in Deutschland im Dezember: UTC+1
+      u.searchParams.set("zeit", new Date(damals.getTime() + 3600e3).toISOString().slice(0, 19) + "+01:00");
+      try {
+        const antwort = await fetch(quelle + u.pathname + u.search);
+        const text = await antwort.text();
+        res.statusCode = antwort.status;
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(antwort.ok ? JSON.stringify(schiebe(JSON.parse(text))) : text);
+      } catch (e) {
+        res.statusCode = 502;
+        res.end(JSON.stringify({ fehler: "Die Auskunft mit der Aufnahme antwortet nicht: " + e.message }));
+      }
+    });
+  },
+});
+
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte(), platzhalter(), schriftVorab()],
+  plugins: [svelte(), platzhalter(), schriftVorab(), kartenBeispiel(), kartenAufnahme()],
   resolve: mode === "test" ? { conditions: ["browser"] } : {},
   server: {
     proxy: Object.fromEntries(DATEN.map((p) => [p, { target: SERVER, changeOrigin: true }])),
   },
+  // MapLibre (nur auf /karte geladen) ist allein 1,1 MB groß
+  build: { chunkSizeWarningLimit: 1200 },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.js"],

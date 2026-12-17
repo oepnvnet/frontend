@@ -9,6 +9,10 @@ html { scrollbar-gutter: stable; }
 .seitenrahmen.laedt { min-height: 100dvh; }
 /* Abstand unter dem Kopf: der Kopf aus @oepnvnet/style hat keinen eigenen Rand */
 .seitenrahmen > main { padding-top: var(--a-6); }
+/* Die Karte reicht von Rand zu Rand und bis an den unteren Rand; Kopf und Leiste darüber bleiben im Raster der Seite */
+.seitenrahmen.vollkarte { max-width: none; padding: 0; }
+.seitenrahmen.vollkarte > .kopf { max-width: 1180px; margin: 0 auto; padding: 0 var(--a-5); }
+.seitenrahmen.vollkarte > main { padding-top: 0; }
 
 /* Zwei Spalten nebeneinander, auf schmalen Schirmen untereinander */
 .zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--a-7); align-items: start; }
@@ -24,5 +28,7 @@ html { scrollbar-gutter: stable; }
 @media (max-width: 860px) {
   .seitenrahmen { padding: 0 var(--a-4) var(--a-7); }
   .seitenrahmen > main { padding-top: var(--a-4); }
+  .seitenrahmen.vollkarte > main { padding-top: 0; }
+  .seitenrahmen.vollkarte > .kopf { padding: 0 var(--a-4); }
   .zwei { grid-template-columns: minmax(0, 1fr); gap: var(--a-6); }
 }

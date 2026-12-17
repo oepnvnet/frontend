@@ -4,7 +4,7 @@
 //   /ort/Kassel       ein Ort                ?tag= &stunde= &halt=
 //   /verbindung       Reise                  ?von= &nach= &tage= &ab= &bis= &fahrt= (eine Abfahrt nachfahren: 2026-12-16T08:05)
 //   /zahlen           Zahlen                 ?tag=
-//   /karte            Karte mit allem, was gerade fährt (vorgemerkt, baut ein anderer Teil)
+//   /karte            Karte mit allem, was gerade fährt  ?mitte= (Breite,Länge) &zoom= &verkehr= &fahrzeug=
 //   /zug/S19 32005    ein Zug: Linie und Nummer der Fahrt, wie der Server sie nennt (Dimension zugnummer)
 //   /linie/RE5 · National Express   eine Linie, wie der Server sie nennt (Dimension linie)
 //   /aufzuege         Aufzüge und Rolltreppen in ganz Deutschland, gerade jetzt
@@ -32,7 +32,7 @@ export const VORGABEN = {
 };
 
 // Feste Reihenfolge; Bedingungen (Dimensionen) folgen danach nach dem Alphabet, ihre Ausschlüsse zuletzt
-const ORDNUNG = ["von", "nach", "tag", "bis", "ab", "zeit", "tage", "stunde", "halt", "kennzahl", "toleranz", "je", "liste", "verkehr", "wissen", "fahrt"];
+const ORDNUNG = ["von", "nach", "tag", "bis", "ab", "zeit", "tage", "stunde", "halt", "mitte", "zoom", "kennzahl", "toleranz", "je", "liste", "verkehr", "wissen", "fahrt", "fahrzeug"];
 const rang = (k) => {
   const i = ORDNUNG.indexOf(k);
   return i >= 0 ? [0, i, k] : [k.startsWith("nicht_") ? 2 : 1, 0, k];

@@ -1,0 +1,147 @@
+// Wo ein Fahrzeug gerade ist, zwischen zwei Antworten des Servers.
+//
+// Der Server nennt je Fahrzeug die Abschnitte seiner Fahrt, die gerade laufen oder gleich kommen: von welchem Halt zu
+// welchem, wann es dort abfährt und ankommt (erwartet, sonst nach Fahrplan) und den Weg dazwischen. Daraus rechnet die
+// Seite in jedem Bild die Lage aus: Vor der Abfahrt steht es am Halt, danach fährt es den Weg entlang, langsam
+// anfahrend und bremsend, und wartet am nächsten Halt bis zur nächsten Abfahrt.
+//
+// Der Fortschritt ist eine Zahl: nr + Anteil, nr ist die Nummer des Halts, an dem der Abschnitt beginnt. 12,5 heißt
+// "halb zwischen dem 12. und dem 13. Halt". Kommt eine neue Antwort, die das Fahrzeug woanders sieht, springt es nicht:
+// Liegt die neue Lage voraus, holt es in AUSGLEICH_MS auf; liegt sie zurück, wartet es, bis die Fahrt es wieder
+// einholt. Rückwärts fährt es nie.
+
+/** So lange holt ein Fahrzeug nach einer neuen Antwort auf, in Millisekunden */
+export const AUSGLEICH_MS = 1500;
+/** Länger als das ohne Bild (Tab im Hintergrund): Das Fahrzeug steht sofort an der richtigen Stelle */
+export const PAUSE_MS = 20000;
+/** Anteil der Fahrzeit eines Abschnitts, in dem es anfährt, und ebenso viel zum Bremsen */
+const ANFAHREN = 0.18;
+
+/**
+ * Anteil des Wegs nach dem Anteil u der Fahrzeit: gleichmäßig beschleunigen, fahren, gleichmäßig bremsen.
+ * Für u in [0, 1] steigt er von 0 auf 1 und fällt nie.
+ */
+export function wegAnteil(u) {
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  const a = ANFAHREN, v = 1 / (1 - a);
+  if (u < a) return (v * u * u) / (2 * a);
+  if (u > 1 - a) return 1 - (v * (1 - u) * (1 - u)) / (2 * a);
+  return v * (u - a / 2);
+}
+
+/**
+ * Der Fortschritt nach Fahrplan und Echtzeit zur Zeit t (Millisekunden).
+ * abschnitte: nach nr sortiert, je { nr, ab, an } (ab und an in Millisekunden). Ohne Abschnitte: null.
+ */
+export function sollFortschritt(abschnitte, t) {
+  if (!abschnitte.length) return null;
+  const erster = abschnitte[0];
+  if (t <= erster.ab) return erster.nr; // steht noch am ersten Halt
+  for (let i = 0; i < abschnitte.length; i++) {
+    const a = abschnitte[i];
+    if (t < a.ab) return a.nr; // wartet am Halt, an dem dieser Abschnitt beginnt
+    if (t < a.an) return a.nr + wegAnteil((t - a.ab) / (a.an - a.ab));
+    const folgender = abschnitte[i + 1];
+    if (!folgender || folgender.nr !== a.nr + 1) return a.nr + 1; // am Ziel des Abschnitts, mehr ist nicht bekannt
+  }
+  return abschnitte.at(-1).nr + 1;
+}
+
+const sanft = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : 1 - (1 - u) ** 3);
+
+/**
+ * Hält fest, was ein Fahrzeug zuletzt gezeigt hat, und rechnet daraus die nächste Lage ohne Sprung.
+ * zeige(abschnitte, t) gibt den Fortschritt, der zur Zeit t zu zeichnen ist. neueAntwort(abschnitte, t) meldet
+ * neue Abschnitte; ab dann gleicht zeige den Unterschied aus.
+ */
+export class Bewegung {
+  constructor() {
+    this.gezeigt = null; // zuletzt gezeigter Fortschritt
+    this.gezeigtUm = -Infinity; // und wann
+    this.ausgleich = null; // { um, rest }: zur Zeit um lag die neue Lage um rest voraus
+    this.halt = null; // zeigt bis zum Einholen diesen Fortschritt, wenn die neue Lage zurück liegt
+  }
+
+  /** Neue Abschnitte sind da. Ab t gleicht das Fahrzeug den Unterschied zu dem aus, was es gerade zeigt. */
+  neueAntwort(abschnitte, t) {
+    const soll = sollFortschritt(abschnitte, t);
+    this.ausgleich = null;
+    this.halt = null;
+    if (this.gezeigt == null || soll == null || t - this.gezeigtUm > PAUSE_MS) return;
+    const rest = soll - this.gezeigt;
+    if (rest > 0) this.ausgleich = { um: t, rest };
+    else if (rest < 0) this.halt = this.gezeigt;
+  }
+
+  /** Der Fortschritt, der zur Zeit t gezeichnet wird. sanft = false: ohne Ausgleich, in Stufen (weniger Bewegung). */
+  zeige(abschnitte, t, sanftGleiten = true) {
+    let s = sollFortschritt(abschnitte, t);
+    if (s == null) return this.gezeigt;
+    if (t - this.gezeigtUm > PAUSE_MS) { this.ausgleich = null; this.halt = null; }
+    else {
+      if (this.halt != null) {
+        if (s >= this.halt) this.halt = null;
+        else s = this.halt;
+      }
+      if (this.ausgleich && sanftGleiten) {
+        const u = (t - this.ausgleich.um) / AUSGLEICH_MS;
+        if (u >= 1) this.ausgleich = null;
+        else s -= this.ausgleich.rest * (1 - sanft(u));
+      }
+      if (this.gezeigt != null && s < this.gezeigt && t - this.gezeigtUm <= PAUSE_MS) s = this.gezeigt; // nie rückwärts
+    }
+    this.gezeigt = s;
+    this.gezeigtUm = t;
+    return s;
+  }
+}
+
+/**
+ * Ein Weg als Punkte [x0, y0, x1, y1, …] (Mercator, 0 bis 1) mit den aufsummierten Längen bis zu jedem Punkt.
+ */
+export function vermesse(punkte) {
+  const n = punkte.length / 2;
+  const laengen = new Float64Array(Math.max(1, n));
+  for (let i = 1; i < n; i++) {
+    laengen[i] = laengen[i - 1] + Math.hypot(punkte[2 * i] - punkte[2 * i - 2], punkte[2 * i + 1] - punkte[2 * i - 1]);
+  }
+  return laengen;
+}
+
+/**
+ * Der Punkt beim Anteil f (0 bis 1) der Länge eines Wegs, als [x, y, Richtung im Bogenmaß].
+ * hinweis: Index, ab dem gesucht wird (das Fahrzeug fährt nur vorwärts, also beginnt die Suche beim letzten Treffer).
+ * Gibt zusätzlich den gefundenen Index als vierten Wert zurück.
+ */
+export function punktAuf(punkte, laengen, f, hinweis = 0, ziel = [0, 0, 0, 0]) {
+  const n = punkte.length / 2;
+  if (n === 1 || laengen[n - 1] === 0) {
+    ziel[0] = punkte[0]; ziel[1] = punkte[1]; ziel[2] = 0; ziel[3] = 0;
+    return ziel;
+  }
+  const soll = Math.min(1, Math.max(0, f)) * laengen[n - 1];
+  let i = Math.min(Math.max(0, hinweis), n - 2);
+  if (laengen[i] > soll) i = 0;
+  while (i < n - 2 && laengen[i + 1] < soll) i++;
+  const stueck = laengen[i + 1] - laengen[i];
+  const u = stueck > 0 ? (soll - laengen[i]) / stueck : 0;
+  const dx = punkte[2 * i + 2] - punkte[2 * i], dy = punkte[2 * i + 3] - punkte[2 * i + 1];
+  ziel[0] = punkte[2 * i] + dx * u;
+  ziel[1] = punkte[2 * i + 1] + dy * u;
+  ziel[2] = Math.atan2(dy, dx);
+  ziel[3] = i;
+  return ziel;
+}
+
+/**
+ * Wo der Fortschritt s auf den Abschnitten liegt: [x, y, Richtung, Index im Weg]. Liegt s vor dem ersten oder hinter
+ * dem letzten bekannten Abschnitt, steht das Fahrzeug an dessen Anfang oder Ende.
+ */
+export function ortBei(abschnitte, s, hinweis = 0, ziel = [0, 0, 0, 0]) {
+  // Der letzte Abschnitt, der bei s schon begonnen hat; liegt s hinter seinem Ende, steht das Fahrzeug dort
+  let a = abschnitte[0];
+  for (const x of abschnitte) if (x.nr <= s) a = x;
+  const f = s <= a.nr ? 0 : s >= a.nr + 1 ? 1 : s - a.nr;
+  return punktAuf(a.weg, a.laengen, f, hinweis, ziel);
+}

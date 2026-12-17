@@ -15,11 +15,13 @@ Gegen einen eigenen Server entwickeln:
 OEPNV_SERVER=http://localhost:8080 npm run dev
 ```
 
+Die Karte ohne Server mit Fahrzeugen (vor Version 0.11.0): `OEPNV_KARTE=beispiel` erfindet Fahrzeuge zwischen echten Orten (`OEPNV_KARTE_ANZAHL`, Vorgabe 8000), `OEPNV_KARTE=aufnahme` spielt eine Auskunft mit Aufnahme ab einem Zeitpunkt ab, als liefe sie jetzt (`OEPNV_KARTE_SERVER`, `OEPNV_KARTE_ZEIT`). Beides gibt es nur beim Entwickeln. Den Grund der Karte (Länder und Orte, GeoBasis-DE / BKG) baut `node werkzeug/kartengrund.js`.
+
 ## Was wo liegt
 
 | Ordner | Inhalt |
 |---|---|
-| `src/seiten` | je Seite ein Baustein: Überblick, Ort, Reise, Zahlen, Erkunden, Abfrage, Lage |
+| `src/seiten` | je Seite ein Baustein: Überblick, Ort, Karte, Reise, Zahlen, Erkunden, Abfrage, Lage |
 | `src/lib` | was die Seiten teilen: Daten holen, Adresse, Auswahl, Tage und Zahlen, Kopfleiste |
 | `public` | Dateien, die unverändert ausgeliefert werden |
 
@@ -32,6 +34,7 @@ Die Seite ist der Pfad, die Wahl steht als lesbare Parameter dahinter. Vorgaben 
 | `/?tag=2026-12-16` | Überblick über einen Tag in Deutschland |
 | `/ort/Kassel?tag=&stunde=&halt=` | eine Stadt oder ein Bahnhof |
 | `/verbindung?von=Kassel+Hbf&nach=Göttingen&tage=&ab=&bis=` | Reise: wann fahre ich am besten los |
+| `/karte?mitte=53.5511,9.9937&zoom=12.5&verkehr=bus&fahrzeug=…` | jeder Bus und jede Bahn, die gerade fährt |
 | `/zahlen?tag=` | Zahlen zur Aufzeichnung |
 | `/erkunden?von=&bis=&kennzahl=&toleranz=&gattung=ICE&nicht_bundesland=Bayern` | eine Kennzahl für einen frei gewählten Ausschnitt |
 | `/abfrage?…&je=linie,stunde` | wie Erkunden, aufgeteilt nach bis zu drei Dimensionen |

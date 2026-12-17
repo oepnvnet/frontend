@@ -15,7 +15,8 @@
     "pruefe:luecken": "node werkzeug/luecken.js"
   },
   "dependencies": {
-    "@oepnvnet/style": "github:oepnvnet/style"
+    "@oepnvnet/style": "github:oepnvnet/style",
+    "maplibre-gl": "6.20.0"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^5.0.0",

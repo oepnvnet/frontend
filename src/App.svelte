@@ -14,8 +14,9 @@
   import Zug from "./seiten/Zug.svelte";
   import Linie from "./seiten/Linie.svelte";
   import Aufzuege from "./seiten/Aufzuege.svelte";
+  import Karte from "./seiten/KarteLaden.svelte";
 
-  const SEITEN = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege };
+  const SEITEN = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege, karte: Karte };
   const Seite = $derived(SEITEN[weg.seite]);
 
   // Gleich nach dem Wechsel der Seite hat noch kein Teil zu laden begonnen; auch dann bleibt der Fuß unter dem Bildschirm
@@ -32,7 +33,7 @@
   }
 </script>
 
-<div class="seitenrahmen" class:laedt={frisch || ladend.n > 0}>
+<div class="seitenrahmen" class:laedt={frisch || ladend.n > 0} class:vollkarte={weg.seite === "karte"}>
   <Kopf />
   <main>
     {#if Seite}
