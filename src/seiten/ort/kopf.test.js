@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import { ersteStunde, kopf, ortsfrage, stunden, stundeInDeutschland } from "./kopf.js";
+
+const nachts = new Date("2026-12-17T02:00:00Z"); // gestern ist der 16.
+
+// Aus POST /erkunden/abfrage für Koblenz Hauptbahnhof am 16.12.2026, gekürzt
+const KOBLENZ = {
+  kacheln: [{ kennzahl: "puenktlichkeit", wert: 81.6 }, { kennzahl: "ausfall", wert: 0.3 }, { kennzahl: "mittel", wert: 3.1 }],
+  halte: 2302, mit_echtzeit: 1177,
+  verlauf: [
+    { wert: "2026-12-16 03", kennzahl: 100, halte: 1, mit_echtzeit: 1 },
+    { wert: "2026-12-16 07", kennzahl: 75, halte: 183, mit_echtzeit: 84 },
+    { wert: "2026-12-16 08", kennzahl: 77.3, halte: 141, mit_echtzeit: 66 },
+    { wert: "2026-12-16 23", kennzahl: null, halte: 1, mit_echtzeit: 0 },
+  ],
+  listen: [{ dimension: "gattung", eintraege: [{ wert: "Bus", halte: 1946 }, { wert: "RB", halte: 196 }, { wert: "ICE", halte: 9 }] }],
+};
+// Köln Hbf: fast alle Halte mit Echtzeit, nur Züge
+const KOELN = {
+  kacheln: [{ kennzahl: "puenktlichkeit", wert: 67.9 }, { kennzahl: "ausfall", wert: 2.4 }, { kennzahl: "mittel", wert: 4.2 }],
+  halte: 1258, mit_echtzeit: 1232,
+  listen: [{ dimension: "gattung", eintraege: [{ wert: "S-Bahn", halte: 467 }, { wert: "RE", halte: 274 }] }],
+};
+const BUSHALT = { ...KOELN, listen: [{ dimension: "gattung", eintraege: [{ wert: "Bus", halte: 417 }] }] };
+const LEER = { kacheln: [{ kennzahl: "puenktlichkeit", wert: null }], halte: 0, mit_echtzeit: 0, verlauf: [], listen: [] };
+
+describe("kopf", () => {
+  it("fragt den Ort an genau einem Tag", () => {
+    const f = ortsfrage("Köln Hbf", "2026-12-16");
+    expect(f).toMatchObject({ von: "2026-12-16", bis: "2026-12-16", verlauf: true });
+    expect(f.filter).toEqual([{ dimension: "bahnhof", operator: "ist", werte: ["Köln Hbf"] }]);
+  });
+
+  it("baut die Überschrift aus dem Anteil und dem Tag", () => {
+    const k = kopf(KOBLENZ, "Koblenz Hauptbahnhof", "2026-12-16", nachts);
+    expect(k.vorne + k.zahl + k.hinten).toBe("Koblenz Hauptbahnhof: gestern waren 8 von 10 Halten pünktlich.");
+    expect(k.stufe).toBe("zaeh");
+    expect(kopf(KOELN, "Köln Hbf", "2026-12-03", nachts).vorne).toBe("Köln Hbf: am 3. Dezember waren ");
+    expect(kopf(KOELN, "Köln Hbf", "2026-12-16", nachts).zahl).toBe("7 von 10");
+    expect(kopf({ ...KOELN, kacheln: [{ kennzahl: "puenktlichkeit", wert: 61 }] }, "x", "2026-12-16").stufe).toBe("schlecht");
+  });
+
+  it("sagt, wenn nur ein Teil der Halte Echtzeit hatte", () => {
+    const text = (d) => kopf(d, "x", "2026-12-16", nachts).satz.map(([t]) => t).join("");
+    expect(text(KOBLENZ)).toBe("1.177 von 2.302 Halten hatten Echtzeit, nur sie zählen. Im Mittel kamen Bus und Bahn 3,1 Minuten später an.");
+    expect(text(KOELN)).toBe("1.232 Halte hatten Echtzeit. Im Mittel kamen Bus und Bahn 4,2 Minuten später an. 2,4 % der Halte fielen aus.");
+  });
+
+  it("weiß, ob am Ort Züge halten", () => {
+    expect(kopf(KOBLENZ, "x", "2026-12-16").bahn).toBe(true);
+    expect(kopf(KOBLENZ, "x", "2026-12-16").strasse).toBe(true);
+    expect(kopf(KOELN, "x", "2026-12-16").strasse).toBe(false);
+    expect(kopf(BUSHALT, "x", "2026-12-16").bahn).toBe(false);
+  });
+
+  it("meldet einen Tag ohne Halte als leer", () => {
+    expect(kopf(LEER, "x", "2026-12-16").leer).toBe(true);
+    expect(kopf(undefined, "x", "2026-12-16").leer).toBe(true);
+  });
+});
+
+describe("stunden", () => {
+  it("liefert 24 Stunden, ohne Echtzeit leer", () => {
+    const w = stunden(KOBLENZ.verlauf);
+    expect(w).toHaveLength(24);
+    expect(w[0].leer).toBe(true);
+    expect(w[23].leer).toBe(true); // ein Halt, aber ohne Echtzeit
+    expect(w[7]).toEqual({ anteil: 75, last: 1, halte: 183, leer: false });
+    expect(w[8].last).toBeCloseTo(141 / 183);
+  });
+});
+
+describe("ersteStunde", () => {
+  // Köln Hbf am 16.12.: zäh von 9 bis 11 Uhr
+  const KOELN_STUNDEN = [100, 80, 71.4, 88.9, 75.9, 96.4, 75.4, 70.6, 64.1, 57.6, 53.8, 53.8, 69.2, 73.1, 71.2, 72.1, 57.4, 62.3, 64.2, 77.8, 63.3, 69.1, 58.3, 69.6];
+  const HALTE = [10, 10, 7, 9, 29, 57, 66, 71, 66, 67, 65, 66, 68, 68, 68, 69, 69, 69, 70, 64, 61, 58, 48, 23];
+  const werte = stunden(KOELN_STUNDEN.map((k, h) => ({ wert: `2026-12-16 ${String(h).padStart(2, "0")}`, kennzahl: k, halte: HALTE[h], mit_echtzeit: HALTE[h] })));
+
+  it("nimmt die Stunde aus der Adresse", () => {
+    expect(ersteStunde({ stunde: "17" }, werte)).toBe(17);
+    expect(ersteStunde({ stunde: "0" }, werte)).toBe(0);
+  });
+
+  it("nimmt sonst die drei zähesten Stunden mit Verkehr", () => {
+    expect(ersteStunde({}, werte)).toBe(9);
+    expect(ersteStunde({ stunde: "22" }, werte)).toBe(9);
+    expect(ersteStunde({ stunde: "abends" }, werte)).toBe(9);
+  });
+
+  it("übergeht stille Nachtstunden, auch wenn sie unpünktlich waren", () => {
+    const nacht = werte.map((w, h) => (h >= 1 && h <= 3 ? { ...w, anteil: 20 } : w));
+    expect(ersteStunde({}, nacht)).toBe(9);
+  });
+
+  it("zeigt heute die Stunden bis jetzt", () => {
+    expect(ersteStunde({}, werte, { heute: true, stundeJetzt: 15 })).toBe(13);
+    expect(ersteStunde({}, werte, { heute: true, stundeJetzt: 1 })).toBe(0);
+  });
+
+  it("kennt die Stunde in Deutschland", () => {
+    expect(stundeInDeutschland(new Date("2026-12-16T23:30:00Z"))).toBe(0);
+    expect(stundeInDeutschland(new Date("2026-07-01T12:00:00Z"))).toBe(14);
+  });
+});

@@ -1,0 +1,101 @@
+// Die Tafel der Ortsseite: was in einer Stunde abfuhr oder ankam, aus GET /karte/tafel.
+// Der Server liefert ab einem Zeitpunkt eine Seite mit wenigen Zeilen (auskunft.tafel_zeilen). Eine Stunde an einem
+// großen Bahnhof braucht mehrere Seiten; die nächste beginnt bei der Minute der letzten Zeile.
+
+/** So viele Fahrten zeigt eine Stunde, bis jemand alle sehen will. */
+export const ZUERST = 8;
+
+/** Höchstens so viele Seiten je Stunde; danach gilt die Stunde als so vollständig, wie sie ist. */
+const SEITEN = 12;
+
+/** Verkehrsklassen des Servers je Wahl auf der Seite. */
+export const VERKEHR = { alle: "", zuege: "zug,sbahn", strasse: "stadtbahn,bus,faehre,sonst" };
+
+const zwei = (n) => String(n).padStart(2, "0");
+
+/** Die Adresse einer Seite der Tafel ab `zeit` („2026-12-16 17:00“). */
+export function tafelAdresse({ ort, art, verkehr }, zeit) {
+  const q = new URLSearchParams({ bahnhof: ort, art, zeit });
+  if (VERKEHR[verkehr]) q.set("verkehr", VERKEHR[verkehr]);
+  return "/karte/tafel?" + q;
+}
+
+/** „10 A-B“ wird „10“: die Abschnitte passen nicht in die Zeile. */
+export const gleisNummer = (g) => String(g ?? "").trim().split(/\s+/)[0] ?? "";
+
+const schluessel = (z) => `${z.soll}|${z.linie}|${z.nummer ?? ""}|${z.richtung}`;
+// soll kommt in Ortszeit: „2026-12-16T17:04:00+01:00“
+const inStunde = (z, tag, stunde) => z.soll.slice(0, 10) === tag && Number(z.soll.slice(11, 13)) === stunde;
+
+/**
+ * Nimmt eine Seite der Tafel in den Stand einer Stunde auf: { zeilen, fertig, weiter }.
+ * zeilen: alle Fahrten der Stunde, nach Plan geordnet, ohne doppelte. fertig: die Stunde ist vollständig.
+ * weiter: ab wann die nächste Seite fragt.
+ */
+export function nimmSeite(stand, seite, tag, stunde) {
+  const bekannt = new Set(stand.zeilen.map(schluessel));
+  const zeilen = [...stand.zeilen];
+  let neu = 0;
+  for (const z of seite.zeilen ?? []) {
+    if (!inStunde(z, tag, stunde) || bekannt.has(schluessel(z))) continue;
+    bekannt.add(schluessel(z));
+    zeilen.push(z);
+    neu++;
+  }
+  zeilen.sort((a, b) => a.soll.localeCompare(b.soll));
+  const letzte = seite.zeilen?.at(-1);
+  // Die Seite reicht über die Stunde hinaus oder ist leer: mehr kommt nicht. Brachte sie nichts Neues, dreht sie sich im Kreis.
+  const ueber = !letzte || letzte.soll.slice(0, 13) > `${tag}T${zwei(stunde)}`;
+  const seiten = (stand.seiten ?? 0) + 1;
+  const fertig = ueber || neu === 0 || seiten >= SEITEN;
+  return { zeilen, fertig, seiten, weiter: fertig ? null : letzte.soll.slice(0, 10) + " " + letzte.soll.slice(11, 16) };
+}
+
+/** Die erste Seite einer Stunde: ab der vollen Stunde. */
+export const ersteZeit = (tag, stunde) => `${tag} ${zwei(stunde)}:00`;
+
+/**
+ * Lädt eine Stunde: die erste Seite, mit `alle` auch die übrigen. hole(adresse) liefert eine Seite.
+ * stand: was schon da ist (aus einem früheren Aufruf), sonst leer.
+ */
+export async function ladeStunde(hole, wahl, tag, stunde, { alle = false, stand = null } = {}) {
+  let s = stand ?? { zeilen: [], fertig: false, seiten: 0, weiter: ersteZeit(tag, stunde) };
+  if (!stand) s = nimmSeite(s, await hole(tafelAdresse(wahl, s.weiter)), tag, stunde);
+  while (alle && !s.fertig) s = nimmSeite(s, await hole(tafelAdresse(wahl, s.weiter)), tag, stunde);
+  return s;
+}
+
+/**
+ * Eine Zeile des Servers als Fahrt für die Tafel.
+ * echtzeit: false, wenn es zu dieser Fahrt keine Meldung gab; dann steht statt „pünktlich“ `ersatz` da.
+ */
+export function fahrt(z) {
+  const ausfall = z.status === "ausgefallen" || z.status === "halt_entfaellt";
+  const gleis = gleisNummer(z.gleis);
+  const neu = gleisNummer(z.gleis_ist);
+  const neuesGleis = neu && neu !== gleis ? neu : "";
+  const echtzeit = ausfall || z.verspaetung_min != null;
+  const ort = neuesGleis ? `Gleis ${neuesGleis} statt ${gleis}` : gleis ? `Gleis ${gleis}` : "";
+  return {
+    minute: z.soll.slice(14, 16),
+    linie: z.linie,
+    ziel: z.richtung,
+    gleis,
+    neuesGleis,
+    verspaetung: echtzeit && !ausfall ? Math.max(0, Math.round(z.verspaetung_min)) : 0,
+    ausfall,
+    echtzeit,
+    ersatz: echtzeit ? "" : ort ? `${ort}, ohne Echtzeit` : "ohne Echtzeit",
+    schluessel: schluessel(z),
+  };
+}
+
+/** Ob eine Stunde mehr hat, als sie zuerst zeigt. */
+export const hatMehr = (s) => s.zeilen.length > ZUERST || !s.fertig;
+
+/** Der Text des Knopfs unter einer Stunde. */
+export function mehrText(s, stunde, art, offen) {
+  if (offen) return "Weniger zeigen";
+  const was = art === "an" ? "Ankünfte" : "Abfahrten";
+  return s.fertig ? `Alle ${s.zeilen.length} ${was} um ${stunde} Uhr` : `Alle ${was} um ${stunde} Uhr`;
+}

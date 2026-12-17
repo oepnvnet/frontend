@@ -1,0 +1,103 @@
+// Anschlüsse an einem Tag aus GET /karte/anschluesse: jedes Paar aus ankommendem und abfahrendem Zug mit 4 bis 30
+// Minuten laut Plan (auskunft.anschluss_*) gilt als Umstieg. Er hielt, wenn nach den echten Zeiten noch genug Zeit blieb.
+// Ein Paar zählt die Umstiege mit Echtzeit beider Züge (geplant) und die, bei denen ein Zug ausfiel (ausfall).
+// Dazu POST /muster/puffer: wie spät die Züge hier höchstens ankamen.
+
+import { stufeVonZehn } from "@oepnvnet/style";
+import { vonZehn, zahl } from "../../lib/zeit.js";
+
+/** Paare mit weniger Umstiegen sagen wenig und fehlen im Bild. */
+export const MINDESTENS = 3;
+
+const anteil = (gehalten, n) => (n ? (gehalten / n) * 100 : null);
+
+/** Wie viele der gezählten Umstiege hielten, in Prozent; null ohne Umstiege mit Echtzeit. */
+export function gesamt(d) {
+  const n = (d?.geplant ?? 0) - (d?.ohne_daten ?? 0);
+  return { n, anteil: anteil(d?.gehalten ?? 0, n) };
+}
+
+/** „S6 → S11“ als kurzer Name, im Titel mit Herkunft und Ziel. */
+const kurz = (p) => `${p.von} → ${p.nach}`;
+
+/**
+ * Die Punkte des Bilds: die häufigsten und die unsichersten Paare, jedes einmal, mit mindestens MINDESTENS Umstiegen.
+ * x: Minuten zum Umsteigen laut Plan, y: wie viele von zehn hielten (genau, nicht gerundet).
+ */
+export function punkte(d) {
+  const gesehen = new Map();
+  for (const p of [...(d?.haeufig ?? []), ...(d?.wacklig ?? [])]) {
+    const k = `${p.von}|${p.herkunft}|${p.nach}|${p.ziel}`;
+    if (!gesehen.has(k)) gesehen.set(k, p);
+  }
+  return [...gesehen.values()]
+    .map((p) => {
+      const n = p.geplant + p.ausfall;
+      const a = anteil(p.gehalten, n);
+      return {
+        name: kurz(p),
+        titel: `${p.von} aus ${p.herkunft} → ${p.nach} nach ${p.ziel}: ${zahl(p.gehalten)} von ${zahl(n)} Umstiegen hielten, ${zahl(p.puffer_min)} Minuten laut Plan`,
+        minuten: p.puffer_min,
+        wert: a / 10,
+        n,
+        stufe: stufeVonZehn(vonZehn(a)),
+      };
+    })
+    .filter((p) => p.n >= MINDESTENS)
+    .sort((a, b) => b.n - a.n);
+}
+
+/**
+ * Welche Punkte einen Namen tragen: der unsicherste und die häufigsten, solange sich die Namen nicht überdecken.
+ * x(m), y(w): Lage in Pixeln. breite: Platz rechts bis zum Rand. Liefert je Punkt { ...punkt, cx, cy, name: bool, links }.
+ */
+export function beschrifte(liste, x, y, breite, { zeichen = 7, hoehe = 16, hoechstens = 5 } = {}) {
+  const lage = liste.map((p) => ({ ...p, cx: x(p.minuten), cy: y(p.wert), beschriftet: false, links: false }));
+  const reihe = [...lage].sort((a, b) => a.wert - b.wert || b.n - a.n);
+  const zuerst = [reihe[0], ...lage].filter(Boolean);
+  const belegt = [];
+  // Punkte selbst sind belegt, damit kein Name über einem anderen Punkt steht
+  for (const p of lage) belegt.push({ l: p.cx - 9, r: p.cx + 9, o: p.cy - 9, u: p.cy + 9, punkt: p });
+  let zahlNamen = 0;
+  for (const p of zuerst) {
+    if (p.beschriftet || zahlNamen >= hoechstens) continue;
+    const w = p.name.length * zeichen;
+    const links = p.cx + 14 + w > breite;
+    const box = links ? { l: p.cx - 14 - w, r: p.cx - 14 } : { l: p.cx + 14, r: p.cx + 14 + w };
+    Object.assign(box, { o: p.cy - hoehe / 2, u: p.cy + hoehe / 2 });
+    if (box.l < 0) continue;
+    const frei = belegt.every((b) => b.punkt === p || b.r < box.l || b.l > box.r || b.u < box.o || b.o > box.u);
+    if (!frei) continue;
+    belegt.push(box);
+    p.beschriftet = true;
+    p.links = links;
+    zahlNamen++;
+  }
+  return lage;
+}
+
+/** Die Überschrift: wie viele von zehn Anschlüssen hielten. null, wenn es keine gab. */
+export function anschlussSatz(d, tagWort) {
+  const { n, anteil: a } = gesamt(d);
+  if (!n || a == null) return null;
+  const Tag = tagWort.charAt(0).toUpperCase() + tagWort.slice(1);
+  return { vorne: `${Tag} hielten `, zahl: `${vonZehn(a)} von 10`, hinten: " Anschlüssen zwischen Zügen.", stufe: stufeVonZehn(vonZehn(a)) };
+}
+
+/**
+ * Der Satz darunter, in Stücken [Text, fett]: wie viele Umstiege zählten, welcher am seltensten klappte und wie viel
+ * Puffer hier reichte. puffer: Antwort von /muster/puffer oder null.
+ */
+export function anschlussText(d, puffer) {
+  const { n } = gesamt(d);
+  const teile = [[zahl(n), true], [` Umstiege mit ${d.umstieg_min} bis ${d.fenster_min} Minuten laut Plan.`]];
+  const w = (d.wacklig ?? []).find((p) => p.geplant + p.ausfall >= MINDESTENS);
+  if (w) {
+    const m = w.geplant + w.ausfall;
+    teile.push([" Am seltensten klappte "], [kurz(w), true], [` aus ${w.herkunft}: ${zahl(w.gehalten)} von ${zahl(m)}.`]);
+  }
+  if (puffer?.faelle) {
+    teile.push([` Hier kamen ${vonZehn(puffer.prozent)} von 10 Zügen höchstens `], [`${zahl(puffer.puffer)} Minuten`, true], [" zu spät an."]);
+  }
+  return teile;
+}

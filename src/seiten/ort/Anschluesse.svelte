@@ -1,0 +1,56 @@
+<script>
+  import { beschrifte } from "./anschluss.js";
+
+  /**
+   * Jedes Linienpaar ein Punkt: nach rechts die Minuten zum Umsteigen laut Plan, nach oben wie viele von zehn
+   * Umstiegen hielten. punkte: aus punkte() in anschluss.js. von, bis: Minuten am Rand der Achse.
+   */
+  let { punkte, von = 0, bis = 30 } = $props();
+
+  // Das Bild ist so breit wie sein Platz, damit Schrift und Punkte überall gleich groß sind; ohne Messung 460
+  let svg = $state();
+  let gemessen = $state(0);
+  $effect(() => {
+    if (!svg || typeof ResizeObserver === "undefined") return;
+    const w = new ResizeObserver(([e]) => (gemessen = e.contentRect.width));
+    w.observe(svg);
+    return () => w.disconnect();
+  });
+  const B = $derived(Math.round(gemessen) || 460);
+  const H = 232, L = 72, O = 12, U = 44;
+  const x = (m) => L + 10 + ((Math.max(von, Math.min(bis, m)) - von) / (bis - von)) * (B - L - 20);
+  const y = (w) => O + ((10 - w) / 10) * (H - U - O);
+  const MARKEN_Y = [0, 5, 10];
+  const marken = $derived([5, 10, 15, 20, 25, 30].filter((m) => m >= von && m <= bis && (B > 360 || m % 10 === 0 || m === 5)));
+  const lage = $derived(beschrifte(punkte, x, y, B));
+</script>
+
+<svg bind:this={svg} class="anschluesse" viewBox="0 0 {B} {H}" width="100%" role="img" aria-label="Umsteigezeit laut Plan und wie viele von zehn Anschlüssen hielten, je Linienpaar">
+  {#each MARKEN_Y as w}
+    <path class="gitter" d="M{L} {y(w)}H{B}" />
+    <text class="leise" x="0" y={y(w) + 4.5}>{w} von 10</text>
+  {/each}
+  {#each marken as m}<text class="leise" x={x(m)} y={H - 24} text-anchor="middle">{m}</text>{/each}
+  <text class="leise" x={L + (B - L) / 2} y={H - 4} text-anchor="middle">Minuten zum Umsteigen</text>
+  {#each lage as p (p.titel)}
+    <g>
+      <title>{p.titel}</title>
+      <circle class={p.stufe} cx={p.cx} cy={p.cy} r={Math.min(10, 5 + Math.sqrt(p.n))} />
+      {#if p.beschriftet}
+        <text class="name" x={p.links ? p.cx - 14 : p.cx + 14} y={p.cy + 4.5} text-anchor={p.links ? "end" : "start"}>{p.name}</text>
+      {/if}
+    </g>
+  {/each}
+</svg>
+
+<style>
+  .anschluesse { display: block; width: 100%; height: auto; overflow: visible; font-family: inherit; }
+  text { font-size: 13px; fill: var(--tinte); font-variant-numeric: tabular-nums; }
+  text.leise { fill: var(--tinte-2); }
+  text.name { font-weight: 600; paint-order: stroke; stroke: var(--grund); stroke-width: 3px; stroke-linejoin: round; }
+  .gitter { stroke: var(--linie); stroke-width: 1; }
+  circle { stroke: var(--grund); stroke-width: 1.5; }
+  circle.gut { fill: var(--f-gut); }
+  circle.zaeh { fill: var(--f-zaeh); }
+  circle.schlecht { fill: var(--f-schlecht); }
+</style>

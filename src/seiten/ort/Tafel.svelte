@@ -1,0 +1,104 @@
+<script>
+  import { Knopf, Stunde } from "@oepnvnet/style";
+  import Laden from "../../lib/Laden.svelte";
+  import Abfahrt from "./Abfahrt.svelte";
+  import { fahrt, hatMehr, ladeStunde, mehrText, ZUERST } from "./tafel.js";
+
+  /**
+   * Die Tafel für drei Stunden ab `erste`: je Stunde die ersten Fahrten, auf Wunsch alle.
+   * ort, tag, art ("ab" oder "an"), verkehr (Schlüssel aus VERKEHR). lies(adresse): holt eine Seite vom Server.
+   */
+  let { ort, tag, erste, art, verkehr, lies } = $props();
+
+  const wahl = $derived({ ort, art, verkehr });
+  const marke = (s) => `${tag}|${art}|${verkehr}|${s}`;
+
+  // Stunden, die jemand ganz sehen will, und was dafür nachgeladen wurde
+  let voll = $state({});
+  let offen = $state({});
+  let laedt = $state({});
+  let fehler = $state({});
+
+  let schmal = $state(typeof matchMedia === "function" && matchMedia("(max-width: 640px)").matches);
+  $effect(() => {
+    if (typeof matchMedia !== "function") return;
+    const m = matchMedia("(max-width: 640px)");
+    const neu = () => (schmal = m.matches);
+    m.addEventListener("change", neu);
+    return () => m.removeEventListener("change", neu);
+  });
+
+  // Laden ruft die Frage erst nach einem Takt; deshalb liest sie ihre Werte hier, und jede Änderung ergibt eine neue Frage
+  const frage = $derived.by(() => {
+    const w = wahl, t = tag, ab = erste, l = lies;
+    return () => Promise.all([ab, ab + 1, ab + 2].map((s) => ladeStunde(l, w, t, s).then((stand) => ({ s, stand, art: w.art }))));
+  });
+
+  async function umschalten(s, stand, knoten) {
+    const k = marke(s);
+    if (offen[k]) {
+      offen[k] = false;
+      // Wer weit unten zuklappt, bleibt bei seiner Stunde
+      const oben = knoten.closest(".stunde");
+      if (oben && oben.getBoundingClientRect().top < 0) oben.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (!voll[k]?.fertig && !stand.fertig) {
+      laedt[k] = true;
+      fehler[k] = "";
+      try {
+        voll[k] = await ladeStunde(lies, wahl, tag, s, { alle: true, stand: voll[k] ?? stand });
+      } catch (e) {
+        fehler[k] = e.message;
+        return;
+      } finally {
+        laedt[k] = false;
+      }
+    }
+    offen[k] = true;
+  }
+</script>
+
+<Laden {frage} zeilen={8}>
+  {#snippet children(stunden)}
+    <div class="tafel">
+      {#each stunden as { s, stand, art: a } (s)}
+        {@const k = marke(s)}
+        {@const ganz = voll[k] ?? stand}
+        {@const zeilen = offen[k] ? ganz.zeilen : ganz.zeilen.slice(0, ZUERST)}
+        <section class="stunde" aria-label="{s} Uhr">
+          <Stunde stunde={s} klein={schmal} />
+          <div class="inhalt">
+            {#if ganz.zeilen.length}
+              <div class="fahrten">
+                {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}<Abfahrt {...fahrt(z)} />{/each}
+              </div>
+              {#if hatMehr(ganz)}
+                <div class="mehr">
+                  <Knopf art="text" laedt={laedt[k]} aria-expanded={!!offen[k]} onclick={(e) => umschalten(s, stand, e.currentTarget)}>
+                    {mehrText(ganz, s, a, offen[k])}
+                  </Knopf>
+                  {#if fehler[k]}<p class="fehler" role="alert">{fehler[k]}</p>{/if}
+                </div>
+              {/if}
+            {:else}
+              <p class="leise">{a === "an" ? "In dieser Stunde kam hier nichts an." : "In dieser Stunde fuhr hier nichts ab."}</p>
+            {/if}
+          </div>
+        </section>
+      {/each}
+    </div>
+  {/snippet}
+</Laden>
+
+<style>
+  .stunde { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 var(--a-5); align-items: start; padding: var(--a-3) 0; }
+  .inhalt { min-height: 64px; display: grid; align-content: center; }
+  .fahrten { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: var(--a-3) var(--a-6); }
+  .mehr { margin: var(--a-1) 0 0 -6px; }
+  .fehler { color: var(--schlecht); font-size: var(--t-klein); margin-left: 6px; }
+  @media (max-width: 640px) {
+    .stunde { grid-template-columns: 48px minmax(0, 1fr); gap: 0 var(--a-4); }
+    .inhalt { min-height: 48px; }
+  }
+</style>
