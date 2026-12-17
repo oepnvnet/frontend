@@ -77,6 +77,15 @@ describe("beschrifte", () => {
     }
   });
 
+  it("lässt einen Namen weg, wenn er nirgends frei steht, statt ihn über einen anderen zu legen", () => {
+    // Acht Punkte an derselben Stelle: Um einen Punkt gibt es sechs Plätze, für zwei Namen bleibt keiner
+    const p = Array.from({ length: 8 }, (_, i) => ({ name: `Linie ${i}`, cx: 200, cy: 100, r: 9, fahrten: 10 - i }));
+    const lage = beschrifte(p, { links: 0, rechts: 400, oben: 0, unten: 200 });
+    const gesetzt = lage.filter((l) => l.tx != null);
+    const kaesten = gesetzt.map(kasten);
+    for (let i = 0; i < kaesten.length; i++) for (let j = i + 1; j < kaesten.length; j++) expect(ueber(kaesten[i], kaesten[j])).toBe(false);
+  });
+
   it("setzt zwei Namen am selben Punkt auf verschiedene Seiten", () => {
     const lage = beschrifte([{ name: "S-Bahn", fahrten: 2, cx: 300, cy: 100, r: 9 }, { name: "Regionalbahn", fahrten: 1, cx: 300, cy: 100, r: 9 }], { links: 0, rechts: 600, oben: 0, unten: 300 });
     expect(lage[0].anker).toBe("start");

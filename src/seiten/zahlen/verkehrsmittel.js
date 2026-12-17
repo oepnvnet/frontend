@@ -94,8 +94,8 @@ export function satzVerkehrsmittel(liste, tagImSatz, { heute = false } = {}) {
 const ZEICHEN = 7.4;
 const HOEHE = 16;
 
-const ueberlappt = (a, b) => a.x < b.x + b.b && b.x < a.x + a.b && a.y < b.y + b.h && b.y < a.y + a.h;
 const flaeche = (a, b) => Math.max(0, Math.min(a.x + a.b, b.x + b.b) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+const ueberlappt = (a, b) => a.x < b.x + b.b && b.x < a.x + a.b && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /**
  * Wo die Namen neben den Punkten stehen: rechts, links, darüber oder darunter, je nachdem, wo Platz ist.
@@ -120,9 +120,13 @@ export function beschrifte(punkte, rahmen) {
     ].map((v) => ({ ...v, b, h: HOEHE }));
     const imRahmen = (v) => v.x >= rahmen.links && v.x + v.b <= rahmen.rechts && v.y >= rahmen.oben && v.y + v.h <= rahmen.unten;
     const eigen = belegt[i];
-    const stoert = (v) => belegt.reduce((s, k) => (k === eigen ? s : s + flaeche(v, k)), 0);
-    const frei = vorschlaege.find((v) => imRahmen(v) && !belegt.some((k) => k !== eigen && ueberlappt(v, k)));
-    const wahl = frei ?? vorschlaege.filter(imRahmen).sort((u, v) => stoert(u) - stoert(v))[0] ?? vorschlaege[0];
+    const namen = belegt.slice(punkte.length);
+    const randVon = (v) => belegt.slice(0, punkte.length).reduce((s, k) => (k === eigen ? s : s + flaeche(v, k)), 0);
+    // Zuerst ein ganz freier Platz, sonst einer, der keinen Namen und möglichst wenig vom Rand fremder Punkte deckt.
+    // Geht beides nicht, entfällt der Name: Text auf Text liest niemand. Der Punkt nennt ihn beim Zeigen (title).
+    const wahl = vorschlaege.find((v) => imRahmen(v) && !belegt.some((k) => k !== eigen && ueberlappt(v, k)))
+      ?? vorschlaege.filter((v) => imRahmen(v) && !namen.some((k) => ueberlappt(v, k))).sort((u, v) => randVon(u) - randVon(v))[0];
+    if (!wahl) { lage[i] = { ...p, tx: null, ty: null, anker: "start" }; continue; }
     belegt.push(wahl);
     lage[i] = { ...p, tx: wahl.anker === "start" ? wahl.x : wahl.x + wahl.b, ty: wahl.y + 12, anker: wahl.anker };
   }

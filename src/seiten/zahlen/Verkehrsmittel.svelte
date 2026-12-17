@@ -54,7 +54,7 @@
     </g>
   {/each}
   {#each lage as p (p.name)}
-    <text class="name" x={p.tx} y={p.ty} text-anchor={p.anker}>{p.name}</text>
+    {#if p.tx != null}<text class="name" x={p.tx} y={p.ty} text-anchor={p.anker}>{p.name}</text>{/if}
   {/each}
 </svg>
 
