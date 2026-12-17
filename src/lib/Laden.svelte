@@ -1,5 +1,7 @@
 <script>
   import { Geruest, Knopf, Leer } from "@oepnvnet/style";
+  import { untrack } from "svelte";
+  import { ladend } from "./ladend.svelte.js";
 
   /**
    * Zeigt Daten, sobald sie da sind. `frage`: eine Funktion, die ein Versprechen liefert; liest sie Zustand,
@@ -14,17 +16,29 @@
   let langsam = $state(false);
   let versuch = $state(0);
 
+  // Wartet dieser Teil auf seine ersten Daten, zählt er in `ladend`; mit Daten oder Fehler nicht mehr
+  let wartet = false;
+  const warte = (ja) => {
+    if (ja === wartet) return;
+    wartet = ja;
+    // untrack: ladend.n zu lesen machte jedes Laden auf der Seite von jedem anderen abhängig
+    untrack(() => (ladend.n += ja ? 1 : -1));
+  };
+  $effect(() => () => warte(false));
+
   $effect(() => {
     versuch;
     let aktuell = true;
+    // untrack: dass Daten ankommen, darf dieses Laden nicht noch einmal auslösen
+    if (untrack(() => daten) === undefined) warte(true);
     const uhr = setTimeout(() => { if (aktuell) langsam = true; }, 300);
     fehler = null;
     // frage läuft hier im Effekt, damit der Zustand, den sie liest, ein neues Laden auslöst
     let antwort;
     try { antwort = Promise.resolve(frage()); } catch (e) { antwort = Promise.reject(e); }
     antwort.then(
-      (d) => { if (aktuell) { daten = d; langsam = false; } },
-      (e) => { if (aktuell && e.name !== "AbortError") { fehler = e; daten = undefined; langsam = false; } },
+      (d) => { if (aktuell) { daten = d; langsam = false; warte(false); } },
+      (e) => { if (aktuell && e.name !== "AbortError") { fehler = e; daten = undefined; langsam = false; warte(false); } },
     ).finally(() => clearTimeout(uhr));
     return () => { aktuell = false; clearTimeout(uhr); };
   });
