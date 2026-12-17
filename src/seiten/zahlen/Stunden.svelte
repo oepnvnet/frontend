@@ -1,13 +1,13 @@
 <script>
   import { prozent } from "@oepnvnet/style";
   import { messe } from "./messe.js";
-  import { beschrifteLinien } from "./stunden.js";
+  import { beschrifteLinien, linienZiel } from "./stunden.js";
 
   /**
    * Der Anteil pünktlicher Halte über die Stunden des Tages, eine Linie je Teil der Woche, jede mit ihrem Namen daran.
    * liste: aus linien() in stunden.js, in der Reihenfolge Montag bis Donnerstag, Freitag, Wochenende.
    */
-  let { liste } = $props();
+  let { liste, von = "", bis = "" } = $props();
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 900);
@@ -45,7 +45,7 @@
     <path class="linie {KLASSE[i]}" d={pfad(l.werte)}><title>{l.name}</title></path>
   {/each}
   {#each namen as n}
-    {#if n}<text class="name" x={n.tx} y={n.ty} text-anchor="middle">{n.name}</text>{/if}
+    {#if n}<a href={linienZiel(n.name, von, bis)} aria-label="{n.name} in Erkunden zeigen"><text class="name" x={n.tx} y={n.ty} text-anchor="middle">{n.name}</text></a>{/if}
   {/each}
 </svg>
 
@@ -55,6 +55,8 @@
   text.leise { fill: var(--tinte-2); }
   text.name { font-weight: 600; paint-order: stroke; stroke: var(--grund); stroke-width: 3px; stroke-linejoin: round; }
   .gitter { stroke: var(--linie); stroke-width: 1; }
+  a:hover text.name { text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--fokus); }
   .linie { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
   .werktag { stroke: var(--tinte); }
   .freitag { stroke: var(--gelb-2); }

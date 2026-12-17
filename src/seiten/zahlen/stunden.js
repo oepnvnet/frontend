@@ -1,6 +1,7 @@
 // Die Woche Stunde für Stunde aus GET /muster/zusammenhang?tag= (Feld `woche`): eine Linie für Montag bis
 // Donnerstag, eine für Freitag und eine für das Wochenende.
 
+import { pfad } from "../../lib/weg.svelte.js";
 import { mittel, paar, zeitraum } from "./text.js";
 
 /** Die Linien: welche Wochentage (1 Montag … 7 Sonntag) zusammen eine bilden. */
@@ -9,6 +10,14 @@ export const LINIEN = [
   { name: "Freitag", tage: [5] },
   { name: "Wochenende", tage: [6, 7] },
 ];
+
+const WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+
+/** Wohin eine Linie führt: Erkunden mit ihren Wochentagen über den Zeitraum von bis bis. */
+export function linienZiel(name, von, bis) {
+  const l = LINIEN.find((x) => x.name === name);
+  return l ? pfad("erkunden", { von, bis, wochentag: l.tage.map((t) => WOCHENTAGE[t - 1]) }) : "";
+}
 
 /**
  * Je Linie die Stunden: [{ name, werte: [{ stunde, anteil, halte }] }], anteil gewogen mit den Halten der Wochentage.

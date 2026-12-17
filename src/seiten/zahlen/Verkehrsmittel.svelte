@@ -1,4 +1,5 @@
 <script>
+  import { pfad } from "../../lib/weg.svelte.js";
   import { prozent, stufe } from "@oepnvnet/style";
   import { zahl } from "../../lib/zeit.js";
   import { messe } from "./messe.js";
@@ -8,7 +9,9 @@
    * Jedes Verkehrsmittel ein Punkt: nach rechts wie pünktlich, nach oben wie viele Fahrten (in Zehnerstufen).
    * liste: aus verkehrsmittel() in verkehrsmittel.js.
    */
-  let { liste } = $props();
+  let { liste, tag = "" } = $props();
+  // Jedes Verkehrsmittel führt nach Erkunden, mit seinen Gattungen und dem Tag (ohne Tag: heute)
+  const ziel = (p) => pfad("erkunden", { von: tag, bis: tag, gattung: p.gattungen });
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 560);
@@ -48,13 +51,13 @@
   {#each marken as m}<text class="leise" x={x(m)} y={H - 24} text-anchor="middle">{prozent(m)}</text>{/each}
   <text class="leise" x={L + (B - L) / 2} y={H - 4} text-anchor="middle">pünktlich</text>
   {#each lage as p (p.name)}
-    <g>
+    <a href={ziel(p)} aria-label="{p.name}: {zahl(p.fahrten)} Fahrten, {prozent(p.anteil, 1)} pünktlich, in Erkunden zeigen">
       <title>{p.name}: {zahl(p.fahrten)} Fahrten, {prozent(p.anteil, 1)} pünktlich</title>
       <circle class={stufe(p.anteil)} cx={p.cx} cy={p.cy} r={R} />
-    </g>
+    </a>
   {/each}
   {#each lage as p (p.name)}
-    {#if p.tx != null}<text class="name" x={p.tx} y={p.ty} text-anchor={p.anker}>{p.name}</text>{/if}
+    {#if p.tx != null}<a href={ziel(p)} tabindex="-1" aria-hidden="true"><text class="name" x={p.tx} y={p.ty} text-anchor={p.anker}>{p.name}</text></a>{/if}
   {/each}
 </svg>
 
@@ -65,6 +68,10 @@
   text.name { font-weight: 600; paint-order: stroke; stroke: var(--grund); stroke-width: 3px; stroke-linejoin: round; }
   .gitter { stroke: var(--linie); stroke-width: 1; }
   circle { stroke: var(--grund); stroke-width: 1.5; }
+  a { cursor: pointer; }
+  a:hover circle { stroke: var(--tinte); }
+  a:hover text.name { text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--fokus); }
   circle.gut { fill: var(--f-gut); }
   circle.zaeh { fill: var(--f-zaeh); }
   circle.schlecht { fill: var(--f-schlecht); }

@@ -28,7 +28,8 @@ export const MIN_ECHTZEIT = 1000;
 export const MIN_ABDECKUNG = 0.5;
 
 /**
- * Die Verkehrsmittel des Tages: [{ name, wer, fahrten, halte, mit, anteil }], anteil in Prozent der Halte mit Echtzeit.
+ * Die Verkehrsmittel des Tages: [{ name, wer, gattungen, fahrten, halte, mit, anteil }], anteil in Prozent der Halte mit
+ * Echtzeit. gattungen: die Gattungen des Servers, die es zusammenfasst.
  * Verkehrsmittel mit zu wenig Echtzeit fallen heraus.
  */
 export function verkehrsmittel(gattungen = []) {
@@ -37,7 +38,7 @@ export function verkehrsmittel(gattungen = []) {
     const summe = (feld) => teile.reduce((s, x) => s + (x[feld] || 0), 0);
     const mit = summe("mit_echtzeit");
     const anteil = mit ? teile.reduce((s, x) => s + x.puenktlichkeit * x.mit_echtzeit, 0) / mit : null;
-    return { name: g.name, wer: g.wer, fahrten: summe("fahrten"), halte: summe("halte"), mit, anteil };
+    return { name: g.name, wer: g.wer, gattungen: g.aus, fahrten: summe("fahrten"), halte: summe("halte"), mit, anteil };
   }).filter((v) => v.anteil != null && v.fahrten > 0 && v.mit >= MIN_ECHTZEIT && v.mit >= MIN_ABDECKUNG * v.halte);
 }
 

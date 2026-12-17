@@ -51,7 +51,7 @@
     return () => holeZusammenhang(t).then((d) => {
       const liste = linien(d.woche);
       const satz = satzStunden(liste, d.von, d.bis);
-      return satz ? { liste, satz } : null;
+      return satz ? { liste, satz, von: d.von, bis: d.bis } : null;
     });
   });
   const frageWetter = $derived.by(() => {
@@ -91,7 +91,7 @@
           {#if d.satz}
             <h2>{d.satz.titel}</h2>
             <p class="satz">{d.satz.satz}</p>
-            <div class="bild"><Verkehrsmittel liste={d.liste} /></div>
+            <div class="bild"><Verkehrsmittel liste={d.liste} tag={d.tag === tagVon(0) ? "" : d.tag} /></div>
           {:else}
             <Leer titel="Für {fuerTag(d.tag)} liegen zu wenige Fahrten mit Echtzeit vor.">Oben einen anderen Tag wählen.</Leer>
           {/if}
@@ -117,7 +117,7 @@
           {#if d}
             <h2>{d.satz.titel}</h2>
             <p class="satz">{d.satz.satz}</p>
-            <div class="bild"><Stunden liste={d.liste} /></div>
+            <div class="bild"><Stunden liste={d.liste} von={d.von} bis={d.bis} /></div>
           {/if}
         {/snippet}
       </Laden>

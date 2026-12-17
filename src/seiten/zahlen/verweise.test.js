@@ -29,3 +29,16 @@ it("bleibt bei einem Klick auf einen Verweis in einer Grafik in der Anwendung", 
   expect(weg.seite).toBe("erkunden");
   expect(weg.frage.wetter).toBe("Unwetterwarnung");
 });
+
+it("führt jedes Verkehrsmittel nach Erkunden mit seinen Gattungen am Tag", async () => {
+  const { default: Verkehrsmittel } = await import("./Verkehrsmittel.svelte");
+  const liste = [{ name: "Intercity und Eurocity", gattungen: ["IC", "EC"], fahrten: 900, anteil: 70 }, { name: "Bus", gattungen: ["Bus"], fahrten: 90000, anteil: 92 }];
+  render(Verkehrsmittel, { props: { liste, tag: "2026-12-16" } });
+  expect(screen.getByRole("link", { name: /^Intercity und Eurocity/ }).getAttribute("href")).toBe("/erkunden?von=2026-12-16&bis=2026-12-16&gattung=IC&gattung=EC");
+});
+
+it("führt jede Linie der Stunden nach Erkunden mit ihren Wochentagen", async () => {
+  const { linienZiel } = await import("./stunden.js");
+  expect(linienZiel("Wochenende", "2026-11-19", "2026-12-16")).toBe("/erkunden?von=2026-11-19&bis=2026-12-16&wochentag=Samstag&wochentag=Sonntag");
+  expect(linienZiel("unbekannt", "a", "b")).toBe("");
+});
