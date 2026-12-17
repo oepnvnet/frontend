@@ -24,3 +24,25 @@ it("rechnet ohne eigene Frage das Beispiel und sagt, dass es eins ist", async ()
   expect(await screen.findByText(/Oben eine eigene Strecke eintragen/)).toBeTruthy();
   await vi.waitFor(() => expect(gefragt.some((a) => a.startsWith("/reise/zeiten?") && a.includes("von=K%C3%B6ln+Hbf") && a.includes("nach=Koblenz+Hbf"))).toBe(true));
 });
+
+it("zeigt die Tage als Halte der Strecke und danach die Antwort", async () => {
+  const ergebnis = { von: "Köln Hbf", nach: "Koblenz Hbf", tagesart: "werktag", tage: ["2026-12-14", "2026-12-15"], hinweise: [], abfahrten: [
+    { ab: "06:30", fahrten: [{ tag: "2026-12-14", zug_ab: "06:32", linie: "RE5", soll_min: 70, ist_min: 70 }, { tag: "2026-12-15", zug_ab: "06:32", linie: "RE5", soll_min: 70, ist_min: 72 }] },
+  ] };
+  let gib;
+  vi.stubGlobal("fetch", () => new Promise((r) => (gib = r)));
+  geh("/verbindung?von=K%C3%B6ln+Hbf&nach=Koblenz+Hbf&tage=alle");
+  const { container } = render(Verbindung);
+  await vi.waitFor(() => expect(gib).toBeTypeOf("function"));
+  gib(new Response([
+    JSON.stringify({ schritt: "Tage", tage: ["2026-12-14", "2026-12-15"] }),
+    JSON.stringify({ schritt: "Tag", tag: "2026-12-14", tag_anteil: 1, anteil: 0.5 }),
+    JSON.stringify({ ergebnis }),
+  ].join("\n")));
+  // Die Strecke hat einen Halt je Tag und zeigt am Ende beide als nachgefahren
+  await vi.waitFor(() => expect(container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuemax")).toBe("2"));
+  expect(container.querySelector('[role="progressbar"]').getAttribute("aria-valuenow")).toBe("2");
+  // Die Antwort kommt, sobald die Scheibe am letzten Halt ist
+  await vi.waitFor(() => expect(container.querySelector(".antwort h2")).not.toBeNull(), { timeout: 4500 });
+  expect(container.querySelector('[role="progressbar"]')).toBeNull();
+}, 8000);

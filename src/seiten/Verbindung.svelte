@@ -1,5 +1,5 @@
 <script>
-  import { Fenster, Hinweis, Knopf, Ladelinie, Leer } from "@oepnvnet/style";
+  import { Fenster, Hinweis, Knopf, Leer, Strecke } from "@oepnvnet/style";
   import { geh, pfad, setze, weg } from "../lib/weg.svelte.js";
   import Nachfahren from "./verbindung/Nachfahren.svelte";
   import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.js";
@@ -28,6 +28,10 @@
   // Zählt hoch, wenn dieselbe Frage noch einmal gerechnet werden soll
   let versuch = $state(0);
   let lauf = $state({ zustand: "leer" });
+  // Die Antwort erscheint, wenn die Scheibe der Strecke am letzten Halt angekommen ist (onziel), nicht schon vorher
+  let angekommen = $state(true);
+  // Ob die Strecke steht: während der Rechnung und bis die Scheibe ankommt
+  const unterwegs = $derived(lauf.zustand === "rechnet" || (lauf.zustand === "fertig" && !angekommen));
 
   // Ohne eigene Frage rechnet die Seite das erste Beispiel und zeigt seine ganze Antwort
   const beispiel = $derived(!gestellt(frage));
@@ -41,6 +45,7 @@
     const steuerung = new AbortController();
     let stand = anfang();
     lauf = { zustand: "rechnet", stand };
+    angekommen = false;
     holeReisezeiten(serverFrage(f), {
       signal: steuerung.signal,
       // Das Beispiel ändert sich am Tag nicht; seine Antwort gilt für die Sitzung
@@ -53,18 +58,29 @@
       (antwort) => {
         if (steuerung.signal.aborted) return;
         const zeilen = abfahrten(antwort);
-        lauf = { zustand: "fertig", antwort, zeilen, satz: antwortSatz(zeilen, antwort, f) };
+        // Die Strecke zeigt alle Tage als nachgefahren und fährt zu Ende; ohne bekannte Tage gibt es nichts zu fahren
+        const t = tageStand(stand);
+        const voll = t.alle ? { ...stand, tage: Object.fromEntries(Object.keys(stand.tage).map((k) => [k, 1])) } : stand;
+        lauf = { zustand: "fertig", antwort, zeilen, satz: antwortSatz(zeilen, antwort, f), stand: voll };
+        if (!t.alle) angekommen = true;
       },
       (e) => {
-        if (e.name !== "AbortError" && !steuerung.signal.aborted) lauf = { zustand: "fehler", fehler: e };
+        if (e.name !== "AbortError" && !steuerung.signal.aborted) { lauf = { zustand: "fehler", fehler: e }; angekommen = true; }
       },
     );
     return () => steuerung.abort();
   });
 
+  // Kommt die Scheibe nicht an (Hintergrund-Tab ohne Bilder), steht die Antwort nach drei Sekunden trotzdem da
+  $effect(() => {
+    if (lauf.zustand !== "fertig" || angekommen) return;
+    const uhr = setTimeout(() => (angekommen = true), 3000);
+    return () => clearTimeout(uhr);
+  });
+
   // Solange die Auskunft rechnet, bleibt der Fuß unter dem Bildschirm wie bei jedem anderen Laden
   $effect(() => {
-    if (lauf.zustand !== "rechnet") return;
+    if (!unterwegs) return;
     untrack(() => ladend.n++);
     return () => untrack(() => ladend.n--);
   });
@@ -92,7 +108,7 @@
   // Den Hinweis auf zu wenige Tage sagt die Überschrift schon
   const hinweise = (d) => (d.satz.art === "wenige" ? [] : d.antwort.hinweise ?? []);
   // Was Vorleser hören: dass gerechnet wird und dann die Antwort, nicht jede Zeile des Bildes
-  const ansage = $derived(lauf.zustand === "rechnet" ? "Die Auskunft fährt die Abfahrten nach." : lauf.zustand === "fertig" ? lauf.satz.teile.map(([t]) => t).join("") : "");
+  const ansage = $derived(unterwegs ? "Die Auskunft fährt die Abfahrten nach." : lauf.zustand === "fertig" ? lauf.satz.teile.map(([t]) => t).join("") : "");
 
   $effect(() => {
     document.title = gestellt(frage) ? `${frage.von} nach ${frage.nach}: wann am besten losfahren | oepnv.net` : "Wann fahre ich am besten los? | oepnv.net";
@@ -108,13 +124,12 @@
     {#if beispiel}
       <p class="beispiel">Zum Beispiel <b>{BEISPIEL.von} → {BEISPIEL.nach}</b>, werktags von 6 bis 9 Uhr. Oben eine eigene Strecke eintragen.</p>
     {/if}
-    {#if lauf.zustand === "rechnet"}
+    {#if unterwegs}
       {@const t = tageStand(lauf.stand)}
       <div class="lauf-anzeige">
-        <Ladelinie name="Die Auskunft fährt die Abfahrten nach" anteil={lauf.stand.anteil ?? undefined} />
-        <p class="leise">
+        <Strecke gesamt={t.alle} fertig={t.fertig} name="Die Auskunft fährt die Abfahrten nach" onziel={() => (angekommen = true)}>
           {#if t.alle}{t.fertig} von {t.alle} {tageWort(aktiv.tage)} nachgefahren{:else}Start und Ziel werden gesucht{/if}
-        </p>
+        </Strecke>
       </div>
     {:else if lauf.zustand === "fehler"}
       <Leer titel={lauf.fehler.message} fehler>
@@ -142,7 +157,7 @@
         </SoGerechnet>
       {/if}
     {/if}
-    {#if beispiel && lauf.zustand !== "rechnet"}<div class="weitere"><Beispiele ohne={BEISPIEL} /></div>{/if}
+    {#if beispiel && !unterwegs}<div class="weitere"><Beispiele ohne={BEISPIEL} /></div>{/if}
   </div>
 </div>
 
@@ -164,8 +179,7 @@
   .ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .merken { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-2) var(--a-4); margin-left: -6px; }
   .merken .leise { font-size: var(--t-klein); color: var(--tinte-2); }
-  .lauf-anzeige { display: grid; gap: var(--a-2); max-width: 440px; }
-  .lauf-anzeige p { font-size: var(--t-klein); }
+  .lauf-anzeige { max-width: 640px; }
   @media (max-width: 860px) {
     .antwort { margin-top: var(--a-6); }
   }
