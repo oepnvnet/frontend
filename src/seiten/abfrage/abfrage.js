@@ -150,8 +150,14 @@ export function zeitWort(auswahl, mitFenster, jetzt = new Date()) {
 
 /** Was gewählt ist, kurz für den Satzanfang: „RE5“, „Köln Hbf und Bonn Hbf“; "" ohne Bedingung. */
 export function wasWort(auswahl) {
-  const werte = auswahl.bedingungen.filter((b) => b.operator === "ist" && b.dimension !== "bereich")
-    .flatMap((b) => b.werte.map((w) => (b.dimension === "linie" ? linienName(w).kurz : w)));
+  const ist = auswahl.bedingungen.filter((b) => b.operator === "ist" && b.dimension !== "bereich");
+  // Linien kurz („RE5“); tragen zwei denselben kurzen Namen, steht der Betreiber dabei
+  const kurz = ist.filter((b) => b.dimension === "linie").flatMap((b) => b.werte.map((w) => linienName(w).kurz));
+  const name = (w) => {
+    const l = linienName(w);
+    return kurz.filter((k) => k === l.kurz).length > 1 && l.betreiber ? `${l.kurz} (${l.betreiber})` : l.kurz;
+  };
+  const werte = ist.flatMap((b) => b.werte.map((w) => (b.dimension === "linie" ? name(w) : w)));
   if (!werte.length) return "";
   return werte.length <= 2 ? werte.join(" und ") : `${werte.slice(0, 2).join(", ")} und ${werte.length - 2} weitere`;
 }

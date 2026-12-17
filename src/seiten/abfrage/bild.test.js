@@ -35,6 +35,7 @@ describe("Abfrage ohne Eingabe", () => {
     expect(kopfAbfrage({ kennzahl: K, gesamt: { wert: null } }, leer, false, jetzt)).toBeNull();
     expect(zeitWort({ von: "2026-12-10", bis: "2026-12-16" }, false, jetzt)).toBe("Vom 10. bis 16. Dezember");
     expect(zeitWort({ von: "2026-11-20", bis: "2026-12-16" }, false, jetzt)).toBe("Vom 20. November bis 16. Dezember");
+    expect(wasWort({ bedingungen: [{ dimension: "linie", operator: "ist", werte: ["RE1 · NX", "RE1 · DB"] }] })).toBe("RE1 (NX) und RE1 (DB)");
     expect(wasWort({ bedingungen: [{ dimension: "bahnhof", operator: "ist", werte: ["A", "B", "C"] }, { dimension: "x", operator: "ist_nicht", werte: ["D"] }] })).toBe("A, B und 1 weitere");
   });
 
