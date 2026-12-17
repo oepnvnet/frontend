@@ -19,6 +19,13 @@ describe("Auswahl", () => {
     });
   });
 
+  it("nimmt auch die Stunde als Bedingung, die auf der Ortsseite Eigenes heißt", () => {
+    expect(auswahl("/erkunden?stunde=07+Uhr&gattung=RE&liste=linie").bedingungen).toEqual([
+      { dimension: "gattung", operator: "ist", werte: ["RE"] },
+      { dimension: "stunde", operator: "ist", werte: ["07 Uhr"] },
+    ]);
+  });
+
   it("nimmt Vorgaben für Unbekanntes und gilt ohne Zeitraum für heute", () => {
     const a = auswahl("/erkunden?kennzahl=quatsch&toleranz=7&farbe=rot&je=nichts&von=2027-01-01");
     expect(a).toEqual({ von: "", bis: "", kennzahl: "puenktlichkeit", toleranz: 5, bedingungen: [], je: [] });

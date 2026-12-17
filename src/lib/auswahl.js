@@ -18,8 +18,9 @@ export const JE_HOECHSTENS = 3;
 
 const TAG = /^\d{4}-\d{2}-\d{2}$/;
 const SCHLUESSEL = /^[a-z][a-z0-9_]*$/;
-// Parameter, die keine Bedingung sind
-const EIGENE = new Set(["von", "bis", "tag", "kennzahl", "toleranz", "je", "liste", "zeit", "verkehr", "wissen", "stunde", "halt", "nach", "tage", "ab"]);
+// Parameter von Erkunden und Abfrage, die keine Bedingung sind. Alles andere, was das Verzeichnis als Dimension kennt
+// (auch stunde und tag, die auf anderen Seiten Eigenes heißen), ist hier eine Bedingung.
+const EIGENE = new Set(["von", "bis", "kennzahl", "toleranz", "je", "liste"]);
 
 /**
  * Liest die Auswahl aus der Frage der Adresse. dimensionen: die Schlüssel, die der Server kennt (Verzeichnis);
