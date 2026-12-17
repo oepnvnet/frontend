@@ -66,8 +66,8 @@ export async function ladeStunde(hole, wahl, tag, stunde, { alle = false, stand 
 }
 
 /**
- * Eine Zeile des Servers als Fahrt für die Tafel.
- * echtzeit: false, wenn es zu dieser Fahrt keine Meldung gab; dann steht statt „pünktlich“ `ersatz` da.
+ * Eine Zeile des Servers als Fahrt für die Tafel. Ohne Meldung zu dieser Fahrt ist `verspaetung` null;
+ * dann sagt Fahrt „ohne Echtzeit“.
  */
 export function fahrt(z) {
   const ausfall = z.status === "ausgefallen" || z.status === "halt_entfaellt";
@@ -75,18 +75,14 @@ export function fahrt(z) {
   const neu = gleisNummer(z.gleis_ist);
   const neuesGleis = neu && neu !== gleis ? neu : "";
   const echtzeit = ausfall || z.verspaetung_min != null;
-  const ort = neuesGleis ? `Gleis ${neuesGleis} statt ${gleis}` : gleis ? `Gleis ${gleis}` : "";
   return {
     minute: z.soll.slice(14, 16),
     linie: z.linie,
     ziel: z.richtung,
     gleis,
     neuesGleis,
-    verspaetung: echtzeit && !ausfall ? Math.max(0, Math.round(z.verspaetung_min)) : 0,
+    verspaetung: !echtzeit ? null : ausfall ? 0 : Math.max(0, Math.round(z.verspaetung_min)),
     ausfall,
-    echtzeit,
-    ersatz: echtzeit ? "" : ort ? `${ort}, ohne Echtzeit` : "ohne Echtzeit",
-    schluessel: schluessel(z),
   };
 }
 

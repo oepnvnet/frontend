@@ -1,7 +1,6 @@
 <script>
-  import { Knopf, Stunde } from "@oepnvnet/style";
+  import { Fahrt, Knopf, Stunde } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
-  import Abfahrt from "./Abfahrt.svelte";
   import { fahrt, hatMehr, ladeStunde, mehrText, ZUERST } from "./tafel.js";
 
   /**
@@ -71,7 +70,7 @@
           <div class="inhalt">
             {#if ganz.zeilen.length}
               <div class="fahrten">
-                {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}<Abfahrt {...fahrt(z)} />{/each}
+                {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}<Fahrt {...fahrt(z)} />{/each}
               </div>
               {#if hatMehr(ganz)}
                 <div class="mehr">

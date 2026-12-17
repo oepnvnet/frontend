@@ -71,7 +71,7 @@ describe("ladeStunde", () => {
 describe("fahrt", () => {
   it("nimmt die Gleisnummer ohne Abschnitte und meldet einen Wechsel", () => {
     expect(gleisNummer("10 A-B")).toBe("10");
-    expect(fahrt(SEITE_17.zeilen[2])).toMatchObject({ minute: "03", linie: "RB24", ziel: "Euskirchen Bf", gleis: "6", neuesGleis: "7", verspaetung: 2, echtzeit: true });
+    expect(fahrt(SEITE_17.zeilen[2])).toMatchObject({ minute: "03", linie: "RB24", ziel: "Euskirchen Bf", gleis: "6", neuesGleis: "7", verspaetung: 2 });
     expect(fahrt(z("17:03", "RB24", "1", "x", { gleis: "6 D-G", gleis_ist: "6" })).neuesGleis).toBe("");
   });
 
@@ -81,10 +81,9 @@ describe("fahrt", () => {
   });
 
   it("kennt Ausfälle und Fahrten ohne Echtzeit", () => {
-    expect(fahrt(SEITE_1711.zeilen[2])).toMatchObject({ ausfall: true, echtzeit: true, ersatz: "" });
-    const ohne = fahrt(SEITE_1711.zeilen[3]);
-    expect(ohne).toMatchObject({ ausfall: false, echtzeit: false, verspaetung: 0, ersatz: "Gleis 10, ohne Echtzeit" });
-    expect(fahrt({ ...SEITE_1711.zeilen[3], gleis: undefined }).ersatz).toBe("ohne Echtzeit");
+    expect(fahrt(SEITE_1711.zeilen[2])).toMatchObject({ ausfall: true, verspaetung: 0 });
+    // Ohne Meldung weiß niemand, ob die Fahrt pünktlich war: Fahrt sagt dann „ohne Echtzeit“
+    expect(fahrt(SEITE_1711.zeilen[3])).toMatchObject({ ausfall: false, verspaetung: null, gleis: "10" });
   });
 });
 
