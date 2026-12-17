@@ -106,10 +106,10 @@
       {#if linien && (linien.beste.length || linien.schlechteste.length)}
         <div class="linien">
           {#if linien.schlechteste.length}
-            <div><h2>Am wenigsten pünktlich</h2><Balkenliste zeilen={linien.schlechteste} ordnung="gegeben" bis={100} /></div>
+            <div><h2>Am wenigsten pünktlich</h2><Balkenliste zeilen={linien.schlechteste} ordnung="gegeben" bis={100} umbruch /></div>
           {/if}
           {#if linien.beste.length}
-            <div><h2>Am pünktlichsten</h2><Balkenliste zeilen={linien.beste} ordnung="gegeben" bis={100} /></div>
+            <div><h2>Am pünktlichsten</h2><Balkenliste zeilen={linien.beste} ordnung="gegeben" bis={100} umbruch /></div>
           {/if}
         </div>
       {/if}

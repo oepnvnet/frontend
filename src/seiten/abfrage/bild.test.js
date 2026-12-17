@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beispiele, beispielFragen, besteLinien, besteSatz, bildJe, gezeichnet, kopfAbfrage, wasWort, zeitWort } from "./abfrage.js";
+import { beispiele, beispielFragen, besteLinien, besteSatz, bildJe, gezeichnet, kopfAbfrage, linieGesagt, wasWort, zeitWort } from "./abfrage.js";
 
 const jetzt = new Date("2026-12-17T10:00:00Z");
 const K = { schluessel: "puenktlichkeit", name: "Pünktlichkeit", einheit: "%" };
@@ -57,17 +57,49 @@ describe("Abfrage ohne Eingabe", () => {
     expect(f[0].href).toBe("/abfrage?von=2026-12-16&bis=2026-12-16&je=stunde&linie=RE1+%C2%B7+NX");
     expect(f[3].href).toBe("/abfrage?von=2026-12-10&bis=2026-12-16&je=linie&linie=RE1+%C2%B7+NX&linie=RE5+%C2%B7+NX");
     expect(beispielFragen({ linien: ["RE1 · NX", "RE1 · DB Regio"] }, jetzt).find((x) => x.titel === "Zwei Linien vergleichen").beispiel).toBe("RE1 (NX) und RE1 (DB Regio) in der letzten Woche");
+    // Dieselbe Linie unter zwei Schreibweisen ihres Betreibers ist kein Vergleich: die zweite Linie trägt einen anderen Namen
+    const odeg = beispiele({}, { listen: [{ dimension: "linie", eintraege: [
+      { wert: "RE1 · Ostdeutsche Eisenbahn GmbH" }, { wert: "RE1 · ODEG Ostdeutsche Eisenbahn GmbH" }, { wert: "RE7 · DB Regio AG Nordost" }] }] });
+    expect(odeg.linien).toEqual(["RE1 · Ostdeutsche Eisenbahn GmbH", "RE7 · DB Regio AG Nordost"]);
+    expect(beispielFragen(odeg, jetzt).find((x) => x.titel === "Zwei Linien vergleichen").beispiel).toBe("RE1 und RE7 in der letzten Woche");
     // Ohne Beispiele aus den Daten bleiben die Fragen, die keins brauchen
     expect(beispielFragen({}, jetzt).map((x) => x.titel)).toEqual(["Wann ist es am schlimmsten?", "Wo ist es am schlimmsten?"]);
   });
 
   it("zeigt die pünktlichsten und unpünktlichsten Linien mit genug Daten, jede mit ihrer Seite", () => {
     const d = { listen: [
-      { dimension: "linie", eintraege: [{ wert: "S1 · DB", kennzahl: 99 }, { wert: "X · Y", kennzahl: 100, wenig_daten: true }] },
-      { dimension: "linie", eintraege: [{ wert: "RE7 · NX", kennzahl: 62 }] },
+      { dimension: "linie", eintraege: [{ wert: "S1 · DB", kennzahl: 99, mit_echtzeit: 900 }, { wert: "X · Y", kennzahl: 98, mit_echtzeit: 900, wenig_daten: true }] },
+      { dimension: "linie", eintraege: [{ wert: "RE7 · NX", kennzahl: 62, mit_echtzeit: 900 }] },
     ] };
     const l = besteLinien(d);
-    expect(l.beste.map((z) => z.name)).toEqual(["S1 (DB)"]);
-    expect(l.schlechteste[0]).toMatchObject({ name: "RE7 (NX)", stufe: "schlecht", href: "/linie/RE7%20%C2%B7%20NX" });
+    expect(l.beste.map((z) => z.name)).toEqual(["S1, DB"]);
+    expect(l.schlechteste[0]).toMatchObject({ name: "RE7, NX", stufe: "schlecht", href: "/linie/RE7%20%C2%B7%20NX" });
+  });
+
+  it("nennt keine Linie, deren Zahl nicht glaubhaft oder zu dünn ist", () => {
+    // Aus /erkunden/abfrage am 17.12.2026: Ulm (SWU) mit dem bekannten Fehler im Datenstrom, Linien mit genau 100 %
+    const d = { listen: [
+      { dimension: "linie", eintraege: [
+        { wert: "3 · Erfurter Verkehrsbetriebe AG", kennzahl: 100, mit_echtzeit: 3752 },
+        { wert: "3 · GVB Verkehrs- und Betriebsgesellschaft Gera mbH", kennzahl: 99.6, mit_echtzeit: 3347 },
+        { wert: "21 · SV Chemnitz Bus", kennzahl: 99.4, mit_echtzeit: 2978 },
+      ] },
+      { dimension: "linie", eintraege: [
+        { wert: "5 · SWU Verkehr", kennzahl: 7.4, mit_echtzeit: 2774 },
+        { wert: "65 · Heidenheimer Verkehrsgesellschaft1", kennzahl: 10.3, mit_echtzeit: 301 },
+        { wert: "RB34 · DB Regio AG Mitte Region Hessen", kennzahl: 28.2, mit_echtzeit: 294 },
+        { wert: "634 · Stadtwerke Bonn", kennzahl: 31.9, mit_echtzeit: 540 },
+      ] },
+    ] };
+    const l = besteLinien(d);
+    expect(l.beste.map((z) => z.name)).toEqual(["Linie 3, GVB Verkehrs- und Betriebsgesellschaft Gera", "Linie 21, SV Chemnitz Bus"]);
+    expect(l.schlechteste.map((z) => z.name)).toEqual(["Linie 634, Stadtwerke Bonn"]);
+  });
+
+  it("nennt eine Linie so, wie man sie sagt", () => {
+    expect(linieGesagt("4 · SWU Verkehr")).toBe("Linie 4, SWU Verkehr");
+    expect(linieGesagt("RE7 · DB Regio AG Nordost")).toBe("RE7, DB Regio Nordost");
+    expect(linieGesagt("3 · Erfurter Verkehrsbetriebe AG")).toBe("Linie 3, Erfurter Verkehrsbetriebe");
+    expect(linieGesagt("S1")).toBe("S1");
   });
 });

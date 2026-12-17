@@ -229,26 +229,51 @@ export const beispielQuelleICE = (jetzt = new Date()) => ({
 export const beispielQuelleRE = (jetzt = new Date()) => ({
   kennzahl: "halte", toleranz_min: 5, von: tag(-1, jetzt), bis: tag(-1, jetzt), verlauf: false, kacheln: [],
   filter: [{ dimension: "gattung", operator: "ist", werte: ["RE"] }],
-  listen: [{ dimension: "linie", anzahl: 2, reihenfolge: "meiste" }],
+  listen: [{ dimension: "linie", anzahl: 6, reihenfolge: "meiste" }],
 });
 
-/** Die Beispiele aus den beiden Antworten: { linien, bahnhof, zug }. */
+/**
+ * Die Beispiele aus den beiden Antworten: { linien, bahnhof, zug }. Die zwei Linien tragen verschiedene Namen: dieselbe
+ * Linie unter zwei Schreibweisen ihres Betreibers (RE1 der ODEG, server #78) ist kein Vergleich.
+ */
 export function beispiele(ice, re) {
   const liste = (d, dim) => d?.listen?.find((l) => l.dimension === dim)?.eintraege?.map((e) => e.wert) ?? [];
-  return { linien: liste(re, "linie").slice(0, 2), bahnhof: liste(ice, "bahnhof")[0] ?? "", zug: liste(ice, "zugnummer")[0] ?? "" };
+  const linien = [];
+  for (const l of liste(re, "linie")) if (linien.length < 2 && !linien.some((x) => linienName(x).kurz === linienName(l).kurz)) linien.push(l);
+  return { linien, bahnhof: liste(ice, "bahnhof")[0] ?? "", zug: liste(ice, "zugnummer")[0] ?? "" };
 }
 
 /** Die Linien des Bilds ohne Aufteilung: die drei pünktlichsten und die drei unpünktlichsten mit genug Daten. */
 export const linienFrage = (basis) => ({
   ...basis, kennzahl: "puenktlichkeit", toleranz_min: 5, verlauf: false, kacheln: [],
-  listen: [{ dimension: "linie", anzahl: 12, reihenfolge: "beste" }, { dimension: "linie", anzahl: 12, reihenfolge: "schlechteste" }],
+  listen: [{ dimension: "linie", anzahl: 40, reihenfolge: "beste" }, { dimension: "linie", anzahl: 40, reihenfolge: "schlechteste" }],
 });
+
+/** So viele Halte mit gemeldeter Zeit braucht eine Linie am Tag, um als pünktlichste oder unpünktlichste zu gelten. */
+export const LINIE_MIN_HALTE = 500;
+/**
+ * Pünktlichkeit, die für eine Linie über einen ganzen Tag nicht glaubhaft ist: unter 20 % ist ein Fehler im Datenstrom
+ * (Ulm, SWU: die nächste Fahrt kommt unter derselben Kennung), genau 100 % über Hunderte Halte heißt, der Betreiber
+ * meldet den Fahrplan als tatsächliche Zeit.
+ */
+export const glaubhaft = (e) => e.kennzahl != null && !e.wenig_daten && (e.mit_echtzeit ?? 0) >= LINIE_MIN_HALTE && e.kennzahl >= 20 && e.kennzahl < 100;
+
+// Rechtsformen fallen im Namen weg; sie sagen niemandem, welche Linie gemeint ist
+const RECHTSFORM = /,?\s+(GmbH\s*&\s*Co\.?\s*KG|GmbH|mbH|AG|KG|e\.\s?V\.|AöR|SE)\b\.?/g;
+
+/** Eine Linie, wie man sie sagt: „Linie 4, SWU Verkehr“, „RE7, National Express“. */
+export function linieGesagt(wert) {
+  const { kurz, betreiber } = linienName(wert);
+  const name = /^\d+[a-zA-Z]?$/.test(kurz) ? `Linie ${kurz}` : kurz;
+  const b = (betreiber ?? "").replace(RECHTSFORM, "").trim();
+  return b ? `${name}, ${b}` : name;
+}
 
 /** { beste, schlechteste } als Zeilen der Balkenliste; jede Linie führt zu ihrer Seite. */
 export function besteLinien(d, anzahl = 3) {
   const [beste, schlechte] = (d?.listen ?? []).filter((l) => l.dimension === "linie");
-  const zeilen = (l) => (l?.eintraege ?? []).filter((e) => e.kennzahl != null && !e.wenig_daten).slice(0, anzahl)
-    .map((e) => ({ name: linienName(e.wert).kurz + (linienName(e.wert).betreiber ? ` (${linienName(e.wert).betreiber})` : ""), wert: e.kennzahl, text: prozent(e.kennzahl), stufe: stufe(e.kennzahl), href: pfad("linie", e.wert) }));
+  const zeilen = (l) => (l?.eintraege ?? []).filter(glaubhaft).slice(0, anzahl)
+    .map((e) => ({ name: linieGesagt(e.wert), wert: e.kennzahl, text: prozent(e.kennzahl), stufe: stufe(e.kennzahl), href: pfad("linie", e.wert) }));
   return { beste: zeilen(beste), schlechteste: zeilen(schlechte) };
 }
 
