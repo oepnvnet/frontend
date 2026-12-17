@@ -101,7 +101,9 @@
 
 <style>
   .stunde { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 var(--a-5); align-items: start; padding: var(--a-3) 0; }
-  .inhalt { min-height: 64px; display: grid; align-content: center; }
+  /* Jede Stunde ist so hoch wie ihre ersten acht Fahrten (ZUERST) und der Verweis auf alle: Wechselt die Wahl
+     (Ankunft, Bus und Tram), bleiben die Stunden an ihrem Platz */
+  .inhalt { min-height: calc(8 * (var(--h) + 2px) + var(--h)); display: grid; align-content: start; }
   /* Eine Spalte, von oben nach unten in der Reihenfolge der Abfahrt; jede Fahrt führt zu ihrem Zug */
   .fahrten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .zug { display: block; min-height: var(--h); padding: 6px var(--a-2); margin: 0 calc(-1 * var(--a-2)); border-radius: 10px; color: inherit; text-decoration: none; }
@@ -111,6 +113,6 @@
   .fehler { color: var(--schlecht); font-size: var(--t-klein); margin-left: 6px; }
   @media (max-width: 640px) {
     .stunde { grid-template-columns: 48px minmax(0, 1fr); gap: 0 var(--a-4); }
-    .inhalt { min-height: 48px; }
+    .inhalt { min-height: calc(8 * 50px + var(--h)); }
   }
 </style>
