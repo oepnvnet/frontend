@@ -1,5 +1,5 @@
 <script>
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { Fahrzeuglegende, Knopf, Rundknopf, Suche, Wahl } from "@oepnvnet/style";
   import { hole, holeEinmal } from "../lib/daten.js";
   import { setze, weg } from "../lib/weg.svelte.js";
@@ -118,8 +118,13 @@
     gewaehlt = { id, daten: d };
     bild?.waehle(id);
     if (passen && d.halte?.length) {
+      await tick();
       const lon = d.halte.map((h) => h.lon), lat = d.halte.map((h) => h.lat);
-      bild?.passe([[Math.min(...lon), Math.min(...lat)], [Math.max(...lon), Math.max(...lat)]]);
+      // Die Tafel deckt rechts (breit) oder unten (schmal) einen Teil der Karte zu: die Fahrt im freien Teil zeigen
+      const tafel = behaelter?.parentElement?.querySelector(".tafel")?.getBoundingClientRect();
+      const rand = 48;
+      const padding = !tafel ? rand : innerWidth > 760 ? { top: rand, left: rand, bottom: rand, right: tafel.width + rand } : { top: rand, left: rand, right: rand, bottom: tafel.height + rand };
+      bild?.passe([[Math.min(...lon), Math.min(...lat)], [Math.max(...lon), Math.max(...lat)]], { padding });
     }
   }
 
