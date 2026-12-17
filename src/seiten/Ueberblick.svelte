@@ -6,6 +6,7 @@
   import { geh, setze, weg } from "../lib/weg.svelte.js";
   import { ausschnitt, fenster, gewaehlterTag, tag, tagGewaehlt, tagImSatz } from "../lib/zeit.js";
   import Linien from "./ueberblick/Linien.svelte";
+  import SoGerechnet from "../lib/SoGerechnet.svelte";
   import { ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
   import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.js";
 
@@ -82,10 +83,7 @@
         <div class="links lauf">
           <h1>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</h1>
           <ZehnPunkte von={satz.von} />
-          <p class="lesen">
-            {#if echtzeit.alle}Für <b>{echtzeit.mit}</b> der {echtzeit.alle} Halte gab es Echtzeit.{:else}Alle <b>{echtzeit.mit}</b> Halte hatten Echtzeit.{/if}
-            {#if mittel}{mittel.vor} <b>{mittel.fett}</b> {mittel.nach}{/if}
-          </p>
+          {#if mittel}<p class="lesen">{mittel.vor} <b>{mittel.fett}</b> {mittel.nach}</p>{/if}
           <Band teile={d.teile} />
 
           {#if d.verlauf.length}
@@ -104,6 +102,11 @@
           {/if}
 
           <Linien t={d.tag} heute={d.heute || d.fenster} mitTag={tagGewaehlt(weg.frage)} />
+          <SoGerechnet>
+            <p>{#if echtzeit.alle}Für {echtzeit.mit} der {echtzeit.alle} Halte gab es Echtzeit; nur sie zählen.{:else}Alle {echtzeit.mit} Halte hatten Echtzeit.{/if}
+              Pünktlich heißt höchstens {TOLERANZ} Minuten später als im Fahrplan, Ausfälle zählen als unpünktlich.</p>
+            <p>Die Orte sind Städte und Gemeinden mit vielen Halten; die Karte zeigt sie in der Farbe ihrer Pünktlichkeit.</p>
+          </SoGerechnet>
         </div>
         {#if orte.length}
           <div class="karte"><Deutschlandkarte {orte} onwahl={zumOrt} /></div>

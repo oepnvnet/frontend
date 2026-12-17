@@ -54,4 +54,14 @@ describe("Heute im Überblick", () => {
     expect(p.von).toBe(p.bis);
     expect(p.dimensionen).toEqual(["stunde"]);
   });
+
+  it("nennt die Echtzeit nur unter „So wurde gerechnet“, nicht in der Aussage", async () => {
+    server({ stundenMax: 0 });
+    const { container } = render(Ueberblick);
+    await screen.findByText(/Heute waren in Deutschland bisher/);
+    const details = container.querySelector("details");
+    expect(details?.textContent).toMatch(/Echtzeit/);
+    const draussen = [...container.querySelectorAll(".links > *")].filter((e) => !e.contains(details) && e !== details);
+    expect(draussen.map((e) => e.textContent).join(" ")).not.toMatch(/Echtzeit/);
+  });
 });
