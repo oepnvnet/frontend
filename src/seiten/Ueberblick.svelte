@@ -6,7 +6,7 @@
   import { geh, setze, weg } from "../lib/weg.svelte.js";
   import { ausschnitt, fenster, gewaehlterTag, tag, tagGewaehlt, tagImSatz } from "../lib/zeit.js";
   import { achse, ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
-  import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf } from "./ueberblick/saetze.js";
+  import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.js";
 
   /**
    * Überblick über einen Tag in Deutschland: wie viele Halte pünktlich waren, woraus sich der Tag zusammensetzt,
@@ -46,6 +46,12 @@
   }
 
   const zumOrt = (ort) => geh(ortAdresse(ort, weg.frage.tag));
+
+  $effect(() => {
+    document.title = tagGewaehlt(weg.frage)
+      ? `Pünktlichkeit in Deutschland am ${tagLang(gewaehlt, { mitJahr: true })} | oepnv.net`
+      : "oepnv.net: Wie pünktlich fahren Bus und Bahn?";
+  });
 </script>
 
 <div class="ueberblick">

@@ -75,7 +75,9 @@
 
 <div class="auswahl">
   <div class="wahlzeile">
-    <Wahl optionen={ZEITEN} wert={zeitArt} name="Zeitraum" onwahl={waehleZeit} />
+    <!-- Fünf Zeiträume passen auf Telefonen nicht in eine Zeile; dort steht dieselbe Wahl als Liste -->
+    <div class="breit-nur"><Wahl optionen={ZEITEN} wert={zeitArt} name="Zeitraum" onwahl={waehleZeit} /></div>
+    <div class="schmal-nur feld"><Liste name="Zeitraum" optionen={ZEITEN} wert={zeitArt} onchange={(e) => waehleZeit(e.currentTarget.value)} /></div>
     {#if zeitArt === "zeitraum"}
       <div class="datum"><Feld name="Von" type="date" wert={auswahl.von || tag(0)} max={tag(0)} onchange={(e) => e.currentTarget.value && setze({ von: e.currentTarget.value, bis: auswahl.bis || e.currentTarget.value })} /></div>
       <div class="datum"><Feld name="Bis" type="date" wert={auswahl.bis || tag(0)} max={tag(0)} onchange={(e) => e.currentTarget.value && setze({ bis: e.currentTarget.value, von: auswahl.von || e.currentTarget.value })} /></div>
@@ -119,7 +121,8 @@
 </div>
 
 <style>
-  .auswahl { display: grid; gap: var(--a-4); margin-bottom: var(--a-7); }
+  .auswahl { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a-4); margin-bottom: var(--a-7); }
+  .schmal-nur { display: none; }
   .felder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--a-3) var(--a-4); }
   .feld { flex: 0 1 240px; min-width: 0; }
   .feld.schmal { flex-basis: 160px; }
@@ -128,6 +131,8 @@
   .bedingungen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-2) var(--a-3); }
   .wer { font-size: var(--t-klein); color: var(--tinte-2); }
   @media (max-width: 640px) {
+    .breit-nur { display: none; }
+    .schmal-nur { display: block; }
     .feld, .feld.schmal, .feld.breit, .datum { flex: 1 1 100%; width: 100%; }
   }
 </style>

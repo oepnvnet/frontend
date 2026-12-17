@@ -42,6 +42,7 @@ describe("Heute im Überblick", () => {
       expect(p.dimensionen).toEqual(["tag", "stunde"]);
     }
     expect(fragen.find((f) => f.adresse === "/erkunden/orte").frage.stunden).toBe(24);
+    expect(document.title).toBe("oepnv.net: Wie pünktlich fahren Bus und Bahn?");
   });
 
   it("zeigt den laufenden Kalendertag, solange der Server das Fenster nicht kennt", async () => {
