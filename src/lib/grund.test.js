@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { csv, hole, holeEinmal } from "./daten.js";
-import { geh, lies, pfad, setze, weg } from "./weg.svelte.js";
-import { gewaehlterTag, gross, tag, tagImSatz, vonZehn, zahl } from "./zeit.js";
+import { ausAltemAnker, geh, lies, pfad, setze, weg } from "./weg.svelte.js";
+import { ausschnitt, fenster, gewaehlterTag, gross, tag, tagImSatz, vonZehn, zahl } from "./zeit.js";
 
 const antwort = (status, text) => ({ ok: status >= 200 && status < 300, status, text: async () => text });
 
@@ -63,6 +63,57 @@ describe("weg", () => {
     expect(lies("/zahlen").seite).toBe("zahlen");
   });
 
+  it("liest Lage, Erkunden und Abfrage, wiederholte Parameter als Liste", () => {
+    expect(lies("/lage?zeit=08:00").seite).toBe("lage");
+    expect(lies("/erkunden?gattung=ICE&gattung=IC&bahnhof=D%C3%BCren%2C+Bf").frage).toEqual({ gattung: ["ICE", "IC"], bahnhof: "Düren, Bf" });
+    expect(lies("/abfrage?je=linie,stunde").frage).toEqual({ je: "linie,stunde" });
+  });
+
+  it("bringt eine Ansicht über die Adresse unverändert zurück", () => {
+    const ansicht = { von: "2026-12-01", bis: "2026-12-16", kennzahl: "mittel", toleranz: "3", je: "linie,stunde",
+      gattung: ["ICE", "IC"], bahnhof: "Düren, Bf", nicht_bundesland: "Bayern" };
+    const a = pfad("abfrage", ansicht);
+    expect(a).toBe("/abfrage?von=2026-12-01&bis=2026-12-16&kennzahl=mittel&toleranz=3&je=linie%2Cstunde&bahnhof=D%C3%BCren%2C+Bf&gattung=ICE&gattung=IC&nicht_bundesland=Bayern");
+    expect(lies(a)).toEqual({ seite: "abfrage", teile: [], frage: ansicht });
+    // Dieselbe Ansicht hat immer dieselbe Adresse, gleich in welcher Reihenfolge die Werte gesetzt wurden
+    const umgekehrt = Object.fromEntries(Object.entries(ansicht).reverse());
+    expect(pfad("abfrage", umgekehrt)).toBe(a);
+  });
+
+  it("lässt Vorgaben und leere Werte aus der Adresse", () => {
+    expect(pfad("erkunden", { kennzahl: "puenktlichkeit", toleranz: "5", gattung: [] })).toBe("/erkunden");
+    expect(pfad("verbindung", { von: "Kassel Hbf", nach: "Göttingen", tage: "werktag", ab: "6", bis: "9" })).toBe("/verbindung?von=Kassel+Hbf&nach=G%C3%B6ttingen");
+    expect(pfad("lage", { verkehr: "zug,sbahn,stadtbahn,bus", wissen: "ist", zeit: "" })).toBe("/lage");
+    expect(pfad("ueberblick", { tag: "" })).toBe("/");
+  });
+
+  it("übersetzt Verweise der früheren Oberfläche", () => {
+    const jetzt = new Date("2026-12-17T10:00:00Z");
+    const beispiel = '#{"s"%3A"ueberblick"%2C"v"%3A"2026-12-16"%2C"b"%3A"2026-12-16"%2C"f"%3A[]%2C"t"%3A5%2C"k"%3A"puenktlichkeit"%2C"m"%3A{}}';
+    expect(ausAltemAnker(beispiel, "", jetzt)).toBe("/?tag=2026-12-16");
+    expect(ausAltemAnker(decodeURIComponent(beispiel), "", jetzt)).toBe("/?tag=2026-12-16");
+    // heute ist die Vorgabe und steht nicht in der Adresse
+    expect(ausAltemAnker('#{"s":"ueberblick","v":"2026-12-17","b":"2026-12-17","f":[]}', "", jetzt)).toBe("/");
+    expect(ausAltemAnker('#{"s":"ueberblick","v":"2026-12-16","b":"2026-12-16","f":[{"dimension":"bahnhof","operator":"ist","werte":["Kassel Hbf"]}]}', "", jetzt))
+      .toBe("/ort/Kassel%20Hbf?tag=2026-12-16");
+    expect(ausAltemAnker('#{"x":1,"s":"erkunden","v":"2026-12-01","b":"2026-12-07","t":3,"k":"mittel","f":[{"dimension":"gattung","operator":"ist_nicht","werte":["Bus"]}]}', "", jetzt))
+      .toBe("/erkunden?von=2026-12-01&bis=2026-12-07&kennzahl=mittel&toleranz=3&nicht_gattung=Bus");
+    expect(ausAltemAnker('#{"s":"abfrage","v":"2026-12-16","b":"2026-12-16","t":5,"k":"puenktlichkeit","f":[],"m":{"frage":{"dimensionen":["linie"]},"fragen":1}}', "", jetzt))
+      .toBe("/abfrage?von=2026-12-16&bis=2026-12-16&je=linie");
+    expect(ausAltemAnker('#{"s":"lage","v":"2026-12-16","b":"2026-12-16","m":{"zeit":"2026-12-16T08:30"}}', "", jetzt)).toBe("/lage?tag=2026-12-16&zeit=08%3A30");
+    expect(ausAltemAnker('#{"s":"reise","m":{"reise":{"von":"Kassel Hbf","nach":"Göttingen","von_h":6,"bis_h":9,"tage":"werktag"}}}', "", jetzt))
+      .toBe("/verbindung?von=Kassel+Hbf&nach=G%C3%B6ttingen");
+    expect(ausAltemAnker("{}", "?sicht=zahlen", jetzt)).toBe("/zahlen");
+  });
+
+  it("führt einen unlesbaren alten Verweis ohne Fehler auf den Überblick", () => {
+    expect(ausAltemAnker("#{kaputt", "")).toBe("/");
+    expect(ausAltemAnker("#%7B%22s%22", "")).toBe("/");
+    expect(ausAltemAnker('#{"s":"<script>","f":"x"}', "")).toBe("/");
+    expect(ausAltemAnker("#abschnitt", "")).toBeNull();
+    expect(ausAltemAnker("", "")).toBeNull();
+  });
+
   it("kennt keine anderen Adressen", () => {
     for (const a of ["/ort", "/ort/a/b", "/zahlen/x", "/teilen/abc", "/karte"]) expect(lies(a).seite).toBe("fehlt");
   });
@@ -95,11 +146,21 @@ describe("zeit", () => {
     expect(tag(-1, new Date("2026-03-01T12:00:00Z"))).toBe("2026-02-28");
   });
 
-  it("nimmt den Tag aus der Adresse, sonst gestern", () => {
+  it("nimmt den Tag aus der Adresse, sonst heute", () => {
     expect(gewaehlterTag({ tag: "2026-12-01" }, nachts)).toBe("2026-12-01");
-    expect(gewaehlterTag({}, nachts)).toBe("2026-12-16");
-    expect(gewaehlterTag({ tag: "morgen" }, nachts)).toBe("2026-12-16");
-    expect(gewaehlterTag({ tag: "2027-01-01" }, nachts)).toBe("2026-12-16");
+    expect(gewaehlterTag({}, nachts)).toBe("2026-12-17");
+    expect(gewaehlterTag({ tag: "morgen" }, nachts)).toBe("2026-12-17");
+    expect(gewaehlterTag({ tag: "2027-01-01" }, nachts)).toBe("2026-12-17");
+  });
+
+  it("zeigt für Heute die letzten 24 Stunden, sobald der Server sie kennt", async () => {
+    const kennt = async () => ({ stunden_max: 48 });
+    expect(await fenster({}, kennt)).toBe(true);
+    expect(await fenster({}, async () => ({}))).toBe(false);
+    expect(await fenster({}, async () => { throw new Error("weg"); })).toBe(false);
+    expect(await fenster({ tag: "2026-12-16" }, kennt)).toBe(false);
+    expect(ausschnitt("2026-12-17", true, nachts)).toEqual({ von: "2026-12-16", bis: "2026-12-17", stunden: 24 });
+    expect(ausschnitt("2026-12-15", false, nachts)).toEqual({ von: "2026-12-15", bis: "2026-12-15" });
   });
 
   it("nennt den Tag im Satz", () => {

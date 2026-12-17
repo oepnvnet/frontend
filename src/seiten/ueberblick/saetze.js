@@ -50,7 +50,7 @@ const tageszeit = (h) => TAGESZEITEN.findLast(([ab]) => h >= ab)[1];
  * Gesucht wird die schlechteste Stunde und die Senke um sie: angrenzende Stunden, die näher an ihr liegen als am Wert
  * des ganzen Tages. Die Senke bekommt den Namen der Tageszeit, in der die meisten ihrer Stunden liegen.
  */
-export function satzVerlauf(werte, tagAnteil, { heute = false } = {}) {
+export function satzVerlauf(werte, tagAnteil, { heute = false, fenster = false } = {}) {
   if (!werte.length) return "";
   const voll = Math.max(...werte.map((w) => w.halte));
   const zaehlt = (w) => w && w.halte >= VOLL_GENUG * voll;
@@ -61,7 +61,7 @@ export function satzVerlauf(werte, tagAnteil, { heute = false } = {}) {
   const beste = viele.reduce((a, b) => (b.anteil > a.anteil ? b : a));
   if (beste.anteil - schlechteste.anteil < GLEICHMAESSIG) {
     const wie = { gut: "gleichmäßig", zaeh: "gleichmäßig zäh", schlecht: "gleichmäßig schlecht" }[stufe(tagAnteil)];
-    return heute ? `Bisher lief es ${wie}` : `Den ganzen Tag lief es ${wie}`;
+    return heute ? `Bisher lief es ${wie}` : fenster ? `Die letzten 24 Stunden lief es ${wie}` : `Den ganzen Tag lief es ${wie}`;
   }
 
   const grenze = (tagAnteil + schlechteste.anteil) / 2;

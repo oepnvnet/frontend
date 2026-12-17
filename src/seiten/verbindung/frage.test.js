@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { adresse, fenster, gestellt, leseFrage, pruefe } from "./frage.js";
+import { adresse, fenster, gestellt, leseFrage, pruefe, serverFrage } from "./frage.js";
 
 describe("frage", () => {
   it("liest die Frage aus der Adresse", () => {
-    const f = leseFrage({ von: " Köln Hbf ", nach: "Koblenz Hbf", tage: "samstag", von_h: "17", bis_h: "20" });
+    const f = leseFrage({ von: " Köln Hbf ", nach: "Koblenz Hbf", tage: "samstag", ab: "17", bis: "20" });
     expect(f).toEqual({ von: "Köln Hbf", nach: "Koblenz Hbf", tage: "samstag", vonH: 17, bisH: 20 });
     expect(gestellt(f)).toBe(true);
-    expect(adresse(f)).toEqual({ von: "Köln Hbf", nach: "Koblenz Hbf", tage: "samstag", von_h: "17", bis_h: "20" });
+    expect(adresse(f)).toEqual({ von: "Köln Hbf", nach: "Koblenz Hbf", tage: "samstag", ab: "17", bis: "20" });
+    expect(serverFrage(f)).toEqual({ von: "Köln Hbf", nach: "Koblenz Hbf", tage: "samstag", von_h: "17", bis_h: "20" });
   });
 
   it("nimmt für Fehlendes und Unsinn werktags 6 bis 9 Uhr", () => {
     expect(leseFrage({})).toEqual({ von: "", nach: "", tage: "werktag", vonH: 6, bisH: 9 });
     expect(gestellt(leseFrage({ von: "Köln Hbf" }))).toBe(false);
-    for (const q of [{ tage: "feiertag" }, { von_h: "9", bis_h: "6" }, { von_h: "x", bis_h: "9" }, { von_h: "6", bis_h: "25" }]) {
+    for (const q of [{ tage: "feiertag" }, { ab: "9", bis: "6" }, { ab: "x", bis: "9" }, { ab: "6", bis: "25" }]) {
       expect(leseFrage(q)).toMatchObject({ tage: "werktag", vonH: 6, bisH: 9 });
     }
   });

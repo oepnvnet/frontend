@@ -10,9 +10,33 @@ export function tag(versatz = 0, jetzt = new Date()) {
 
 const istTag = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "") && !Number.isNaN(Date.parse(s));
 
-/** Der gewählte Tag aus der Adresse; ohne Angabe, bei Unsinn oder einem Tag in der Zukunft gestern. */
+/** So viele Stunden umfasst „Heute“, wenn der Server sie kennt. */
+export const FENSTER = 24;
+
+/** Ob die Adresse einen Tag nennt. Ohne Tag gilt „Heute“, die Vorgabe jeder Seite. */
+export const tagGewaehlt = (frage, jetzt = new Date()) => istTag(frage?.tag) && frage.tag <= tag(0, jetzt);
+
+/**
+ * Der gewählte Tag aus der Adresse; ohne Angabe, bei Unsinn oder einem Tag in der Zukunft heute.
+ * Ob die Seite für „Heute“ die letzten 24 Stunden zeigt, sagt `fenster`.
+ */
 export function gewaehlterTag(frage, jetzt = new Date()) {
-  return istTag(frage?.tag) && frage.tag <= tag(0, jetzt) ? frage.tag : tag(-1, jetzt);
+  return tagGewaehlt(frage, jetzt) ? frage.tag : tag(0, jetzt);
+}
+
+/**
+ * Ob die Seite die letzten 24 Stunden zeigt: die Adresse nennt keinen Tag, und der Server kennt das Fenster
+ * (`stunden_max` im Verzeichnis). Sonst gilt der Kalendertag. lies: holeEinmal aus daten.js.
+ */
+export async function fenster(frage, lies) {
+  if (tagGewaehlt(frage)) return false;
+  const v = await lies("/erkunden/verzeichnis").catch(() => null);
+  return (v?.stunden_max ?? 0) >= FENSTER;
+}
+
+/** Der Zeitraum für eine Frage an den Server: ein Kalendertag oder, mit `mitFenster`, die letzten 24 Stunden. */
+export function ausschnitt(t, mitFenster, jetzt = new Date()) {
+  return mitFenster ? { von: tag(-1, jetzt), bis: tag(0, jetzt), stunden: FENSTER } : { von: t, bis: t };
 }
 
 /** „Gestern“, „Heute“ oder „Am 3. Dezember“: so beginnt ein Satz über den Tag. */

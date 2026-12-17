@@ -53,3 +53,6 @@ export function holeEinmal(adresse, frage) {
   }
   return offen.get(schluessel);
 }
+
+/** Vergisst alle gemerkten Antworten, etwa zwischen zwei Tests. */
+export const vergiss = () => offen.clear();

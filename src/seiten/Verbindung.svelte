@@ -4,7 +4,7 @@
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Frage from "./verbindung/Frage.svelte";
   import { abfahrten, achse } from "./verbindung/abfahrten.js";
-  import { adresse, gestellt, leseFrage } from "./verbindung/frage.js";
+  import { adresse, gestellt, leseFrage, serverFrage } from "./verbindung/frage.js";
   import { anfang, holeReisezeiten, schreite, tageStand } from "./verbindung/rechnung.js";
   import { antwortSatz, grundlage, TAGE_WORT } from "./verbindung/saetze.js";
 
@@ -32,7 +32,7 @@
     const steuerung = new AbortController();
     let stand = anfang();
     lauf = { zustand: "rechnet", stand };
-    holeReisezeiten(adresse(f), {
+    holeReisezeiten(serverFrage(f), {
       signal: steuerung.signal,
       melde: (s) => {
         stand = schreite(stand, s);

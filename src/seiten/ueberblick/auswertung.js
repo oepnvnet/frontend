@@ -15,11 +15,15 @@ export const ORTE_MINDESTENS = 1000;
 
 const zahlOder0 = (x) => (Number.isFinite(Number(x)) && x !== "" ? Number(x) : 0);
 
-/** Die Zeilen des Pivots je Stunde als Zahlen, nach Stunde sortiert. Spaltennamen wie der Server sie schreibt. */
+/**
+ * Die Zeilen des Pivots je Stunde als Zahlen, nach der Zeit sortiert. Spaltennamen wie der Server sie schreibt.
+ * Mit der Spalte „Tag“ (Pivot nach Tag und Stunde, für die letzten 24 Stunden) trägt jede Zeile ihren Tag.
+ */
 export function stundenAusPivot(text) {
   if (typeof text !== "string" || !text.trim()) return [];
   return csv(text)
     .map((z) => ({
+      tag: z["Tag"] ?? "",
       stunde: parseInt(z["Stunde"], 10),
       halte: zahlOder0(z["Halte"]),
       mit: zahlOder0(z["Halte mit Echtzeit"]),
@@ -29,16 +33,17 @@ export function stundenAusPivot(text) {
       mittel: z["Verspätung min"] === "" || z["Verspätung min"] == null ? null : Number(z["Verspätung min"]),
     }))
     .filter((z) => Number.isInteger(z.stunde) && z.stunde >= 0 && z.stunde < 24)
-    .sort((a, b) => a.stunde - b.stunde);
+    .sort((a, b) => a.tag.localeCompare(b.tag) || a.stunde - b.stunde);
 }
 
 const summe = (liste, feld) => liste.reduce((s, z) => s + z[feld], 0);
 
 /**
  * Der ganze Tag aus dem Pivot mit 5 Minuten Toleranz; `textSpaet` ist derselbe Pivot mit 15 Minuten und darf fehlen.
+ * `fortlaufend`: die Stunden sind die letzten 24 Stunden, nach der Zeit geordnet, nicht 0 bis 23 Uhr.
  * Ergebnis: { leer: true } ohne Halte mit Echtzeit, sonst { halte, mit, anteil, mittel, teile, verlauf }.
  */
-export function tagAuswerten(text, textSpaet = null) {
+export function tagAuswerten(text, textSpaet = null, { fortlaufend = false } = {}) {
   const stunden = stundenAusPivot(text);
   const halte = summe(stunden, "halte");
   const mit = summe(stunden, "mit");
@@ -68,7 +73,7 @@ export function tagAuswerten(text, textSpaet = null) {
     anteil: (100 * puenktlich) / mit,
     mittel,
     teile: teile({ mit, puenktlich, gefahren, ausgefallen, bis15 }),
-    verlauf: verlauf(stunden),
+    verlauf: fortlaufend ? verlaufFortlaufend(stunden) : verlauf(stunden),
   };
 }
 
@@ -101,6 +106,16 @@ export function verlauf(stunden) {
     if (!z || !z.mit) break;
     werte.push({ stunde: h, anteil: (100 * z.puenktlich) / z.mit, halte: z.halte });
   }
+  const voll = Math.max(1, ...werte.map((w) => w.halte));
+  return werte.map((w) => ({ ...w, last: w.halte / voll }));
+}
+
+/**
+ * Die letzten 24 Stunden für den Tagesverlauf, in der Reihenfolge der Zeit: { tag, stunde, anteil, last, halte }.
+ * Stunden ohne Halte mit Echtzeit stehen mit dem Anteil 0 und der Höhe 0 darin, damit jede Säule ihre Stunde behält.
+ */
+export function verlaufFortlaufend(stunden) {
+  const werte = stunden.slice(-24).map((z) => ({ tag: z.tag, stunde: z.stunde, anteil: z.mit ? (100 * z.puenktlich) / z.mit : 0, halte: z.mit ? z.halte : 0 }));
   const voll = Math.max(1, ...werte.map((w) => w.halte));
   return werte.map((w) => ({ ...w, last: w.halte / voll }));
 }

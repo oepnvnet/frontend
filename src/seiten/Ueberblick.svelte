@@ -4,7 +4,7 @@
   import Tagwahl from "../lib/Tagwahl.svelte";
   import { hole, holeEinmal } from "../lib/daten.js";
   import { geh, setze, weg } from "../lib/weg.svelte.js";
-  import { gewaehlterTag, tag, tagImSatz } from "../lib/zeit.js";
+  import { ausschnitt, fenster, gewaehlterTag, tag, tagGewaehlt, tagImSatz } from "../lib/zeit.js";
   import { achse, ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
   import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf } from "./ueberblick/saetze.js";
 
@@ -19,21 +19,24 @@
 
   // Laden ruft die Frage erst einen Takt später auf und bemerkt dabei nicht, welchen Tag sie liest.
   // Deshalb gibt es je Tag (und je neuem Versuch) eine eigene Frage; mit ihr lädt Laden neu.
-  const frage = $derived(frageFuer(gewaehlt, nochmal));
+  const frage = $derived(frageFuer(gewaehlt, !tagGewaehlt(weg.frage), nochmal));
 
-  function frageFuer(t) {
+  // „Heute“ sind die letzten 24 Stunden, sobald der Server sie kennt; bis dahin der laufende Kalendertag
+  function frageFuer(t, heuteGewaehlt) {
     // Ein abgeschlossener Tag ändert sich nicht mehr und wird für die Sitzung gemerkt, der laufende nicht
     const heute = t === tag(0);
     const holen = heute ? hole : holeEinmal;
-    const ausschnitt = { von: t, bis: t, filter: [] };
-    const pivot = (toleranz) => holen("/erkunden/pivot", { ...ausschnitt, toleranz_min: toleranz, dimensionen: ["stunde"] });
     return async () => {
+      const mitFenster = await fenster(heuteGewaehlt ? {} : { tag: t }, holeEinmal);
+      const zeit = { ...ausschnitt(t, mitFenster), filter: [] };
+      const dimensionen = mitFenster ? ["tag", "stunde"] : ["stunde"];
+      const pivot = (toleranz) => holen("/erkunden/pivot", { ...zeit, toleranz_min: toleranz, dimensionen });
       const [p5, p15, orte] = await Promise.all([
         pivot(TOLERANZ),
         pivot(SPAET).catch(() => null), // ohne ihn zeigt das Band die Verspätungen in einem Teil
-        holen("/erkunden/orte", { ...ausschnitt, toleranz_min: TOLERANZ }).then(orteAuswerten, (e) => ({ fehler: e.message })),
+        holen("/erkunden/orte", { ...zeit, toleranz_min: TOLERANZ }).then(orteAuswerten, (e) => ({ fehler: e.message })),
       ]);
-      const d = { tag: t, heute, ...tagAuswerten(p5, p15), orte };
+      const d = { tag: t, heute: heute && !mitFenster, fenster: mitFenster, ...tagAuswerten(p5, p15, { fortlaufend: mitFenster }), orte };
       if (d.leer && !heute) {
         const verzeichnis = await holeEinmal("/erkunden/verzeichnis").catch(() => null);
         d.beginn = verzeichnis?.datenstand?.von ?? null;
@@ -53,9 +56,9 @@
       {#if d.leer}
         {@const leer = satzLeer(d.tag, { beginn: d.beginn })}
         <div class="links">
-          {#if d.heute}
+          {#if d.heute || d.fenster}
             <Leer titel={leer.titel}>
-              {#snippet aktion()}<Knopf onclick={() => setze({ tag: "" })}>Gestern ansehen</Knopf>{/snippet}
+              {#snippet aktion()}<Knopf onclick={() => setze({ tag: tag(-1) })}>Gestern ansehen</Knopf>{/snippet}
             </Leer>
           {:else if leer.text}
             <Leer titel={leer.titel}>{leer.text}</Leer>
@@ -64,10 +67,10 @@
           {/if}
         </div>
       {:else}
-        {@const satz = satzTag(d.anteil, tagImSatz(d.tag), { heute: d.heute })}
+        {@const satz = satzTag(d.anteil, d.fenster ? "In den letzten 24 Stunden" : tagImSatz(d.tag), { heute: d.heute })}
         {@const echtzeit = satzEchtzeit(d.mit, d.halte)}
         {@const mittel = satzMittel(d.mittel)}
-        {@const verlauf = satzVerlauf(d.verlauf, d.anteil, { heute: d.heute })}
+        {@const verlauf = satzVerlauf(d.verlauf, d.anteil, { heute: d.heute, fenster: d.fenster })}
         {@const orte = d.orte.fehler ? [] : d.orte}
         <div class="links lauf">
           <h1>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</h1>
@@ -80,7 +83,8 @@
 
           {#if d.verlauf.length}
             {#if verlauf}<h2>{verlauf}</h2>{/if}
-            <Tagesverlauf werte={d.verlauf} />
+            <!-- ab: die Stunde der ersten Säule; Tagesverlauf beschriftet bisher immer ab 0 Uhr (style needs in oepnvnet/agents) -->
+            <Tagesverlauf werte={d.verlauf} ab={d.fenster ? d.verlauf[0].stunde : 0} />
           {/if}
 
           {#if d.orte.fehler}
