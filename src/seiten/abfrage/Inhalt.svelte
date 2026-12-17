@@ -1,31 +1,50 @@
 <script>
-  import { Balkenliste, Hinweis, Knopf, Kreuztabelle } from "@oepnvnet/style";
+  import { Balkenliste, Hinweis, Knopf, Kreuztabelle, Tagesverlauf, Verlauf } from "@oepnvnet/style";
   import Auswahl from "../../lib/Auswahl.svelte";
   import Laden from "../../lib/Laden.svelte";
+  import SoGerechnet from "../../lib/SoGerechnet.svelte";
   import { leseAuswahl, serverAuswahl } from "../../lib/auswahl.js";
   import { hole, holeEinmal } from "../../lib/daten.js";
-  import { setze, weg } from "../../lib/weg.svelte.js";
+  import { weg } from "../../lib/weg.svelte.js";
   import { fenster } from "../../lib/zeit.js";
-  import { abfrage, alsCsv, csvName, gezeichnet, pivotFrage, vorlageWerte } from "./abfrage.js";
+  import {
+    abfrage, alsCsv, beispiele, beispielFragen, beispielQuelleICE, beispielQuelleRE, besteLinien, besteSatz, bildJe, csvName,
+    gezeichnet, kopfAbfrage, linienFrage, pivotFrage,
+  } from "./abfrage.js";
 
   /**
-   * Abfrage mit geladenem Verzeichnis (vz): zuerst die Antwort, darunter die Auswahl in einer Zeile mit der Aufteilung,
-   * die Vorlagen und was die Antwort mitbringt. Die Frage steht ganz in der Adresse.
+   * Abfrage mit geladenem Verzeichnis (vz). Zuerst die Antwort als Satz und als Bild; ohne Eingabe der Tag in
+   * Deutschland Stunde für Stunde und die pünktlichsten und unpünktlichsten Linien. Darunter Fragen zum Ausprobieren,
+   * jede mit einem Beispiel aus den Daten. Methode, CSV und SQL liegen hinter „So wurde gerechnet“.
    */
   let { vz } = $props();
 
   let sqlOffen = $state(false);
   const auswahl = $derived(leseAuswahl(weg.frage, { dimensionen: vz.dimensionen.map((d) => d.schluessel), kennzahlen: vz.kennzahlen.map((k) => k.schluessel) }));
+  // Ohne Aufteilung und ohne Bedingung zeigt die Seite dazu die Linien des Tags
+  const schlicht = $derived(!auswahl.je.length && !auswahl.bedingungen.length);
 
   // Eine Frage je Auswahl; Antwort oben und Rest unten bekommen dieselbe Antwort
   const frage = $derived.by(() => {
-    const a = auswahl;
+    const a = auswahl, nurTag = schlicht;
     let antwort;
     return () => (antwort ??= (async () => {
       const mitFenster = !a.von && (await fenster({}, holeEinmal));
-      return (a.von ? holeEinmal : hole)("/editor/abfrage", abfrage(a, serverAuswahl(a, mitFenster)));
+      const basis = serverAuswahl(a, mitFenster);
+      const lies = a.von ? holeEinmal : hole;
+      const [d, linien] = await Promise.all([
+        lies("/editor/abfrage", abfrage({ ...a, je: bildJe(a) }, basis)),
+        nurTag ? lies("/erkunden/abfrage", linienFrage(basis)).catch(() => null) : null,
+      ]);
+      return { d, mitFenster, linien: linien ? besteLinien(linien) : null };
     })());
   });
+
+  // Beispiele für die Fragen: aus den Daten des Vortags, für die Sitzung gemerkt
+  const frageBeispiele = async () => {
+    const [ice, re] = await Promise.all([holeEinmal("/erkunden/abfrage", beispielQuelleICE()).catch(() => null), holeEinmal("/erkunden/abfrage", beispielQuelleRE()).catch(() => null)]);
+    return beispielFragen(beispiele(ice, re));
+  };
 
   function speichere(text, name) {
     const l = document.createElement("a");
@@ -34,7 +53,6 @@
     l.click();
     setTimeout(() => URL.revokeObjectURL(l.href), 1000);
   }
-  const lade = (a) => speichere(alsCsv(a), csvName(a));
 
   // Vorsummierte Zahlen je Wert (/erkunden/pivot): Halte, pünktliche, ausgefallene, für eigene Auswertungen
   let pivotLaedt = $state(false);
@@ -47,7 +65,7 @@
       const mitFenster = !a.von && (await fenster({}, holeEinmal));
       const f = pivotFrage(a, serverAuswahl(a, mitFenster), vz.pivot_dimensionen ?? []);
       const text = await hole("/erkunden/pivot", f);
-      speichere("\ufeff" + text, `oepnv-net-zahlen-${f.dimensionen.join("-")}-${a.von || "heute"}${a.bis && a.bis !== a.von ? "-" + a.bis : ""}.csv`);
+      speichere("﻿" + text, `oepnv-net-zahlen-${f.dimensionen.join("-")}-${a.von || "heute"}${a.bis && a.bis !== a.von ? "-" + a.bis : ""}.csv`);
     } catch (e) {
       pivotFehler = e.message;
     } finally {
@@ -58,53 +76,96 @@
 
 <div class="antwort">
   <Laden {frage} zeilen={2}>
-    {#snippet children(a)}<h1>{a.kernsatz}</h1>{/snippet}
+    {#snippet children({ d, mitFenster })}
+      {@const kopf = kopfAbfrage(d, auswahl, mitFenster)}
+      <h1>{#if kopf}{#each kopf as [t, s]}{#if s}<span class={s}>{t}</span>{:else}{t}{/if}{/each}{:else}In dieser Auswahl gibt es keine Halte mit Echtzeit.{/if}</h1>
+    {/snippet}
   </Laden>
 </div>
 
 <Auswahl verzeichnis={vz} {auswahl} je />
 
-<div class="vorlagen" aria-label="Vorlagen">
-  {#each vz.vorlagen ?? [] as v (v.schluessel)}
-    <Knopf art="text" title={v.beispiel} onclick={() => setze(vorlageWerte(v))}>{v.titel}</Knopf>
-  {/each}
-</div>
-
-<Laden {frage} zeilen={6}>
-  {#snippet children(a)}
-    {@const bild = gezeichnet(a, weg.frage)}
-    <div class="lauf rest">
-      <!-- Der Server nennt Zellen mit wenig Daten „schraffiert“; die Tabelle zeigt sie blass, die Liste lässt sie weg -->
-      {#if bild?.art === "liste" && bild.zeilen.length}
+<Laden {frage} zeilen={8}>
+  {#snippet children({ d, linien })}
+    {@const bild = gezeichnet(d, weg.frage)}
+    {@const satz = besteSatz(d)}
+    <div class="lauf bild">
+      {#if bild?.art === "stunden"}
+        {#if bild.anteil}<Tagesverlauf werte={bild.werte} />{:else}<Verlauf werte={bild.werte.map((w, h) => w ?? { zeit: String(h).padStart(2, "0"), wert: null })} art="wert" />{/if}
+      {:else if bild?.art === "tage"}
+        <Verlauf werte={bild.werte} art={bild.anteil ? "anteil" : "wert"} />
+      {:else if bild?.art === "liste" && bild.zeilen.length}
         <Balkenliste zeilen={bild.zeilen} ordnung="gegeben" bis={bild.bis} menge="Werte" anzahl={12} />
       {:else if bild?.art === "tabelle"}
         <Kreuztabelle zeilen={bild.zeilen} spalten={bild.spalten} werte={bild.werte} ecke={bild.ecke} art={bild.anteil ? "anteil" : "wert"} />
-        {#if bild.gekuerzt}<p class="klein">Die {bild.zeilen.length} von {bild.gekuerzt} Werten mit den meisten Halten; alle stehen in der CSV.</p>{/if}
       {/if}
-      {#each (a.hinweise ?? []).filter((h) => bild?.art === "tabelle" || !h.includes("schraffiert")).map((h) => h.replace("schraffiert", "blass")) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
-      <div class="wahlzeile">
-        <Knopf art="zweit" onclick={() => lade(a)}>CSV herunterladen</Knopf>
+      {#if satz}<p class="lesen">{satz}</p>{/if}
+      {#each (d.hinweise ?? []).filter((h) => !h.includes("schraffiert")) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
+
+      {#if linien && (linien.beste.length || linien.schlechteste.length)}
+        <div class="linien">
+          {#if linien.schlechteste.length}
+            <div><h2>Am wenigsten pünktlich</h2><Balkenliste zeilen={linien.schlechteste} ordnung="gegeben" bis={100} /></div>
+          {/if}
+          {#if linien.beste.length}
+            <div><h2>Am pünktlichsten</h2><Balkenliste zeilen={linien.beste} ordnung="gegeben" bis={100} /></div>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {/snippet}
+</Laden>
+
+<section class="fragen">
+  <h2>Andere Fragen</h2>
+  <Laden frage={frageBeispiele} zeilen={3}>
+    {#snippet children(fragen)}
+      <ul>
+        {#each fragen as f (f.titel)}
+          <li><a href={f.href}><b>{f.titel}</b><span>{f.beispiel}</span></a></li>
+        {/each}
+      </ul>
+    {/snippet}
+  </Laden>
+</section>
+
+<Laden {frage} zeilen={0}>
+  {#snippet children({ d })}
+    <SoGerechnet>
+      <p><b>{d.kennzahl.name}:</b> {d.kennzahl.erklaerung}{#if d.kennzahl.schluessel === "puenktlichkeit"}{" "}Pünktlich heißt höchstens {d.toleranz_min} Minuten später als im Fahrplan.{/if}</p>
+      {#each d.dimensionen ?? [] as dim (dim.schluessel)}<p><b>{dim.name}:</b> {dim.erklaerung}</p>{/each}
+      <p>Jede Zeile der Aufzeichnung ist ein Halt einer Fahrt. Ausgefallene und ausgelassene Halte zählen als unpünktlich; Fahrten ohne Echtzeit zählen nur bei der Zahl der Halte und beim Anteil mit Echtzeit. Werte mit wenig Daten stehen blass oder fehlen.</p>
+      <div class="werkzeug">
+        <Knopf art="text" onclick={() => speichere(alsCsv(d), csvName(d))}>Antwort als CSV</Knopf>
         <Knopf art="text" laedt={pivotLaedt} onclick={ladePivot}>Vorsummierte Zahlen als CSV</Knopf>
         <Knopf art="text" aria-expanded={sqlOffen} onclick={() => (sqlOffen = !sqlOffen)}>{sqlOffen ? "SQL ausblenden" : "SQL zeigen"}</Knopf>
       </div>
-      {#if pivotFehler}<p class="klein" role="alert">{pivotFehler}</p>{/if}
-      {#if sqlOffen}<pre class="sql">{a.sql}</pre>{/if}
-      <h2>So wurde gerechnet</h2>
-      <p class="lesen"><b>{a.kennzahl.name}:</b> {a.kennzahl.erklaerung}{#if a.kennzahl.schluessel === "puenktlichkeit"}{" "}Toleranz {a.toleranz_min} Minuten.{/if}</p>
-      {#each a.dimensionen ?? [] as d (d.schluessel)}<p class="lesen"><b>{d.name}:</b> {d.erklaerung}</p>{/each}
-      <p class="lesen">Jede Zeile der Aufzeichnung ist ein Halt einer Fahrt. Ausgefallene und ausgelassene Halte zählen als unpünktlich; Fahrten ohne Echtzeit zählen nur bei der Zahl der Halte und beim Anteil mit Echtzeit.</p>
-    </div>
+      {#if pivotFehler}<p role="alert">{pivotFehler}</p>{/if}
+      {#if sqlOffen}<pre class="sql">{d.sql}</pre>{/if}
+    </SoGerechnet>
   {/snippet}
 </Laden>
 
 <style>
   /* Die Antwort hat ihre Höhe, bevor sie da ist */
-  .antwort { min-height: calc(3 * 1.3 * var(--t-ueberschrift)); max-width: 860px; }
-  .antwort :global(h1) { font-size: var(--t-ueberschrift); line-height: 1.3; letter-spacing: -.02em; }
-  .vorlagen { display: flex; flex-wrap: wrap; gap: 0 var(--a-3); margin: 0 0 var(--a-6) -6px; }
-  .rest { max-width: 860px; }
-  .klein { font-size: var(--t-klein); color: var(--tinte-2); }
-  .rest :global(h2) { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
-  .sql { max-height: 320px; overflow: auto; padding: var(--a-4); border-radius: var(--r-ebene); background: var(--flaeche);
+  .antwort { min-height: calc(1.14 * var(--t-aussage)); max-width: 1080px; }
+  .antwort :global(h1) { max-width: 24em; }
+  @media (max-width: 1023px) { .antwort { min-height: calc(2 * 1.14 * var(--t-aussage)); } }
+  .bild { max-width: 860px; }
+  .bild :global(h2), .fragen h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+  .linien { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-6); }
+  .linien > div { display: grid; gap: var(--a-3); align-content: start; }
+  .fragen { margin-top: var(--a-7); max-width: 860px; }
+  .fragen ul { list-style: none; margin: var(--a-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--a-6); }
+  .fragen a { display: grid; gap: 2px; padding: var(--a-3) 0; color: inherit; text-decoration: none; border-top: 1px solid var(--linie); }
+  .fragen a b { font-weight: 600; }
+  .fragen a span { font-size: var(--t-klein); color: var(--tinte-2); }
+  .fragen a:hover b { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-color: var(--linie-2); }
+  .werkzeug { display: flex; flex-wrap: wrap; gap: 0 var(--a-4); margin-left: -6px; }
+  .sql { max-height: 320px; overflow: auto; padding: var(--a-4); border-radius: var(--a-2); background: var(--flaeche); color: var(--tinte);
     font-size: var(--t-klein); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+  @media (max-width: 640px) {
+    .antwort { min-height: calc(3 * 1.14 * var(--t-aussage)); }
+    .linien, .fragen ul { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

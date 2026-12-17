@@ -2,7 +2,8 @@
 
 import { prozent, stufe } from "@oepnvnet/style";
 import { mitWert } from "../../lib/auswahl.js";
-import { gross, zahl as deutsch } from "../../lib/zeit.js";
+import { gross, tag, tagImSatz, zahl as deutsch } from "../../lib/zeit.js";
+import { linienName } from "../linie/linie.js";
 import { wertZiel } from "../erkunden/erkunden.js";
 import { pfad } from "../../lib/weg.svelte.js";
 
@@ -76,6 +77,24 @@ export function gezeichnet(a, frage = {}) {
   const anteil = k.schluessel === "puenktlichkeit";
   const ohneJe = { ...frage, je: "" };
   const mit = (werte) => werte.reduce((f, [d, w]) => ({ ...f, ...mitWert(f, d, "ist", w) }), ohneJe);
+  if (dims.length === 1 && dims[0].schluessel === "stunde") {
+    // Stunden als Säulen über den Tag; Stunden mit wenig Daten bleiben leer
+    const werte = Array.from({ length: 24 }, () => null);
+    for (const z of a.zellen) {
+      const h = parseInt(z.stufen[0], 10);
+      if (h >= 0 && h < 24 && z.wert != null && !z.wenig_daten) werte[h] = { zeit: String(h).padStart(2, "0"), wert: z.wert, text: text(k, z.wert), anteil: z.wert };
+    }
+    return { art: "stunden", anteil, werte, ohne: a.zellen.filter((z) => z.wert == null || z.wenig_daten).length };
+  }
+  if (dims.length === 1 && dims[0].schluessel === "tag") {
+    const werte = folge(a, 0).map((t) => {
+      const z = a.zellen.find((x) => x.stufen[0] === t);
+      const d = String(t).slice(0, 10);
+      return { zeit: d, wert: z?.wert ?? null, text: z?.wert == null ? undefined : text(k, z.wert), blass: !!z?.wenig_daten,
+        href: pfad("erkunden", { ...ohneJe, von: d, bis: d }) };
+    });
+    return { art: "tage", anteil, werte };
+  }
   if (dims.length === 1) {
     const reihe = folge(a, 0);
     const je = new Map(a.zellen.map((z) => [z.stufen[0], z]));
@@ -114,6 +133,117 @@ export function gezeichnet(a, frage = {}) {
       href: pfad("erkunden", mit(dims.map((d, i) => [d.schluessel, z.stufen[i]]))),
     })),
   };
+}
+
+/** Ohne Aufteilung zeichnet die Seite den Tag: die Frage geht dann je Stunde an den Server, die Adresse bleibt schlicht. */
+export const bildJe = (auswahl) => (auswahl.je.length ? auswahl.je : ["stunde"]);
+
+const datum = (t, mitMonat = true) => new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { day: "numeric", month: mitMonat ? "long" : undefined, timeZone: "UTC" });
+
+/** Der Zeitraum am Satzanfang: „Heute“, „In den letzten 24 Stunden“, „Gestern“, „Am 3. Dezember“, „Vom 10. bis 16. Dezember“. */
+export function zeitWort(auswahl, mitFenster, jetzt = new Date()) {
+  if (!auswahl.von) return mitFenster ? "In den letzten 24 Stunden" : "Heute";
+  if (auswahl.von === auswahl.bis) return tagImSatz(auswahl.von, jetzt);
+  const gleich = auswahl.von.slice(0, 7) === auswahl.bis.slice(0, 7);
+  return `Vom ${gleich ? Number(auswahl.von.slice(8)) + "." : datum(auswahl.von)} bis ${datum(auswahl.bis)}`;
+}
+
+/** Was gewählt ist, kurz für den Satzanfang: „RE5“, „Köln Hbf und Bonn Hbf“; "" ohne Bedingung. */
+export function wasWort(auswahl) {
+  const werte = auswahl.bedingungen.filter((b) => b.operator === "ist" && b.dimension !== "bereich")
+    .flatMap((b) => b.werte.map((w) => (b.dimension === "linie" ? linienName(w).kurz : w)));
+  if (!werte.length) return "";
+  return werte.length <= 2 ? werte.join(" und ") : `${werte.slice(0, 2).join(", ")} und ${werte.length - 2} weitere`;
+}
+
+/**
+ * Die Überschrift in Alltagssprache, in Stücken [Text, Stufe]: „Heute waren 97 von 100 Halten pünktlich.“ Mit Bedingung
+ * vorn ihr Name: „RE5: gestern …“. a: Antwort von /editor/abfrage (gesamt.wert, kennzahl). null ohne Wert.
+ */
+export function kopfAbfrage(a, auswahl, mitFenster, jetzt = new Date()) {
+  const w = a?.gesamt?.wert;
+  if (w == null) return null;
+  const was = wasWort(auswahl);
+  const zeit = zeitWort(auswahl, mitFenster, jetzt);
+  const vorn = was ? `${was}: ${zeit.charAt(0).toLowerCase()}${zeit.slice(1)}` : zeit;
+  const n = Math.round(w);
+  switch (a.kennzahl?.schluessel) {
+    case "puenktlichkeit": return [[`${vorn} waren `], [`${n} von 100 Halten`, stufe(w)], [" pünktlich."]];
+    case "mittel": return [[`${vorn} kamen Bus und Bahn im Mittel `], [`${deutsch(w, 1)} Minuten`, ""], [" später an."]];
+    case "p90": return [[`${vorn} waren 9 von 10 Halten höchstens `], [`${deutsch(w, 1)} Minuten`, ""], [" zu spät."]];
+    case "ausfall": return [[`${vorn} fielen `], [`${deutsch(w, 1)} von 100 Halten`, ""], [" aus."]];
+    case "echtzeitanteil": return [[`${vorn} gab es für `], [`${n} von 100 Halten`, ""], [" Echtzeit."]];
+    case "halte": return [[`${vorn}: `], [`${gross(w)} Halte`, ""], ["."]];
+    default: return [[`${vorn}: `], [deutsch(w, 1), ""], ["."]];
+  }
+}
+
+const UHR = /^\d+ Uhr$/;
+
+/** Der Satz unter dem Bild: wo es am besten und am schlechtesten lief, mit genug Daten; "" mit weniger als zwei Werten. */
+export function besteSatz(a) {
+  const k = a?.kennzahl;
+  const gut = (a?.zellen ?? []).filter((z) => z.wert != null && !z.wenig_daten);
+  if (!k || gut.length < 2 || !["puenktlichkeit", "mittel", "p90", "ausfall"].includes(k.schluessel)) return "";
+  const hoeher = k.schluessel === "puenktlichkeit";
+  const s = [...gut].sort((x, y) => (hoeher ? y.wert - x.wert : x.wert - y.wert));
+  const name = (z) => z.stufen.map((x, i) => kurzName(a.dimensionen[i].schluessel, x)).map((x) => (UHR.test(x) ? `um ${x}` : x)).join(", ");
+  return `Am besten: ${name(s[0])} (${text(k, s[0].wert)}). Am schlechtesten: ${name(s.at(-1))} (${text(k, s.at(-1).wert)}).`;
+}
+
+/**
+ * Die Fragen zum Ausprobieren, jede mit einem Beispiel aus den Daten, das gleich ein Ergebnis zeigt:
+ * [{ titel, beispiel, href }]. b: { linien: [zwei viel befahrene Linien], bahnhof, zug } aus beispiele(); fehlt etwas,
+ * fehlt die Frage.
+ */
+export function beispielFragen(b, jetzt = new Date()) {
+  const gestern = tag(-1, jetzt), woche = tag(-7, jetzt), monat = tag(-28, jetzt);
+  const [l1, l2] = b?.linien ?? [];
+  // Tragen beide Linien denselben kurzen Namen (RE1 zweier Betreiber), steht der Betreiber dabei
+  const gleich = l1 && l2 && linienName(l1).kurz === linienName(l2).kurz;
+  const nenne = (l) => (gleich ? `${linienName(l).kurz} (${linienName(l).betreiber})` : linienName(l).kurz);
+  const aus = [];
+  if (l1) aus.push({ titel: "Wie pünktlich ist eine Linie?", beispiel: `${linienName(l1).kurz} gestern, Stunde für Stunde`, href: pfad("abfrage", { von: gestern, bis: gestern, je: "stunde", linie: l1 }) });
+  if (b?.bahnhof) aus.push({ titel: "Wie pünktlich ist ein Bahnhof?", beispiel: `${b.bahnhof} in der letzten Woche, je Verkehrsmittel`, href: pfad("abfrage", { von: woche, bis: gestern, je: "verkehrsmittel", bahnhof: b.bahnhof }) });
+  if (b?.zug) aus.push({ titel: "Mein Zug", beispiel: `${b.zug} in den letzten vier Wochen, Tag für Tag`, href: pfad("abfrage", { von: monat, bis: gestern, je: "tag", zugnummer: b.zug }) });
+  if (l1 && l2) aus.push({ titel: "Zwei Linien vergleichen", beispiel: `${nenne(l1)} und ${nenne(l2)} in der letzten Woche`, href: pfad("abfrage", { von: woche, bis: gestern, je: "linie", linie: [l1, l2] }) });
+  aus.push({ titel: "Wann ist es am schlimmsten?", beispiel: "Stunde und Wochentag in den letzten vier Wochen", href: pfad("abfrage", { von: monat, bis: gestern, je: "stunde,wochentag" }) });
+  aus.push({ titel: "Wo ist es am schlimmsten?", beispiel: "Bundesland und Verkehrsmittel gestern", href: pfad("abfrage", { von: gestern, bis: gestern, je: "bundesland,verkehrsmittel" }) });
+  return aus;
+}
+
+/** Die Frage nach Beispielen: der ICE-Bahnhof und der ICE mit den meisten Halten am Vortag. */
+export const beispielQuelleICE = (jetzt = new Date()) => ({
+  kennzahl: "halte", toleranz_min: 5, von: tag(-1, jetzt), bis: tag(-1, jetzt), verlauf: false, kacheln: [],
+  filter: [{ dimension: "gattung", operator: "ist", werte: ["ICE"] }],
+  listen: [{ dimension: "bahnhof", anzahl: 1, reihenfolge: "meiste" }, { dimension: "zugnummer", anzahl: 1, reihenfolge: "meiste" }],
+});
+
+/** Die Frage nach Beispielen: die zwei Regionalexpress-Linien mit den meisten Halten am Vortag. */
+export const beispielQuelleRE = (jetzt = new Date()) => ({
+  kennzahl: "halte", toleranz_min: 5, von: tag(-1, jetzt), bis: tag(-1, jetzt), verlauf: false, kacheln: [],
+  filter: [{ dimension: "gattung", operator: "ist", werte: ["RE"] }],
+  listen: [{ dimension: "linie", anzahl: 2, reihenfolge: "meiste" }],
+});
+
+/** Die Beispiele aus den beiden Antworten: { linien, bahnhof, zug }. */
+export function beispiele(ice, re) {
+  const liste = (d, dim) => d?.listen?.find((l) => l.dimension === dim)?.eintraege?.map((e) => e.wert) ?? [];
+  return { linien: liste(re, "linie").slice(0, 2), bahnhof: liste(ice, "bahnhof")[0] ?? "", zug: liste(ice, "zugnummer")[0] ?? "" };
+}
+
+/** Die Linien des Bilds ohne Aufteilung: die drei pünktlichsten und die drei unpünktlichsten mit genug Daten. */
+export const linienFrage = (basis) => ({
+  ...basis, kennzahl: "puenktlichkeit", toleranz_min: 5, verlauf: false, kacheln: [],
+  listen: [{ dimension: "linie", anzahl: 12, reihenfolge: "beste" }, { dimension: "linie", anzahl: 12, reihenfolge: "schlechteste" }],
+});
+
+/** { beste, schlechteste } als Zeilen der Balkenliste; jede Linie führt zu ihrer Seite. */
+export function besteLinien(d, anzahl = 3) {
+  const [beste, schlechte] = (d?.listen ?? []).filter((l) => l.dimension === "linie");
+  const zeilen = (l) => (l?.eintraege ?? []).filter((e) => e.kennzahl != null && !e.wenig_daten).slice(0, anzahl)
+    .map((e) => ({ name: linienName(e.wert).kurz + (linienName(e.wert).betreiber ? ` (${linienName(e.wert).betreiber})` : ""), wert: e.kennzahl, text: prozent(e.kennzahl), stufe: stufe(e.kennzahl), href: pfad("linie", e.wert) }));
+  return { beste: zeilen(beste), schlechteste: zeilen(schlechte) };
 }
 
 /** Die Frage an /erkunden/pivot: vorsummierte Zahlen je Wert der Dimensionen, für Tabellenprogramme. */
