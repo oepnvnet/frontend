@@ -8,7 +8,7 @@ import { ausschnitt, tagImSatz, vonZehn, zahl } from "../../lib/zeit.js";
 const BAHN = new Set(["ICE", "IC", "EC", "Railjet", "Nachtzug", "FlixTrain", "Fernzug sonstige", "S-Bahn", "RE", "RB", "Regionalzug sonstige"]);
 
 /** So viele Bahnhöfe einer Stadt stehen zur Wahl für die Tafel, die mit den meisten Halten zuerst. */
-export const BAHNHOEFE = 8;
+export const BAHNHOEFE = 20;
 
 /**
  * Die Frage an /erkunden/abfrage für einen Ort an einem Tag oder, mit `fenster`, in den letzten 24 Stunden.
@@ -57,12 +57,13 @@ export function kopf(d, ort, tag, jetzt = new Date(), { fenster = false } = {}) 
   const n = vonZehn(anteil);
   const ausfall = kachel(d, "ausfall");
   const mittel = kachel(d, "mittel");
-  // Der Satz unter der Überschrift, in Stücken [Text, fett]. Fehlt vielen Halten die Echtzeit, sagt er, worauf sich die Zahl stützt.
-  const satz = d.mit_echtzeit < 0.9 * d.halte
-    ? [[zahl(d.mit_echtzeit), true], [` von ${zahl(d.halte)} Halten hatten Echtzeit, nur sie zählen.`]]
-    : [[zahl(d.mit_echtzeit), true], [` Halte hatten Echtzeit.`]];
-  if (mittel != null) satz.push([" Im Mittel kamen Bus und Bahn "], [`${zahl(mittel, 1)} Minuten`, true], [" später an."]);
-  if (ausfall >= 0.5) satz.push([" "], [prozent(ausfall, 1), true], [" der Halte fielen aus."]);
+  // Der Satz unter der Überschrift in Alltagssprache, in Stücken [Text, fett]; worauf sich die Zahl stützt, sagt grundlage
+  const satz = [];
+  if (mittel != null) satz.push(["Im Mittel kamen Bus und Bahn "], [`${zahl(mittel, 1)} Minuten`, true], [" später an."]);
+  if (ausfall >= 0.5) satz.push([satz.length ? " " : ""], [`${zahl(ausfall, 1)} von 100`, true], [" Halten fielen aus."]);
+  const grundlage = d.mit_echtzeit < 0.9 * d.halte
+    ? `${zahl(d.mit_echtzeit)} von ${zahl(d.halte)} Halten hatten Echtzeit, nur sie zählen.`
+    : `${zahl(d.mit_echtzeit)} Halte hatten Echtzeit.`;
   const gattungen = d.listen?.find((l) => l.dimension === "gattung")?.eintraege ?? [];
   return {
     leer: false,
@@ -72,6 +73,7 @@ export function kopf(d, ort, tag, jetzt = new Date(), { fenster = false } = {}) 
     von: n,
     stufe: stufeVonZehn(n),
     satz,
+    grundlage,
     bahn: gattungen.some((g) => BAHN.has(g.wert) && g.halte > 0),
     strasse: gattungen.some((g) => !BAHN.has(g.wert) && g.halte > 0),
   };

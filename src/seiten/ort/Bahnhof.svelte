@@ -25,8 +25,6 @@
         <h2>{z.satz}</h2>
         <Bahnsteige zeilen={z.zeilen} />
         <p class="feed"><Verweis href={feedAdresse(halt)} target="_blank" rel="noopener">Meldungen als Feed</Verweis>{" "}<Verweis href="/aufzuege">Aufzüge in ganz Deutschland</Verweis></p>
-      {:else if z.hinweis}
-        <p class="lesen">{z.hinweis}</p>
       {/if}
     {/snippet}
   </Laden>
@@ -36,8 +34,6 @@
         <h2>{a.satz.vorne}<span class={a.satz.stufe}>{a.satz.zahl}</span>{a.satz.hinten}</h2>
         <p class="lesen">{#each a.text as [text, fett]}{#if fett}<b>{text}</b>{:else}{text}{/if}{/each}</p>
         {#if a.punkte.length}<Anschluesse punkte={a.punkte} von={a.von} bis={a.bis} />{/if}
-      {:else if a.hinweis}
-        <p class="lesen">{a.hinweis}</p>
       {/if}
     {/snippet}
   </Laden>

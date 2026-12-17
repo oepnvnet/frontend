@@ -59,10 +59,14 @@ describe("kopf", () => {
     expect(kopf({ ...KOELN, kacheln: [{ kennzahl: "puenktlichkeit", wert: 61 }] }, "x", "2026-12-16").stufe).toBe("schlecht");
   });
 
-  it("sagt, wenn nur ein Teil der Halte Echtzeit hatte", () => {
-    const text = (d) => kopf(d, "x", "2026-12-16", nachts).satz.map(([t]) => t).join("");
-    expect(text(KOBLENZ)).toBe("1.177 von 2.302 Halten hatten Echtzeit, nur sie zählen. Im Mittel kamen Bus und Bahn 3,1 Minuten später an.");
-    expect(text(KOELN)).toBe("1.232 Halte hatten Echtzeit. Im Mittel kamen Bus und Bahn 4,2 Minuten später an. 2,4 % der Halte fielen aus.");
+  it("sagt Verspätung und Ausfälle in Alltagssprache und die Echtzeit nur als Grundlage", () => {
+    const k = (d) => kopf(d, "x", "2026-12-16", nachts);
+    const text = (d) => k(d).satz.map(([t]) => t).join("");
+    expect(text(KOBLENZ)).toBe("Im Mittel kamen Bus und Bahn 3,1 Minuten später an.");
+    expect(text(KOELN)).toBe("Im Mittel kamen Bus und Bahn 4,2 Minuten später an. 2,4 von 100 Halten fielen aus.");
+    expect(text(KOELN)).not.toContain("Echtzeit");
+    expect(k(KOBLENZ).grundlage).toBe("1.177 von 2.302 Halten hatten Echtzeit, nur sie zählen.");
+    expect(k(KOELN).grundlage).toBe("1.232 Halte hatten Echtzeit.");
   });
 
   it("weiß, ob am Ort Züge halten", () => {

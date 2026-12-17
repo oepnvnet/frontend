@@ -8,6 +8,7 @@
   import Bahnhof from "./ort/Bahnhof.svelte";
   import Linien from "./ort/Linien.svelte";
   import Anzeige from "./ort/Anzeige.svelte";
+  import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Stundenwahl from "./ort/Stundenwahl.svelte";
   import Tafel from "./ort/Tafel.svelte";
   import { holeOrt } from "./ort/fragen.js";
@@ -77,7 +78,7 @@
         <div class="lauf links">
           <h1>{k.vorne}<span class={k.stufe}>{k.zahl}</span>{k.hinten}</h1>
           <ZehnPunkte von={k.von} />
-          <p class="lesen">{#each k.satz as [text, fett]}{#if fett}<b>{text}</b>{:else}{text}{/if}{/each}</p>
+          {#if k.satz.length}<p class="lesen">{#each k.satz as [text, fett]}{#if fett}<b>{text}</b>{:else}{text}{/if}{/each}</p>{/if}
           <div class="tafelteil">
             <Stundenwahl {werte} gewaehlt={erste} onwahl={(i) => setze({ stunde: String(werte[i].stunde) })} />
             {#if stadt && bahnhoefe.length > 1}
@@ -107,6 +108,10 @@
           </div>
         {/if}
       </div>
+      <SoGerechnet>
+        <p>{k.grundlage} Pünktlich heißt höchstens 5 Minuten später als im Fahrplan; Ausfälle zählen als unpünktlich.</p>
+        <p>Die Tafel zeigt Plan und Echtzeit so, wie die Quellen sie gemeldet haben; ohne Meldung steht „ohne Echtzeit“ da.</p>
+      </SoGerechnet>
     {/if}
   {/snippet}
 </Laden>
