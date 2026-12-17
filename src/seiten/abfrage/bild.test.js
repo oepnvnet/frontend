@@ -77,7 +77,8 @@ describe("Abfrage ohne Eingabe", () => {
   });
 
   it("nennt keine Linie, deren Zahl nicht glaubhaft oder zu dünn ist", () => {
-    // Aus /erkunden/abfrage am 17.12.2026: Ulm (SWU) mit dem bekannten Fehler im Datenstrom, Linien mit genau 100 %
+    // Aus /erkunden/abfrage am 17.12.2026: Ulm (SWU) mit dem bekannten Fehler im Datenstrom; auch die Linie 10 der SWU
+    // fällt heraus, obwohl sie für sich über 20 % liegt
     const d = { listen: [
       { dimension: "linie", eintraege: [
         { wert: "3 · Erfurter Verkehrsbetriebe AG", kennzahl: 100, mit_echtzeit: 3752 },
@@ -89,10 +90,11 @@ describe("Abfrage ohne Eingabe", () => {
         { wert: "65 · Heidenheimer Verkehrsgesellschaft1", kennzahl: 10.3, mit_echtzeit: 301 },
         { wert: "RB34 · DB Regio AG Mitte Region Hessen", kennzahl: 28.2, mit_echtzeit: 294 },
         { wert: "634 · Stadtwerke Bonn", kennzahl: 31.9, mit_echtzeit: 540 },
+        { wert: "10 · SWU Verkehr", kennzahl: 39, mit_echtzeit: 1200 },
       ] },
     ] };
     const l = besteLinien(d);
-    expect(l.beste.map((z) => z.name)).toEqual(["Linie 3, GVB Verkehrs- und Betriebsgesellschaft Gera", "Linie 21, SV Chemnitz Bus"]);
+    expect(l.beste.map((z) => z.name)).toEqual(["Linie 3, Erfurter Verkehrsbetriebe", "Linie 3, GVB Verkehrs- und Betriebsgesellschaft Gera", "Linie 21, SV Chemnitz Bus"]);
     expect(l.schlechteste.map((z) => z.name)).toEqual(["Linie 634, Stadtwerke Bonn"]);
   });
 

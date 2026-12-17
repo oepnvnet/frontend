@@ -251,12 +251,16 @@ export const linienFrage = (basis) => ({
 
 /** So viele Halte mit gemeldeter Zeit braucht eine Linie am Tag, um als pünktlichste oder unpünktlichste zu gelten. */
 export const LINIE_MIN_HALTE = 500;
+/** Unter dieser Pünktlichkeit über einen ganzen Tag ist es ein Fehler im Datenstrom, kein Verkehr. */
+export const LINIE_UNGLAUBHAFT = 20;
+
 /**
- * Pünktlichkeit, die für eine Linie über einen ganzen Tag nicht glaubhaft ist: unter 20 % ist ein Fehler im Datenstrom
- * (Ulm, SWU: die nächste Fahrt kommt unter derselben Kennung), genau 100 % über Hunderte Halte heißt, der Betreiber
- * meldet den Fahrplan als tatsächliche Zeit.
+ * Ob eine Linie als pünktlichste oder unpünktlichste gelten kann: genug Halte mit gemeldeter Zeit, und weder sie noch eine
+ * andere Linie ihres Betreibers liegt unter LINIE_UNGLAUBHAFT. So fällt ein Betreiber mit kaputtem Datenstrom ganz heraus
+ * (Ulm, SWU: die nächste Fahrt kommt unter derselben Kennung, alle Linien wirken verspätet). verdaechtig: Set der Betreiber.
  */
-export const glaubhaft = (e) => e.kennzahl != null && !e.wenig_daten && (e.mit_echtzeit ?? 0) >= LINIE_MIN_HALTE && e.kennzahl >= 20 && e.kennzahl < 100;
+export const glaubhaft = (e, verdaechtig = new Set()) => e.kennzahl != null && !e.wenig_daten && (e.mit_echtzeit ?? 0) >= LINIE_MIN_HALTE
+  && e.kennzahl >= LINIE_UNGLAUBHAFT && !verdaechtig.has(linienName(e.wert).betreiber);
 
 // Rechtsformen fallen im Namen weg; sie sagen niemandem, welche Linie gemeint ist
 const RECHTSFORM = /,?\s+(GmbH\s*&\s*Co\.?\s*KG|GmbH|mbH|AG|KG|e\.\s?V\.|AöR|SE)\b\.?/g;
@@ -272,7 +276,10 @@ export function linieGesagt(wert) {
 /** { beste, schlechteste } als Zeilen der Balkenliste; jede Linie führt zu ihrer Seite. */
 export function besteLinien(d, anzahl = 3) {
   const [beste, schlechte] = (d?.listen ?? []).filter((l) => l.dimension === "linie");
-  const zeilen = (l) => (l?.eintraege ?? []).filter(glaubhaft).slice(0, anzahl)
+  const alle = [...(beste?.eintraege ?? []), ...(schlechte?.eintraege ?? [])];
+  const verdaechtig = new Set(alle.filter((e) => e.kennzahl != null && e.kennzahl < LINIE_UNGLAUBHAFT && (e.mit_echtzeit ?? 0) >= LINIE_MIN_HALTE)
+    .map((e) => linienName(e.wert).betreiber).filter(Boolean));
+  const zeilen = (l) => (l?.eintraege ?? []).filter((e) => glaubhaft(e, verdaechtig)).slice(0, anzahl)
     .map((e) => ({ name: linieGesagt(e.wert), wert: e.kennzahl, text: prozent(e.kennzahl), stufe: stufe(e.kennzahl), href: pfad("linie", e.wert) }));
   return { beste: zeilen(beste), schlechteste: zeilen(schlechte) };
 }
