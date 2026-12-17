@@ -115,7 +115,8 @@ describe("weg", () => {
   });
 
   it("kennt keine anderen Adressen", () => {
-    for (const a of ["/ort", "/ort/a/b", "/zahlen/x", "/teilen/abc", "/karte"]) expect(lies(a).seite).toBe("fehlt");
+    for (const a of ["/ort", "/ort/a/b", "/zahlen/x", "/teilen/abc", "/karte/x"]) expect(lies(a).seite).toBe("fehlt");
+    expect(lies("/karte").seite).toBe("karte"); // vorgemerkt für die Karte
   });
 
   it("baut Adressen, die es wieder liest", () => {

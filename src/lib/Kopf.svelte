@@ -6,8 +6,10 @@
 
   /** Die Leiste über jeder Seite: Zeichen, die Seiten, Suche nach einem Ort, Teilen, hell oder dunkel. */
 
+  // Karte: Adresse und Eintrag sind vorgemerkt; der Eintrag erscheint, sobald die Seite in App.svelte steht
   const SEITEN = [
     { wert: "ueberblick", name: "Überblick", href: "/" },
+    { wert: "karte", name: "Karte", href: "/karte", bereit: false },
     { wert: "verbindung", name: "Reise", href: "/verbindung" },
     { wert: "zahlen", name: "Zahlen", href: "/zahlen" },
     { wert: "auswerten", name: "Auswerten", href: "/erkunden" },
@@ -29,7 +31,7 @@
 
 <header class="kopf">
   <a class="marke" href="/" aria-label="oepnv.net, zum Überblick"><Zeichen /></a>
-  <Reiter seiten={SEITEN} wert={aktuell} name="Seiten" />
+  <Reiter seiten={SEITEN.filter((s) => s.bereit !== false)} wert={aktuell} name="Seiten" />
   <div class="suche"><Ortssuche onwahl={(ort) => geh(pfad("ort", ort, { tag: weg.frage.tag }))} /></div>
   <div class="knoepfe"><Teilen />
   <Rundknopf symbol={dunkel ? "sonne" : "mond"} titel={dunkel ? "Hell anzeigen" : "Dunkel anzeigen"} onclick={wechsle} /></div>
