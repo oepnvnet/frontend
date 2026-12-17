@@ -19,8 +19,12 @@ export function aufzeichnung(antwort, vergangenS = 0) {
   };
 }
 
-/** Ob jemand anderes diese Software betreibt: dann verlangt ihre Lizenz den Hinweis „Betrieben mit oepnv.net“. */
-export const fremdBetrieben = (host) => !/(^|\.)oepnv\.net$/.test(host ?? "");
+/**
+ * Ob jemand anderes diese Software betreibt: dann verlangt ihre Lizenz den Hinweis „Betrieben mit oepnv.net“. Auf
+ * oepnv.net und seinen Unteradressen nicht, und auch nicht auf dem eigenen Rechner beim Entwickeln (localhost), damit
+ * Bilder von dort aussehen wie die Seite.
+ */
+export const fremdBetrieben = (host) => !/(^|\.)oepnv\.net$|^localhost$|^127\.0\.0\.1$|^\[::1\]$/.test(host ?? "");
 
 /** Der Code auf GitHub, der eine Verweis im Fuß. */
 export const CODE = "https://github.com/oepnvnet";

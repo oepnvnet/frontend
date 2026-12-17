@@ -22,9 +22,10 @@
     { symbol: "instagram", name: "oepnv.net auf Instagram", href: "https://www.instagram.com/oepnvnet" },
   ];
 
-  // Läuft die Seite nicht auf oepnv.net, betreibt sie jemand anderes mit dieser Software
-  const fremd = fremdBetrieben(location.hostname);
-  const code = codeAdresse(location.hostname, document.querySelector('meta[name="quellcode"]')?.content);
+  // host: wo die Seite läuft. Läuft sie nicht auf oepnv.net, betreibt sie jemand anderes mit dieser Software
+  let { host = location.hostname } = $props();
+  const fremd = $derived(fremdBetrieben(host));
+  const code = $derived(codeAdresse(host, document.querySelector('meta[name="quellcode"]')?.content));
 
   // Ein Ort gehört zum Überblick
   const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);

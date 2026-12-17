@@ -30,15 +30,25 @@ function meta(inhalt) {
 
 
 it("zeigt den Hinweis aus der Lizenz mit Verweis auf den Server, wo jemand anderes die Software betreibt", () => {
-  render(Fuss);
+  render(Fuss, { host: "bahn.example.org" });
   expect(screen.getByText(/Betrieben mit/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "oepnv.net" }).getAttribute("href")).toBe("https://github.com/oepnvnet/server");
+});
+
+it("zeigt den Hinweis nicht auf oepnv.net und nicht beim Entwickeln auf localhost", () => {
+  for (const host of ["oepnv.net", "next.oepnv.net", "localhost"]) {
+    render(Fuss, { host });
+    expect(screen.queryByText(/Betrieben mit/)).toBeNull();
+    expect(screen.getByText(/oepnv.net ist freie Software/)).toBeTruthy();
+    cleanup();
+  }
 });
 
 it("braucht den Hinweis nur, wo die Seite nicht auf oepnv.net läuft", () => {
   expect(fremdBetrieben("oepnv.net")).toBe(false);
   expect(fremdBetrieben("next.oepnv.net")).toBe(false);
-  expect(fremdBetrieben("localhost")).toBe(true);
+  expect(fremdBetrieben("localhost")).toBe(false);
+  expect(fremdBetrieben("127.0.0.1")).toBe(false);
   expect(fremdBetrieben("bahn.example.org")).toBe(true);
   expect(fremdBetrieben("oepnv.network")).toBe(true);
   expect(fremdBetrieben("nicht-oepnv.net.example.org")).toBe(true);
@@ -53,7 +63,7 @@ it("führt bei anderen Betreibern zum Code ihrer laufenden Version, wie der Serv
   expect(codeAdresse("bahn.example.org", "https://example.org/meine-fassung")).toBe("https://example.org/meine-fassung");
   expect(codeAdresse("bahn.example.org", "%%QUELLCODE%%")).toBe("https://github.com/oepnvnet");
   meta("https://example.org/meine-fassung");
-  render(Fuss); // jsdom läuft auf localhost: ein anderer Betreiber
+  render(Fuss, { host: "bahn.example.org" });
   expect(screen.getByRole("link", { name: "Code auf GitHub" }).getAttribute("href")).toBe("https://example.org/meine-fassung");
 });
 
@@ -101,7 +111,7 @@ it("sagt in Alltagsworten, was gesammelt ist, woher es kommt und dass der Code o
   }
   // Ein Verweis auf den Code, keine Reihe von Projekten
   expect(screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("https://github.com/oepnvnet")).map((a) => a.textContent))
-    .toEqual(["oepnv.net", "Code auf GitHub"]);
+    .toEqual(["Code auf GitHub"]);
 });
 
 it("holt jede Minute und beim Zurückkehren in den Reiter eine frische Zählung", async () => {
@@ -129,5 +139,5 @@ it("sagt es, wenn der Stand nicht abrufbar ist, und zeigt den Rest trotzdem", as
   vi.stubGlobal("fetch", async () => ({ ok: false, status: 503, text: async () => "" }));
   render(Fuss);
   expect(await screen.findByText("Wie viel gesammelt ist, lässt sich gerade nicht laden.")).toBeTruthy();
-  expect(screen.getByText(/Betrieben mit/)).toBeTruthy();
+  expect(screen.getByText(/oepnv.net ist freie Software/)).toBeTruthy();
 });
