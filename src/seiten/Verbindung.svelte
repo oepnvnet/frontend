@@ -5,6 +5,8 @@
   import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.js";
   import { gemerkt, merke, vergiss } from "./verbindung/strecken.js";
   import { holeEinmal } from "../lib/daten.js";
+  import { ladend } from "../lib/ladend.svelte.js";
+  import { untrack } from "svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Beispiele from "./verbindung/Beispiele.svelte";
@@ -58,6 +60,13 @@
       },
     );
     return () => steuerung.abort();
+  });
+
+  // Solange die Auskunft rechnet, bleibt der Fuß unter dem Bildschirm wie bei jedem anderen Laden
+  $effect(() => {
+    if (lauf.zustand !== "rechnet") return;
+    untrack(() => ladend.n++);
+    return () => untrack(() => ladend.n--);
   });
 
   function stelle(neu) {

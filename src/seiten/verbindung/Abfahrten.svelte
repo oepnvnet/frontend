@@ -154,6 +154,8 @@
 
   @media (max-width: 560px) {
     .abfahrten { --zeit: 104px; --anteil: 64px; column-gap: var(--a-2); }
+    /* Auf dem Telefon steht nur jede zweite Fahrzeit an der Achse, sonst liegen die Zahlen aufeinander */
+    .skala .marke:nth-child(even) { display: none; }
     .pfeil { display: none; }
     .abfahrten { grid-template-columns: var(--zeit) minmax(0, 1fr) var(--anteil) 0; }
   }
