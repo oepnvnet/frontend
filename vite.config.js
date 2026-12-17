@@ -15,10 +15,14 @@ const PLATZHALTER = {
   STRUKTUR: "{}",
 };
 
+// Kanon und Vorschaubild setzt der Server je Adresse; beim Entwickeln genügt die Adresse selbst und das Bild der Startseite
 const platzhalter = () => ({
   name: "platzhalter",
   apply: "serve",
-  transformIndexHtml: (html) => html.replace(/%%([A-Z]+)%%/g, (alles, n) => PLATZHALTER[n] ?? alles),
+  transformIndexHtml: (html, { originalUrl }) => {
+    const werte = { ...PLATZHALTER, KANON: PLATZHALTER.ADRESSE + (originalUrl ?? "/"), BILD: PLATZHALTER.ADRESSE + "/vorschau.png" };
+    return html.replace(/%%([A-Z]+)%%/g, (alles, n) => werte[n] ?? alles);
+  },
 });
 
 // Poppins vorab laden: Ohne das zeichnet der Browser erst mit einer Ersatzschrift und springt beim Wechsel
