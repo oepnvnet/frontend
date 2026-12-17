@@ -42,7 +42,7 @@ describe("anschlussSatz", () => {
 
   it("nennt Zahl, den unsichersten Umstieg und den Puffer", () => {
     const text = anschlussText(KOBLENZ, PUFFER).map(([t]) => t).join("");
-    expect(text).toBe("1.318 Umstiege mit 4 bis 30 Minuten laut Plan. Am seltensten klappte RB26 → RB23 aus Köln Messe/Deutz Bf: 0 von 4. Hier kamen 8 von 10 Zügen höchstens 11 Minuten zu spät an.");
+    expect(text).toBe("1.318 Umstiege mit 4 bis 30 Minuten laut Plan. Am seltensten klappte RB26 → RB23 aus Köln Messe/Deutz Bf: 0 von 4. Wer hier umsteigt, plant besser 11 Minuten ein: so spät kamen 8 von 10 Zügen höchstens an.");
     expect(anschlussText(KOBLENZ, null).map(([t]) => t).join("")).not.toContain("Hier kamen");
   });
 });
@@ -55,6 +55,10 @@ describe("punkte", () => {
     expect(p[1].wert).toBeCloseTo(8 / 15 * 10);
     expect(p[0].titel).toBe("RB26 aus Mainz, Hauptbahnhof → RB10 nach Neuwied Bahnhof: 17 von 18 Umstiegen hielten, 12 Minuten laut Plan");
     expect(punkte(BUSHALT)).toEqual([]);
+  });
+
+  it("führt jeden Punkt zur Reise von der Herkunft des ersten zum Ziel des zweiten Zugs", () => {
+    expect(punkte(KOBLENZ)[0].href).toBe("/verbindung?von=Mainz%2C+Hauptbahnhof&nach=Neuwied+Bahnhof");
   });
 });
 

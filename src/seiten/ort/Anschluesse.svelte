@@ -33,13 +33,13 @@
   {#each marken as m}<text class="leise" x={x(m)} y={H - 24} text-anchor="middle">{m}</text>{/each}
   <text class="leise" x={L + (B - L) / 2} y={H - 4} text-anchor="middle">Minuten zum Umsteigen</text>
   {#each lage as p (p.titel)}
-    <g>
+    <a href={p.href} aria-label={p.titel}>
       <title>{p.titel}</title>
       <circle class={p.stufe} cx={p.cx} cy={p.cy} r={Math.min(10, 5 + Math.sqrt(p.n))} />
       {#if p.beschriftet}
         <text class="name" x={p.links ? p.cx - 14 : p.cx + 14} y={p.cy + 4.5} text-anchor={p.links ? "end" : "start"}>{p.name}</text>
       {/if}
-    </g>
+    </a>
   {/each}
 </svg>
 
@@ -50,6 +50,9 @@
   text.name { font-weight: 600; paint-order: stroke; stroke: var(--grund); stroke-width: 3px; stroke-linejoin: round; }
   .gitter { stroke: var(--linie); stroke-width: 1; }
   circle { stroke: var(--grund); stroke-width: 1.5; }
+  a { cursor: pointer; }
+  a:hover circle { stroke: var(--tinte); }
+  a:focus-visible { outline: 2px solid var(--fokus); }
   circle.gut { fill: var(--f-gut); }
   circle.zaeh { fill: var(--f-zaeh); }
   circle.schlecht { fill: var(--f-schlecht); }

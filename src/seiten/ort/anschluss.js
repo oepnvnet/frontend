@@ -4,6 +4,7 @@
 // Dazu POST /muster/puffer: wie spät die Züge hier höchstens ankamen.
 
 import { stufeVonZehn } from "@oepnvnet/style";
+import { pfad } from "../../lib/weg.svelte.js";
 import { vonZehn, zahl } from "../../lib/zeit.js";
 
 /** Paare mit weniger Umstiegen sagen wenig und fehlen im Bild. */
@@ -22,7 +23,8 @@ const kurz = (p) => `${p.von} → ${p.nach}`;
 
 /**
  * Die Punkte des Bilds: die häufigsten und die unsichersten Paare, jedes einmal, mit mindestens MINDESTENS Umstiegen.
- * x: Minuten zum Umsteigen laut Plan, y: wie viele von zehn hielten (genau, nicht gerundet).
+ * x: Minuten zum Umsteigen laut Plan, y: wie viele von zehn hielten (genau, nicht gerundet). href: die Reise von der
+ * Herkunft des ankommenden Zugs zum Ziel des abfahrenden, über diesen Umstieg.
  */
 export function punkte(d) {
   const gesehen = new Map();
@@ -41,6 +43,7 @@ export function punkte(d) {
         wert: a / 10,
         n,
         stufe: stufeVonZehn(vonZehn(a)),
+        href: pfad("verbindung", { von: p.herkunft, nach: p.ziel }),
       };
     })
     .filter((p) => p.n >= MINDESTENS)
@@ -97,7 +100,7 @@ export function anschlussText(d, puffer) {
     teile.push([" Am seltensten klappte "], [kurz(w), true], [` aus ${w.herkunft}: ${zahl(w.gehalten)} von ${zahl(m)}.`]);
   }
   if (puffer?.faelle) {
-    teile.push([` Hier kamen ${vonZehn(puffer.prozent)} von 10 Zügen höchstens `], [`${zahl(puffer.puffer)} Minuten`, true], [" zu spät an."]);
+    teile.push([" Wer hier umsteigt, plant besser "], [`${zahl(puffer.puffer)} Minuten`, true], [` ein: so spät kamen ${vonZehn(puffer.prozent)} von 10 Zügen höchstens an.`]);
   }
   return teile;
 }
