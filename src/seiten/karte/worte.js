@@ -7,6 +7,23 @@ import { pfad } from "../../lib/weg.svelte.js";
 const ARTEN = { "Fernzug sonstige": "Fernzug", "Regionalzug sonstige": "Regionalzug" };
 export const artName = (art) => ARTEN[art] ?? art ?? "";
 
+/**
+ * Der Name des Betreibers, wie Fahrgäste ihn kennen, oder null. Der Fahrplan nennt manchmal statt des Unternehmens
+ * einen Platzhalter oder eine interne Kennung ("AKMasten", "Bus6", "Fahrplan 2022 AST/Rufbus", "nph-Linienbündel 02",
+ * "Private nicht im VRN"); die zeigt die Karte nicht. Angehängte Zählnummern ("vlexx1") fallen weg.
+ */
+export function betreiberName(roh) {
+  const n = String(roh ?? "").replace(/_/g, " ").replace(/(?<=[A-Za-zÄÖÜäöüß])\d+$/, "").replace(/\s+/g, " ").trim();
+  if (n.length < 2) return null;
+  // Gattungswörter statt eines Namens
+  if (/^(bus|busse|strasse|straße|bahn|zug|ruftaxi|rufbus|ast|taxi|nahreisezug|fernverkehr|regionalverkehr)$/i.test(n)) return null;
+  // Kennungen aus der Planung
+  if (/fahrplan \d{4}|linienbündel|nicht im |private vu|übernahme|auftragnehmer|dummy|unbekannt|^test/i.test(n)) return null;
+  // Kürzel und Ort zusammengeschrieben ("AKMasten" für einen Betriebshof, "VGBreitenbach")
+  if (/^[A-ZÄÖÜ]{2,}[A-ZÄÖÜ][a-zäöüß]{2,}$/.test(n)) return null;
+  return n;
+}
+
 /** "Dieser Bus", "Diese S-Bahn" … für Sätze über das Fahrzeug */
 export function dieses(f) {
   const art = artName(f?.art);

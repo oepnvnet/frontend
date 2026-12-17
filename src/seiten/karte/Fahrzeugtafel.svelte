@@ -1,6 +1,6 @@
 <script>
   import { Fahrzeug, Rundknopf, stufeVerspaetung } from "@oepnvnet/style";
-  import { halteliste, minuten, name, verspaetungText, verweis, artName } from "./worte.js";
+  import { artName, betreiberName, halteliste, minuten, name, verspaetungText, verweis } from "./worte.js";
 
   /**
    * Das gewählte Fahrzeug neben der Karte: Linie und Ziel, wie spät, die nächsten Halte mit Plan und erwarteter
@@ -17,6 +17,7 @@
   let alle = $state(false);
   const gezeigt = $derived(alle ? halte : naechste.slice(0, 8));
   const weiter = $derived(verweis(f));
+  const betreiber = $derived(betreiberName(f?.betreiber));
   const stufe = $derived(stufeVerspaetung(f?.echtzeit === false ? null : minuten(f?.verspaetung)));
 </script>
 
@@ -50,7 +51,7 @@
   {/if}
 
   <footer>
-    {#if f?.betreiber}<p class="leise">{artName(f.art)} von {f.betreiber}</p>{/if}
+    {#if betreiber}<p class="leise">{artName(f.art)} von {betreiber}</p>{/if}
     {#if weiter}<a href={weiter.href}>{weiter.text}</a>{/if}
   </footer>
 </section>

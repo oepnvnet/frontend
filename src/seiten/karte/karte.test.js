@@ -4,7 +4,7 @@ import { Flotte, stufeNummer } from "./flotte.js";
 import { Lader } from "./lader.js";
 import { VERKEHR, ansichtAus, frageAus } from "./adresse.js";
 import { suchgruppen } from "./suche.js";
-import { halteliste, name, verspaetungText, verweis } from "./worte.js";
+import { betreiberName, halteliste, name, verspaetungText, verweis } from "./worte.js";
 import { pfad } from "../../lib/weg.svelte.js";
 
 // Eine echte Kachelantwort (Server 0.11.0, Kachel 10/541/329, 17.12.2026), gekürzt auf einen Bus
@@ -223,6 +223,19 @@ describe("Suche", () => {
     expect(g[0].eintraege[0]).toMatchObject({ name: "Bus 8110", zusatz: "nach Bf. Bad Oldesloe (ZOB)", wert: "fahrzeug\n20261217-2t9q0qptci2fc" });
     expect(suchgruppen("königstr", { halte: fl.halte })[0].eintraege[0].name).toBe("Bad Oldesloe, Königstraße");
     expect(suchgruppen("h", { orte })).toEqual([]);
+  });
+});
+
+describe("Betreiber", () => {
+  it("nennt Unternehmen, aber keine Platzhalter und Kennungen aus dem Fahrplan", () => {
+    for (const n of ["Hochbahn Bus", "DB Regio AG Nord", "Autokraft Kiel GmbH", "üstra Hannoversche Verkehrsbetriebe AG", "OVAG", "HADAG-ZVU", "FlixBus-de"]) expect(betreiberName(n)).toBe(n);
+    // gesehen in den Kacheln vom 17.12.2026
+    for (const n of ["AKMasten", "VGBreitenbach", "Bus6", "Bus8", "Strasse", "Nahreisezug", "Fahrplan 2022 AST/Rufbus", "nph-Linienbündel 02", "Private nicht im VRN", "Bus Region (Private VU)", "Busübernahme OVPS", "Weser-Ems-Bus Auftragnehmerleistung von Wilmering", "", null]) {
+      expect(betreiberName(n), n).toBeNull();
+    }
+    expect(betreiberName("vlexx1")).toBe("vlexx");
+    expect(betreiberName("DB Regio Bus Mitte GmbH1")).toBe("DB Regio Bus Mitte GmbH");
+    expect(betreiberName("VKP_Hamburg")).toBe("VKP Hamburg");
   });
 });
 
