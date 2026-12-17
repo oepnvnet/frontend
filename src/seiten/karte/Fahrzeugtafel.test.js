@@ -1,0 +1,47 @@
+import { afterEach, expect, it } from "vitest";
+import { cleanup, fireEvent, render } from "@testing-library/svelte";
+import { flushSync } from "svelte";
+import Fahrzeugtafel from "./Fahrzeugtafel.svelte";
+
+afterEach(cleanup);
+
+const JETZT = 1_800_000_000;
+// n Halte im Abstand von fünf Minuten, der erste vorbei; der dritte zwei Minuten später als geplant
+const fahrt = (n) => ({
+  id: "x", linie: "184", art: "Bus", klasse: "bus", ziel: "Schenefeld, Busbetriebshof", echtzeit: true, verspaetung: 0,
+  halte: Array.from({ length: n }, (_, i) => {
+    const plan = JETZT + (i - 1) * 300 + 60, zeit = plan + (i === 2 ? 120 : 0);
+    return { id: "h" + i, name: i === 3 ? "Schenefeld, Gorch-Fock-Straße" : "Halt " + i, an_soll: plan, an: zeit, ab_soll: plan, ab: zeit, status: "planmäßig" };
+  }),
+});
+const zeige = (n) => render(Fahrzeugtafel, { fahrzeug: fahrt(n), detail: fahrt(n), jetzt: JETZT, onschliessen: () => {} }).container;
+
+it("setzt Plan und erwartete Zeit in eine Spalte und lässt sie leer, wenn der Bus pünktlich ist", () => {
+  const c = zeige(5);
+  const zeilen = [...c.querySelectorAll(".halte li")];
+  expect(zeilen).toHaveLength(4);
+  // je Zeile genau zwei Spalten: Zeiten und Name, kein leeres Feld für die erwartete Zeit dazwischen
+  for (const li of zeilen) expect([...li.children].map((e) => e.className.split(" ")[0])).toEqual(["zeiten", "name"]);
+  expect(zeilen[0].querySelector(".neu")).toBeNull();
+  expect(zeilen[1].querySelector(".zeiten .neu")?.textContent).toMatch(/^\d\d:\d\d$/);
+});
+
+it("lässt die Linie unter dem letzten Halt auslaufen, wenn hinter Alle Halte noch welche folgen", async () => {
+  const c = zeige(14);
+  expect(c.querySelectorAll(".halte li")).toHaveLength(8);
+  expect(c.querySelector(".halte").classList.contains("weiter")).toBe(true);
+  await fireEvent.click(c.querySelector(".mehr"));
+  flushSync();
+  expect(c.querySelectorAll(".halte li")).toHaveLength(14);
+  expect(c.querySelector(".halte").classList.contains("weiter")).toBe(false);
+});
+
+it("endet die Linie am letzten Halt, wenn keiner mehr folgt", () => {
+  const c = zeige(6);
+  expect(c.querySelector(".halte").classList.contains("weiter")).toBe(false);
+});
+
+it("stellt das Fahrzeug in eine Marke auf der Höhe der ersten Titelzeile", () => {
+  const c = zeige(3);
+  expect(c.querySelector("header > .marke > svg.fahrzeug")).not.toBeNull();
+});
