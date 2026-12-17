@@ -24,12 +24,15 @@ function befunde() {
     }
     return true;
   };
-  // Der sichtbare Teil eines Textkastens: geschnitten an jedem Vorfahren, der Überstehendes verbirgt (Auslassungspunkte)
+  // Der sichtbare Teil eines Textkastens: geschnitten an jedem Vorfahren, der Überstehendes verbirgt (Auslassungspunkte,
+  // Masken, clip-path)
   const geschnitten = (el, k) => {
     let l = k.left, o = k.top, r = k.right, u = k.bottom;
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const s = getComputedStyle(e);
-      if (s.overflowX !== "visible" || s.overflowY !== "visible") {
+      // Auch eine Maske (etwa das Fenster des Zählers) verbirgt, was außerhalb des Kastens liegt
+      const maske = (s.maskImage || s.webkitMaskImage || "none") !== "none" || s.clipPath !== "none";
+      if (s.overflowX !== "visible" || s.overflowY !== "visible" || maske) {
         const q = e.getBoundingClientRect();
         l = Math.max(l, q.left); o = Math.max(o, q.top); r = Math.min(r, q.right); u = Math.min(u, q.bottom);
       }
