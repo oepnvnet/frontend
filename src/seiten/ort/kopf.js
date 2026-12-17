@@ -2,7 +2,7 @@
 // Grundlage ist die Antwort von POST /erkunden/abfrage mit dem Ort als Filter.
 
 import { prozent, stufeVonZehn } from "@oepnvnet/style";
-import { tagImSatz, vonZehn, zahl } from "../../lib/zeit.js";
+import { ausschnitt, tagImSatz, vonZehn, zahl } from "../../lib/zeit.js";
 
 /** Gattungen, die auf Gleisen der Bahn fahren: nur dann gibt es Bahnsteige, Aufzüge zum Gleis und Anschlüsse. */
 const BAHN = new Set(["ICE", "IC", "EC", "Railjet", "Nachtzug", "FlixTrain", "Fernzug sonstige", "S-Bahn", "RE", "RB", "Regionalzug sonstige"]);
@@ -11,14 +11,15 @@ const BAHN = new Set(["ICE", "IC", "EC", "Railjet", "Nachtzug", "FlixTrain", "Fe
 export const BAHNHOEFE = 8;
 
 /**
- * Die Frage an /erkunden/abfrage für einen Ort an einem Tag. art "bahnhof" fragt eine Station, "gemeinde" eine Stadt
- * oder Gemeinde; dann kommen ihre Bahnhöfe mit, damit die Tafel einen davon zeigen kann.
+ * Die Frage an /erkunden/abfrage für einen Ort an einem Tag oder, mit `fenster`, in den letzten 24 Stunden.
+ * art "bahnhof" fragt eine Station, "gemeinde" eine Stadt oder Gemeinde; dann kommen ihre Bahnhöfe mit, damit die
+ * Tafel einen davon zeigen kann.
  */
-export function ortsfrage(ort, tag, art = "bahnhof") {
+export function ortsfrage(ort, tag, art = "bahnhof", fenster = false) {
   const listen = [{ dimension: "gattung", anzahl: 20, reihenfolge: "meiste" }];
   if (art === "gemeinde") listen.push({ dimension: "bahnhof", anzahl: BAHNHOEFE, reihenfolge: "meiste" });
   return {
-    kennzahl: "puenktlichkeit", von: tag, bis: tag, verlauf: true,
+    kennzahl: "puenktlichkeit", ...ausschnitt(tag, fenster), verlauf: true,
     filter: [{ dimension: art, operator: "ist", werte: [ort] }],
     kacheln: ["puenktlichkeit", "ausfall", "mittel"],
     listen,
@@ -50,7 +51,7 @@ export const tagMitten = (tag, jetzt) => {
  * Liest die Antwort: ob es Daten gibt, die Überschrift in drei Teilen (die Zahl wird farbig gesetzt),
  * ein Satz zur Echtzeit und ob am Ort Züge halten.
  */
-export function kopf(d, ort, tag, jetzt = new Date()) {
+export function kopf(d, ort, tag, jetzt = new Date(), { fenster = false } = {}) {
   const anteil = kachel(d, "puenktlichkeit");
   if (!d || !d.halte || anteil == null) return { leer: true };
   const n = vonZehn(anteil);
@@ -65,7 +66,7 @@ export function kopf(d, ort, tag, jetzt = new Date()) {
   const gattungen = d.listen?.find((l) => l.dimension === "gattung")?.eintraege ?? [];
   return {
     leer: false,
-    vorne: `${ort}: ${tagMitten(tag, jetzt)} waren `,
+    vorne: `${ort}: ${fenster ? "in den letzten 24 Stunden" : tagMitten(tag, jetzt)} waren `,
     zahl: `${n} von 10`,
     hinten: " Halten pünktlich.",
     von: n,
@@ -77,37 +78,47 @@ export function kopf(d, ort, tag, jetzt = new Date()) {
 }
 
 /**
- * Die 24 Stunden für den Tagesverlauf: anteil in Prozent, last (0 bis 1) nach der Zahl der Halte.
- * Stunden ohne Halte mit Echtzeit sind `leer` und tragen keinen Anteil.
+ * Die 24 Stunden für den Tagesverlauf, je { tag, stunde, anteil, last, halte, leer }: anteil in Prozent, last (0 bis 1)
+ * nach der Zahl der Halte. An einem Kalendertag `tag` stehen sie von 0 bis 23 Uhr; ohne `tag` (die letzten 24 Stunden)
+ * in der Reihenfolge der Zeit, wie sie im Verlauf stehen. Stunden ohne Halte mit Echtzeit sind `leer`.
  */
-export function stunden(verlauf = []) {
-  const je = Array.from({ length: 24 }, () => null);
-  for (const v of verlauf) {
-    const h = Number(v.wert.slice(11, 13));
-    if (h >= 0 && h < 24 && v.kennzahl != null && v.mit_echtzeit > 0) je[h] = v;
-  }
-  const meiste = Math.max(1, ...je.map((v) => v?.halte ?? 0));
-  return je.map((v) => (v ? { anteil: v.kennzahl, last: v.halte / meiste, halte: v.halte, leer: false } : { anteil: 0, last: 0, halte: 0, leer: true }));
+export function stunden(verlauf = [], tag = null) {
+  const zeilen = verlauf.map((v) => ({ v, tag: v.wert.slice(0, 10), stunde: Number(v.wert.slice(11, 13)) }));
+  const liste = tag
+    ? Array.from({ length: 24 }, (_, h) => ({ tag, stunde: h, v: zeilen.find((z) => z.tag === tag && z.stunde === h)?.v }))
+    : zeilen.sort((a, b) => a.v.wert.localeCompare(b.v.wert)).slice(-24);
+  const da = (v) => v && v.kennzahl != null && v.mit_echtzeit > 0;
+  const meiste = Math.max(1, ...liste.map(({ v }) => (da(v) ? v.halte : 0)));
+  return liste.map(({ tag: t, stunde, v }) => (da(v)
+    ? { tag: t, stunde, anteil: v.kennzahl, last: v.halte / meiste, halte: v.halte, leer: false }
+    : { tag: t, stunde, anteil: 0, last: 0, halte: 0, leer: true }));
 }
 
 /**
- * Mit welcher Stunde die Tafel beginnt (sie zeigt drei): aus der Adresse, wenn dort eine passende steht.
- * Sonst heute die drei Stunden bis jetzt, an anderen Tagen die drei zähesten Stunden mit nennenswertem Verkehr.
+ * Mit welcher Säule die Tafel beginnt (sie zeigt drei), als Stelle in `werte`: die Stunde aus der Adresse, wenn es
+ * sie gibt. Sonst heute die drei Stunden bis jetzt, an anderen Tagen die drei zähesten Stunden mit nennenswertem Verkehr.
  */
 export function ersteStunde(frage, werte, { heute = false, stundeJetzt = 12 } = {}) {
+  const letzte = Math.max(0, werte.length - 3);
   const s = frage?.stunde;
-  if (/^\d{1,2}$/.test(s ?? "") && Number(s) <= 21) return Number(s);
-  if (heute) return Math.max(0, Math.min(21, stundeJetzt - 2));
+  if (/^\d{1,2}$/.test(s ?? "")) {
+    const i = werte.findLastIndex((w) => w.stunde === Number(s));
+    if (i >= 0 && i <= letzte) return i;
+  }
+  if (heute) {
+    const i = werte.findLastIndex((w) => w.stunde === stundeJetzt);
+    return Math.max(0, Math.min(letzte, (i >= 0 ? i : letzte + 2) - 2));
+  }
   const meiste = Math.max(0, ...werte.map((w) => w.halte));
   const genug = (h) => !werte[h].leer && werte[h].halte >= meiste / 4;
   let beste = null;
-  for (let h = 0; h <= 21; h++) {
+  for (let h = 0; h <= letzte && werte.length >= 3; h++) {
     if (![h, h + 1, h + 2].every(genug)) continue;
     const drei = [h, h + 1, h + 2].map((i) => werte[i]);
     const mittel = drei.reduce((s, w) => s + w.anteil * w.halte, 0) / drei.reduce((s, w) => s + w.halte, 0);
     if (beste == null || mittel < beste.mittel) beste = { h, mittel };
   }
-  return beste?.h ?? 7;
+  return beste?.h ?? Math.min(7, letzte);
 }
 
 /** Die Stunde des Tages jetzt in Deutschland. */

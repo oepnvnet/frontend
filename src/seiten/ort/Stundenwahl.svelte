@@ -3,32 +3,15 @@
 
   /**
    * Der Tagesverlauf des Orts, dessen Säulen drei Stunden für die Tafel wählen.
-   * werte: 24 Stunden aus stunden() in kopf.js. gewaehlt: die erste der drei Stunden. onwahl(stunde).
-   * Tagesverlauf kennt keine Stunden ohne Daten; deren Säulen blendet dieser Baustein aus und sagt es im Namen.
+   * werte: 24 Stunden aus stunden() in kopf.js. gewaehlt: die Stelle der ersten der drei. onwahl(stelle).
+   * Stunden ohne Halte mit Echtzeit gibt er als leer weiter. ab: die Stunde der ersten Säule.
    */
   let { werte, gewaehlt, onwahl } = $props();
 
-  const saeulen = $derived(werte.map(({ anteil, last }) => ({ anteil, last })));
-
-  function leereStunden(knoten, liste) {
-    const setze = (leer) => {
-      knoten.querySelectorAll(".saeulen > *").forEach((s, h) => {
-        if (leer[h]) {
-          s.dataset.leer = "";
-          s.setAttribute("aria-label", `${h} Uhr: keine Halte mit Echtzeit`);
-          s.setAttribute("title", `${h} Uhr: keine Halte mit Echtzeit`);
-        } else delete s.dataset.leer;
-      });
-    };
-    setze(liste);
-    return { update: setze };
-  }
+  const saeulen = $derived(werte.map((w) => (w.leer ? null : { anteil: w.anteil, last: w.last })));
 </script>
 
-<div class="stundenwahl" use:leereStunden={werte.map((w) => w.leer)}>
-  <Tagesverlauf werte={saeulen} wahlbar {gewaehlt} {onwahl} />
+<div class="stundenwahl">
+  <!-- ab: Tagesverlauf beschriftet bisher immer ab 0 Uhr (style needs in oepnvnet/agents) -->
+  <Tagesverlauf werte={saeulen} wahlbar {gewaehlt} {onwahl} ab={werte[0]?.stunde ?? 0} />
 </div>
-
-<style>
-  .stundenwahl :global([data-leer] .saeule) { visibility: hidden; }
-</style>

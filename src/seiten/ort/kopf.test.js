@@ -80,12 +80,35 @@ describe("kopf", () => {
 
 describe("stunden", () => {
   it("liefert 24 Stunden, ohne Echtzeit leer", () => {
-    const w = stunden(KOBLENZ.verlauf);
+    const w = stunden(KOBLENZ.verlauf, "2026-12-16");
     expect(w).toHaveLength(24);
     expect(w[0].leer).toBe(true);
     expect(w[23].leer).toBe(true); // ein Halt, aber ohne Echtzeit
-    expect(w[7]).toEqual({ anteil: 75, last: 1, halte: 183, leer: false });
+    expect(w[7]).toEqual({ tag: "2026-12-16", stunde: 7, anteil: 75, last: 1, halte: 183, leer: false });
     expect(w[8].last).toBeCloseTo(141 / 183);
+  });
+
+  it("legt die letzten 24 Stunden in die Reihenfolge der Zeit, über Mitternacht", () => {
+    const verlauf = [
+      { wert: "2026-12-17 01", kennzahl: 90, halte: 10, mit_echtzeit: 10 },
+      { wert: "2026-12-16 23", kennzahl: 80, halte: 20, mit_echtzeit: 20 },
+      { wert: "2026-12-17 00", kennzahl: 70, halte: 5, mit_echtzeit: 5 },
+    ];
+    const w = stunden(verlauf);
+    expect(w.map((x) => `${x.tag} ${x.stunde}`)).toEqual(["2026-12-16 23", "2026-12-17 0", "2026-12-17 1"]);
+    expect(w[0].last).toBe(1);
+  });
+
+  it("zeigt in den letzten 24 Stunden die Stunden bis jetzt auf der Tafel", () => {
+    const tage = Array.from({ length: 24 }, (_, i) => ({ tag: i < 18 ? "2026-12-16" : "2026-12-17", stunde: (6 + i) % 24, halte: 10, anteil: 90, leer: false }));
+    expect(ersteStunde({}, tage, { heute: true, stundeJetzt: 5 })).toBe(21); // 3, 4 und 5 Uhr heute
+    expect(ersteStunde({ stunde: "7" }, tage, { heute: true, stundeJetzt: 5 })).toBe(1);
+    expect(ersteStunde({ stunde: "4" }, tage, { heute: true, stundeJetzt: 5 })).toBe(21); // 4 Uhr ist die vorletzte Säule
+  });
+
+  it("sagt im Kopf, dass es um die letzten 24 Stunden geht", () => {
+    expect(kopf(KOELN, "Köln Hbf", "2026-12-17", nachts, { fenster: true }).vorne).toBe("Köln Hbf: in den letzten 24 Stunden waren ");
+    expect(ortsfrage("Köln", "2026-12-17", "gemeinde", true)).toMatchObject({ stunden: 24, bis: "2026-12-17" });
   });
 });
 
@@ -93,7 +116,7 @@ describe("ersteStunde", () => {
   // Köln Hbf am 16.12.: zäh von 9 bis 11 Uhr
   const KOELN_STUNDEN = [100, 80, 71.4, 88.9, 75.9, 96.4, 75.4, 70.6, 64.1, 57.6, 53.8, 53.8, 69.2, 73.1, 71.2, 72.1, 57.4, 62.3, 64.2, 77.8, 63.3, 69.1, 58.3, 69.6];
   const HALTE = [10, 10, 7, 9, 29, 57, 66, 71, 66, 67, 65, 66, 68, 68, 68, 69, 69, 69, 70, 64, 61, 58, 48, 23];
-  const werte = stunden(KOELN_STUNDEN.map((k, h) => ({ wert: `2026-12-16 ${String(h).padStart(2, "0")}`, kennzahl: k, halte: HALTE[h], mit_echtzeit: HALTE[h] })));
+  const werte = stunden(KOELN_STUNDEN.map((k, h) => ({ wert: `2026-12-16 ${String(h).padStart(2, "0")}`, kennzahl: k, halte: HALTE[h], mit_echtzeit: HALTE[h] })), "2026-12-16");
 
   it("nimmt die Stunde aus der Adresse", () => {
     expect(ersteStunde({ stunde: "17" }, werte)).toBe(17);

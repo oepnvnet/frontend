@@ -16,18 +16,18 @@ const ohneEingabefehler = (e) => {
  * die Suche). Eine Stadt bringt ihre Bahnhöfe mit (`bahnhoefe`). Ohne Halte fragt sie nach, ob es den Ort überhaupt
  * gibt (bekannt).
  */
-export async function holeOrt(lies, ort, tag) {
-  const s = await lies("/erkunden/abfrage", ortsfrage(ort, tag, "gemeinde"));
-  const ks = kopf(s, ort, tag);
-  if (!ks.leer) return { tag, d: s, k: ks, stadt: true, bahnhoefe: bahnhoefe(s) };
-  const d = await lies("/erkunden/abfrage", ortsfrage(ort, tag));
-  const k = kopf(d, ort, tag);
-  if (!k.leer) return { tag, d, k, stadt: false, bahnhoefe: [ort] };
+export async function holeOrt(lies, ort, tag, fenster = false) {
+  const s = await lies("/erkunden/abfrage", ortsfrage(ort, tag, "gemeinde", fenster));
+  const ks = kopf(s, ort, tag, undefined, { fenster });
+  if (!ks.leer) return { tag, fenster, d: s, k: ks, stadt: true, bahnhoefe: bahnhoefe(s) };
+  const d = await lies("/erkunden/abfrage", ortsfrage(ort, tag, "bahnhof", fenster));
+  const k = kopf(d, ort, tag, undefined, { fenster });
+  if (!k.leer) return { tag, fenster, d, k, stadt: false, bahnhoefe: [ort] };
   const gestern = heute(-1);
   const gibt = (dimension) => lies("/editor/werte", { dimension, suche: ort, frage: { von: gestern, bis: gestern } })
     .then((w) => !!w?.werte?.some((x) => x.wert === ort), () => false);
   const [alsStadt, alsBahnhof] = await Promise.all([gibt("gemeinde"), gibt("bahnhof")]);
-  return { tag, d, k, stadt: alsStadt, bahnhoefe: [], bekannt: alsStadt || alsBahnhof };
+  return { tag, fenster, d, k, stadt: alsStadt, bahnhoefe: [], bekannt: alsStadt || alsBahnhof };
 }
 
 /** Aufzüge, Rolltreppen und Bahnsteige: { tag, satz, zeilen, hinweis }. */

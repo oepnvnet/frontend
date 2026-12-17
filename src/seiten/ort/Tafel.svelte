@@ -4,13 +4,14 @@
   import { fahrt, hatMehr, ladeStunde, mehrText, ZUERST } from "./tafel.js";
 
   /**
-   * Die Tafel für drei Stunden ab `erste`: je Stunde die ersten Fahrten, auf Wunsch alle.
-   * ort, tag, art ("ab" oder "an"), verkehr (Schlüssel aus VERKEHR). lies(adresse): holt eine Seite vom Server.
+   * Die Tafel für drei Stunden: je Stunde die ersten Fahrten, auf Wunsch alle.
+   * stunden: [{ tag, stunde }], in den letzten 24 Stunden können sie über Mitternacht reichen.
+   * ort, art ("ab" oder "an"), verkehr (Schlüssel aus VERKEHR). lies(adresse): holt eine Seite vom Server.
    */
-  let { ort, tag, erste, art, verkehr, lies } = $props();
+  let { ort, stunden, art, verkehr, lies } = $props();
 
   const wahl = $derived({ ort, art, verkehr });
-  const marke = (s) => `${ort}|${tag}|${art}|${verkehr}|${s}`;
+  const marke = (tag, s) => `${ort}|${tag}|${art}|${verkehr}|${s}`;
 
   // Stunden, die jemand ganz sehen will, und was dafür nachgeladen wurde
   let voll = $state({});
@@ -29,12 +30,12 @@
 
   // Laden ruft die Frage erst nach einem Takt; deshalb liest sie ihre Werte hier, und jede Änderung ergibt eine neue Frage
   const frage = $derived.by(() => {
-    const w = wahl, t = tag, ab = erste, l = lies;
-    return () => Promise.all([ab, ab + 1, ab + 2].map((s) => ladeStunde(l, w, t, s).then((stand) => ({ s, stand, art: w.art }))));
+    const w = wahl, drei = stunden, l = lies;
+    return () => Promise.all(drei.map(({ tag: t, stunde: s }) => ladeStunde(l, w, t, s).then((stand) => ({ t, s, stand, art: w.art }))));
   });
 
-  async function umschalten(s, stand, knoten) {
-    const k = marke(s);
+  async function umschalten(t, s, stand, knoten) {
+    const k = marke(t, s);
     if (offen[k]) {
       offen[k] = false;
       // Wer weit unten zuklappt, bleibt bei seiner Stunde
@@ -46,7 +47,7 @@
       laedt[k] = true;
       fehler[k] = "";
       try {
-        voll[k] = await ladeStunde(lies, wahl, tag, s, { alle: true, stand: voll[k] ?? stand });
+        voll[k] = await ladeStunde(lies, wahl, t, s, { alle: true, stand: voll[k] ?? stand });
       } catch (e) {
         fehler[k] = e.message;
         return;
@@ -59,10 +60,10 @@
 </script>
 
 <Laden {frage} zeilen={8}>
-  {#snippet children(stunden)}
+  {#snippet children(geladen)}
     <div class="tafel">
-      {#each stunden as { s, stand, art: a } (s)}
-        {@const k = marke(s)}
+      {#each geladen as { t, s, stand, art: a } (t + s)}
+        {@const k = marke(t, s)}
         {@const ganz = voll[k] ?? stand}
         {@const zeilen = offen[k] ? ganz.zeilen : ganz.zeilen.slice(0, ZUERST)}
         <section class="stunde" aria-label="{s} Uhr">
@@ -74,7 +75,7 @@
               </div>
               {#if hatMehr(ganz)}
                 <div class="mehr">
-                  <Knopf art="text" laedt={laedt[k]} aria-expanded={!!offen[k]} onclick={(e) => umschalten(s, stand, e.currentTarget)}>
+                  <Knopf art="text" laedt={laedt[k]} aria-expanded={!!offen[k]} onclick={(e) => umschalten(t, s, stand, e.currentTarget)}>
                     {mehrText(ganz, s, a, offen[k])}
                   </Knopf>
                   {#if fehler[k]}<p class="fehler" role="alert">{fehler[k]}</p>{/if}

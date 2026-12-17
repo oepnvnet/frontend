@@ -4,7 +4,7 @@
   import Tagwahl from "../lib/Tagwahl.svelte";
   import { hole, holeEinmal } from "../lib/daten.js";
   import { pfad, setze, weg } from "../lib/weg.svelte.js";
-  import { gewaehlterTag, tag as tagVon } from "../lib/zeit.js";
+  import { fenster, gewaehlterTag, tag as tagVon, tagGewaehlt } from "../lib/zeit.js";
   import Bahnhof from "./ort/Bahnhof.svelte";
   import Stundenwahl from "./ort/Stundenwahl.svelte";
   import Tafel from "./ort/Tafel.svelte";
@@ -31,10 +31,15 @@
   const VERKEHRE = [{ wert: "zuege", name: "Züge" }, { wert: "strasse", name: "Bus und Tram" }, { wert: "alle", name: "Alle" }];
 
   // Laden ruft die Frage erst nach einem Takt; jede Frage liest ihre Werte hier, damit eine Änderung neu lädt
-  const frageOrt = $derived.by(() => { const l = lies, o = ort, t = tag; return () => holeOrt(l, o, t); });
+  // Ohne Tag in der Adresse: die letzten 24 Stunden, sobald der Server sie kennt, sonst der laufende Kalendertag
+  const frageOrt = $derived.by(() => {
+    const l = lies, o = ort, t = tag, f = weg.frage;
+    return async () => holeOrt(l, o, t, await fenster(f, holeEinmal));
+  });
 
   $effect(() => {
-    document.title = `${ort}: Pünktlichkeit am ${new Date(tag + "T12:00:00Z").toLocaleDateString("de-DE", { day: "numeric", month: "long", timeZone: "UTC" })} | oepnv.net`;
+    const wann = tagGewaehlt(weg.frage) ? "am " + new Date(tag + "T12:00:00Z").toLocaleDateString("de-DE", { day: "numeric", month: "long", timeZone: "UTC" }) : "heute";
+    document.title = `${ort}: Pünktlichkeit ${wann} | oepnv.net`;
   });
 </script>
 
@@ -46,11 +51,11 @@
 </div>
 
 <Laden frage={frageOrt} zeilen={4}>
-  {#snippet children({ tag: t, d, k, bekannt, stadt, bahnhoefe })}
+  {#snippet children({ tag: t, fenster: rollend, d, k, bekannt, stadt, bahnhoefe })}
     {#if k.leer}
       <div class="leer">
         {#if bekannt}
-          <Leer titel="Für {ort} gibt es {tagMitten(t)}{t === tagVon(0) ? ' noch' : ''} keine Halte mit Echtzeit.">
+          <Leer titel="Für {ort} gibt es {rollend ? 'in den letzten 24 Stunden' : tagMitten(t)}{t === tagVon(0) && !rollend ? ' noch' : ''} keine Halte mit Echtzeit.">
             Oben einen anderen Tag wählen.
           </Leer>
         {:else}
@@ -61,7 +66,7 @@
         {/if}
       </div>
     {:else}
-      {@const werte = stunden(d.verlauf)}
+      {@const werte = stunden(d.verlauf, rollend ? null : t)}
       {@const erste = ersteStunde(weg.frage, werte, { heute: t === tagVon(0), stundeJetzt: stundeInDeutschland() })}
       {@const halt = tafelHalt(bahnhoefe, weg.frage.halt)}
       <div class="zwei ort" class:allein={!k.bahn}>
@@ -70,7 +75,7 @@
           <ZehnPunkte von={k.von} />
           <p class="lesen">{#each k.satz as [text, fett]}{#if fett}<b>{text}</b>{:else}{text}{/if}{/each}</p>
           <div class="tafelteil">
-            <Stundenwahl {werte} gewaehlt={erste} onwahl={(s) => setze({ stunde: String(s) })} />
+            <Stundenwahl {werte} gewaehlt={erste} onwahl={(i) => setze({ stunde: String(werte[i].stunde) })} />
             {#if stadt && bahnhoefe.length > 1}
               <div class="halt">
                 <Liste name="Tafel für" optionen={bahnhoefe.map((b) => ({ wert: b, name: b }))} wert={halt}
@@ -82,7 +87,7 @@
               {#if k.bahn && k.strasse}<Wahl optionen={VERKEHRE} bind:wert={verkehr} name="Verkehrsmittel" />{/if}
             </div>
             {#if halt}
-              <Tafel ort={halt} tag={t} {erste} {art} verkehr={k.bahn && k.strasse ? verkehr : "alle"} lies={t === tagVon(0) ? hole : holeEinmal} />
+              <Tafel ort={halt} stunden={werte.slice(erste, erste + 3)} {art} verkehr={k.bahn && k.strasse ? verkehr : "alle"} lies={t === tagVon(0) ? hole : holeEinmal} />
             {/if}
           </div>
         </div>
