@@ -1,6 +1,7 @@
 <script>
   import { Balkenliste, Knopf, Leer, Liste, Tagesverlauf, Verlauf, ZehnPunkte, Zurueck } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
+  import SoGerechnet from "../lib/SoGerechnet.svelte";
   import { holeEinmal } from "../lib/daten.js";
   import { weg } from "../lib/weg.svelte.js";
   import { linieAuswerten, linienfrage, linienName, richtungen, zeitraum } from "./linie/linie.js";
@@ -63,6 +64,7 @@
             {/if}
           {/if}
         </div>
+        <SoGerechnet><p>{z.grundlage} Pünktlich heißt höchstens 5 Minuten später als im Fahrplan. Wo sie Verspätung sammelt: die mittlere Verspätung an jedem Halt in der Folge der Fahrt; Halte, an denen weniger als ein Fünftel der Fahrten hielt, stehen grau.</p></SoGerechnet>
       {/if}
     {/snippet}
   </Laden>

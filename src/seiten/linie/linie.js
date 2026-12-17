@@ -61,11 +61,11 @@ export function linieAuswerten(d, name, jetzt = new Date()) {
   });
   const gefahren = tage.filter((t) => t.wert != null);
 
-  const satz = [[`An ${zahl(gefahren.length)} von ${zahl(tage.length)} Tagen mit Echtzeit`]];
+  const satz = [];
   const mittel = kachel(d, "mittel"), ausfall = kachel(d, "ausfall");
-  if (mittel != null) satz.push([", im Mittel "], [`${zahl(mittel, 1)} Minuten`, true], [" später"]);
-  satz.push(["."]);
-  if (ausfall >= 0.5) satz.push([" "], [prozent(ausfall, 1), true], [" der Halte fielen aus."]);
+  if (mittel != null) satz.push(["Im Mittel kam sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später an."]);
+  if (ausfall >= 0.5) satz.push([satz.length ? " " : ""], [`${zahl(ausfall, 1)} von 100`, true], [" Halten fielen aus."]);
+  const grundlage = `An ${zahl(gefahren.length)} von ${zahl(tage.length)} Tagen gab es Echtzeit für die Linie; Tage mit weniger als ${MIN_HALTE} Halten mit Echtzeit stehen blass.`;
 
   const stunden = Array.from({ length: 24 }, () => null);
   for (const e of liste(d, "stunde")) {
@@ -79,7 +79,7 @@ export function linieAuswerten(d, name, jetzt = new Date()) {
   return {
     leer: false,
     kopf: { vorne: `${kurz}: in den letzten vier Wochen waren `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
-    satz, tage, stunden, wochentage, wann: wannSatz(stunden, wochentage),
+    satz, grundlage, tage, stunden, wochentage, wann: wannSatz(stunden, wochentage),
   };
 }
 

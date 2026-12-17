@@ -26,7 +26,8 @@ describe("Linie", () => {
     expect(z.kopf).toMatchObject({ vorne: "RE5: in den letzten vier Wochen waren ", zahl: "5 von 10", stufe: "schlecht" });
     expect(z.tage.map((t) => [t.zeit, t.wert, t.blass])).toEqual([["2026-12-14", 50, false], ["2026-12-15", null, false], ["2026-12-16", 61, true]]);
     expect(z.tage[0].href).toBe("/erkunden?von=2026-12-14&bis=2026-12-14&linie=RE5+%C2%B7+National+Express");
-    expect(text(z.satz)).toBe("An 2 von 3 Tagen mit Echtzeit, im Mittel 9,8 Minuten später. 3,0 % der Halte fielen aus.");
+    expect(text(z.satz)).toBe("Im Mittel kam sie 9,8 Minuten später an. 3,0 von 100 Halten fielen aus.");
+    expect(z.grundlage).toBe("An 2 von 3 Tagen gab es Echtzeit für die Linie; Tage mit weniger als 20 Halten mit Echtzeit stehen blass.");
     // Eine Stunde mit drei Halten sagt nichts
     expect(z.stunden[7]).toEqual({ anteil: 60.8 });
     expect(z.stunden[8]).toBeNull();
