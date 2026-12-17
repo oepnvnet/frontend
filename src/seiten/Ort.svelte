@@ -7,6 +7,7 @@
   import { fenster, gewaehlterTag, tag as tagVon, tagGewaehlt } from "../lib/zeit.js";
   import Bahnhof from "./ort/Bahnhof.svelte";
   import Linien from "./ort/Linien.svelte";
+  import Anzeige from "./ort/Anzeige.svelte";
   import Stundenwahl from "./ort/Stundenwahl.svelte";
   import Tafel from "./ort/Tafel.svelte";
   import { holeOrt } from "./ort/fragen.js";
@@ -26,6 +27,8 @@
   const zurueck = $derived(pfad("ueberblick", { tag: weg.frage.tag }));
 
   let art = $state("ab");
+  // Die Tafel im Vollbild, nur für heute: sie zeigt, was ab jetzt fährt
+  let vollbild = $state(false);
   // Wo Züge und Busse halten, zeigt die Tafel zuerst die Züge
   let verkehr = $state("zuege");
   const ARTEN = [{ wert: "ab", name: "Abfahrt" }, { wert: "an", name: "Ankunft" }];
@@ -86,7 +89,9 @@
             <div class="wahlzeile">
               <Wahl optionen={ARTEN} bind:wert={art} name="Abfahrt oder Ankunft" />
               {#if k.bahn && k.strasse}<Wahl optionen={VERKEHRE} bind:wert={verkehr} name="Verkehrsmittel" />{/if}
+              {#if t === tagVon(0) && halt}<Knopf art="zweit" symbol="vollbild" onclick={() => (vollbild = true)}>Vollbild</Knopf>{/if}
             </div>
+            {#if vollbild && halt}<Anzeige ort={halt} {art} verkehr={k.bahn && k.strasse ? verkehr : "alle"} onzu={() => (vollbild = false)} />{/if}
             {#if halt}
               <Tafel ort={halt} stunden={werte.slice(erste, erste + 3)} {art} verkehr={k.bahn && k.strasse ? verkehr : "alle"} lies={t === tagVon(0) ? hole : holeEinmal} />
             {/if}
