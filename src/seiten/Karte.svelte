@@ -284,7 +284,8 @@
 
   .knoepfe { position: absolute; right: var(--a-4); bottom: var(--a-6); display: flex; flex-direction: column; gap: var(--a-2); }
   .knoepfe :global(button) { background: var(--grund); border: 1px solid var(--linie); }
-  .quelle { position: absolute; left: var(--a-2); bottom: var(--a-1); font-size: 11px; color: var(--tinte-2); text-shadow: 0 0 2px var(--grund), 0 0 2px var(--grund); }
+  /* Auf eigenem Grund in der Farbe der Seite: Kein Fahrzeug fährt durch die Zeile */
+  .quelle { position: absolute; left: 0; bottom: 0; margin: 0; padding: 2px var(--a-2); border-top-right-radius: 6px; background: var(--grund); font-size: 11px; line-height: 1.4; color: var(--tinte-2); }
   .quelle a { color: inherit; }
 
   /* Die Tafel des gewählten Fahrzeugs: rechts über die ganze Höhe, auf schmalen Schirmen unten */
@@ -299,6 +300,6 @@
     .flaeche :global(.tafel) { top: auto; left: 0; width: auto; max-height: 55%; border-left: 0; border-top: 1px solid var(--linie); }
     .mit-tafel .knoepfe { display: none; }
     /* Die Tafel deckt unten die Karte zu; die Quelle bleibt sichtbar */
-    .mit-tafel .quelle { bottom: auto; top: var(--a-1); }
+    .mit-tafel .quelle { bottom: auto; top: 0; border-radius: 0 0 6px 0; }
   }
 </style>
