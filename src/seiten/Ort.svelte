@@ -6,6 +6,7 @@
   import { pfad, setze, weg } from "../lib/weg.svelte.js";
   import { fenster, gewaehlterTag, tag as tagVon, tagGewaehlt } from "../lib/zeit.js";
   import Bahnhof from "./ort/Bahnhof.svelte";
+  import Linien from "./ort/Linien.svelte";
   import Stundenwahl from "./ort/Stundenwahl.svelte";
   import Tafel from "./ort/Tafel.svelte";
   import { holeOrt } from "./ort/fragen.js";
@@ -90,10 +91,14 @@
               <Tafel ort={halt} stunden={werte.slice(erste, erste + 3)} {art} verkehr={k.bahn && k.strasse ? verkehr : "alle"} lies={t === tagVon(0) ? hole : holeEinmal} />
             {/if}
           </div>
+          {#if !k.bahn && halt}<div class="unten"><Linien {halt} tag={t} lies={t === tagVon(0) ? hole : holeEinmal} /></div>{/if}
         </div>
 
         {#if k.bahn && halt}
-          <div class="rechts"><Bahnhof {halt} tag={t} lies={t === tagVon(0) ? hole : holeEinmal} /></div>
+          <div class="rechts">
+            <Bahnhof {halt} tag={t} lies={t === tagVon(0) ? hole : holeEinmal} />
+            <Linien {halt} tag={t} lies={t === tagVon(0) ? hole : holeEinmal} />
+          </div>
         {/if}
       </div>
     {/if}
@@ -111,6 +116,8 @@
   .tafelteil :global(.wahlzeile) { margin: var(--a-5) 0 var(--a-3); }
   .halt { max-width: 360px; margin-top: var(--a-5); }
   .leer { margin-top: var(--a-6); }
+  .rechts { display: grid; gap: var(--a-7); }
+  .unten { margin-top: var(--a-7); }
   @media (max-width: 860px) {
     .ort { grid-template-columns: minmax(0, 1fr); gap: var(--a-7); }
   }
