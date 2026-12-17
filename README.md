@@ -15,7 +15,9 @@ Gegen einen eigenen Server entwickeln:
 OEPNV_SERVER=http://localhost:8080 npm run dev
 ```
 
-Die Karte ohne Server mit Fahrzeugen (vor Version 0.11.0): `OEPNV_KARTE=beispiel` erfindet Fahrzeuge zwischen echten Orten (`OEPNV_KARTE_ANZAHL`, Vorgabe 8000), `OEPNV_KARTE=aufnahme` spielt eine Auskunft mit Aufnahme ab einem Zeitpunkt ab, als liefe sie jetzt (`OEPNV_KARTE_SERVER`, `OEPNV_KARTE_ZEIT`). Beides gibt es nur beim Entwickeln. Den Grund der Karte (Länder und Orte, GeoBasis-DE / BKG) baut `node werkzeug/kartengrund.js`.
+Die Karte ohne Server mit Fahrzeugen (vor Version 0.11.0): `OEPNV_KARTE=beispiel` erfindet Fahrzeuge zwischen echten Orten (`OEPNV_KARTE_ANZAHL`, Vorgabe 8000), `OEPNV_KARTE=aufnahme` spielt eine Auskunft mit Aufnahme ab einem Zeitpunkt ab, als liefe sie jetzt (`OEPNV_KARTE_SERVER`, `OEPNV_KARTE_ZEIT`). Beides gibt es nur beim Entwickeln.
+
+Den Hintergrund der Karte (Land, Wasser, Straßen, Gleise, Namen) liest MapLibre aus einer PMTiles-Datei unter `/kartengrund/`, die der Server einmal im Monat aus OpenStreetMap neu holt (`deploy/karte` im Server). Beim Entwickeln kommt sie von `OEPNV_SERVER`, oder aus einer eigenen Datei: `OEPNV_KARTENGRUND=auszug.pmtiles`, etwa ein kleiner Ausschnitt von `pmtiles extract https://build.protomaps.com/<Tag>.pmtiles auszug.pmtiles --bbox=9.7,53.4,10.3,53.7`. Die Farben stehen in `src/seiten/karte/grund/` (hell und dunkel), die Schrift der Namen liegt als Glyphen in `public/assets/kartenschrift-1`. Die Orte der Suche (GeoBasis-DE / BKG) baut `node werkzeug/orte.js`. Ob Schilder über der Karte beim Ziehen und Zoomen an ihrem Ort bleiben, prüft `npm run pruefe:kartenanker -- http://localhost:5173` (mit `OEPNV_KARTE=beispiel`).
 
 ## Was wo liegt
 
