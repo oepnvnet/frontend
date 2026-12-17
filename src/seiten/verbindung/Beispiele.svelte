@@ -17,11 +17,14 @@
    */
   let meine = $state(lies());
   const wann = (f) => `${TAGESARTEN.find((t) => t.wert === f.tage)?.name ?? ""}, ${f.vonH} bis ${f.bisH} Uhr`;
-  const STRECKEN = [
+  // ohne: die Strecke, deren ganze Antwort die Seite schon zeigt, steht hier nicht noch einmal
+  let { ohne = null } = $props();
+  const ALLE = [
     { von: "Köln Hbf", nach: "Koblenz Hbf" },
     { von: "Hamburg Hbf", nach: "Berlin Hbf" },
     { von: "Bad Salzdetfurth Ortberg", nach: "Hildesheim Hbf" },
   ];
+  const STRECKEN = $derived(ALLE.filter((s) => !(ohne && s.von === ohne.von && s.nach === ohne.nach)));
 
   const frageFuer = (s) => async () => {
     const f = s.vonH != null ? s : leseFrage(s);
@@ -58,7 +61,7 @@
 {/if}
 
 <section class="beispiele">
-  <h2>Zum Beispiel</h2>
+  <h2>Weitere Beispiele</h2>
   {#each STRECKEN as s (s.von + s.nach)}
     <a class="strecke" href={pfad("verbindung", { von: s.von, nach: s.nach })}>
       <b>{s.von} → {s.nach}</b>

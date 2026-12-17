@@ -21,6 +21,9 @@ export function leseFrage(q = {}) {
   return { von: (q.von ?? "").trim(), nach: (q.nach ?? "").trim(), tage, vonH, bisH };
 }
 
+/** Die Strecke, deren Antwort die Seite zeigt, bevor jemand fragt: werktags von 6 bis 9 Uhr. */
+export const BEISPIEL = Object.freeze({ von: "Köln Hbf", nach: "Koblenz Hbf", tage: "werktag", vonH: 6, bisH: 9 });
+
 /** Ob die Adresse eine Frage enthält, die die Seite gleich rechnet. */
 export const gestellt = (f) => Boolean(f.von && f.nach);
 

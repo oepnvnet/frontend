@@ -4,11 +4,13 @@
   import Nachfahren from "./verbindung/Nachfahren.svelte";
   import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.js";
   import { gemerkt, merke, vergiss } from "./verbindung/strecken.js";
+  import { holeEinmal } from "../lib/daten.js";
+  import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Beispiele from "./verbindung/Beispiele.svelte";
   import Frage from "./verbindung/Frage.svelte";
   import { abfahrten, achse } from "./verbindung/abfahrten.js";
-  import { adresse, gestellt, leseFrage, serverFrage } from "./verbindung/frage.js";
+  import { adresse, BEISPIEL, gestellt, leseFrage, serverFrage } from "./verbindung/frage.js";
   import { anfang, holeReisezeiten, schreite, tageStand } from "./verbindung/rechnung.js";
   import { antwortSatz, grundlage, TAGE_WORT } from "./verbindung/saetze.js";
 
@@ -25,19 +27,22 @@
   let versuch = $state(0);
   let lauf = $state({ zustand: "leer" });
 
+  // Ohne eigene Frage rechnet die Seite das erste Beispiel und zeigt seine ganze Antwort
+  const beispiel = $derived(!gestellt(frage));
+  const aktiv = $derived(beispiel ? BEISPIEL : frage);
+
   $effect(() => {
-    const f = JSON.parse(schluessel);
+    const eigen = JSON.parse(schluessel);
+    const f = gestellt(eigen) ? eigen : BEISPIEL;
     versuch;
-    if (!gestellt(f)) {
-      lauf = { zustand: "leer" };
-      return;
-    }
     // Eine neue Frage bricht die alte ab; auf dem Server rechnet sie weiter und landet im Zwischenspeicher
     const steuerung = new AbortController();
     let stand = anfang();
     lauf = { zustand: "rechnet", stand };
     holeReisezeiten(serverFrage(f), {
       signal: steuerung.signal,
+      // Das Beispiel ändert sich am Tag nicht; seine Antwort gilt für die Sitzung
+      ...(gestellt(eigen) ? {} : { holen: (a, q, opt) => holeEinmal(a, q, opt) }),
       melde: (s) => {
         stand = schreite(stand, s);
         if (!steuerung.signal.aborted) lauf = { zustand: "rechnet", stand };
@@ -61,8 +66,8 @@
   }
 
   // Eine Abfahrt an einem Tag im Einzelnen, aus der Adresse (fahrt=2026-12-16T08:05)
-  const fahrt = $derived(gestellt(frage) ? liesFahrt(weg.frage.fahrt) : null);
-  const fahrtHref = (tag, ab) => pfad("verbindung", { ...adresse(frage), fahrt: fahrtWert(tag, ab) });
+  const fahrt = $derived(liesFahrt(weg.frage.fahrt));
+  const fahrtHref = (tag, ab) => pfad("verbindung", { ...(beispiel ? {} : adresse(frage)), fahrt: fahrtWert(tag, ab) });
   const langTag = (t) => new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
   // Meine Strecken: die gestellte Frage in diesem Browser merken
@@ -91,14 +96,15 @@
 
   <p class="ansage" aria-live="polite">{ansage}</p>
   <div class="antwort">
-    {#if lauf.zustand === "leer"}
-      <Beispiele />
-    {:else if lauf.zustand === "rechnet"}
+    {#if beispiel}
+      <p class="beispiel">Zum Beispiel <b>{BEISPIEL.von} → {BEISPIEL.nach}</b>, werktags von 6 bis 9 Uhr. Oben eine eigene Strecke eintragen.</p>
+    {/if}
+    {#if lauf.zustand === "rechnet"}
       {@const t = tageStand(lauf.stand)}
       <div class="lauf-anzeige">
         <Ladelinie name="Die Auskunft fährt die Abfahrten nach" anteil={lauf.stand.anteil ?? undefined} />
         <p class="leise">
-          {#if t.alle}{t.fertig} von {t.alle} {tageWort(frage.tage)} nachgefahren{:else}Start und Ziel werden gesucht{/if}
+          {#if t.alle}{t.fertig} von {t.alle} {tageWort(aktiv.tage)} nachgefahren{:else}Start und Ziel werden gesucht{/if}
         </p>
       </div>
     {:else if lauf.zustand === "fehler"}
@@ -111,29 +117,38 @@
       {#if d.satz.art === "keine"}
         <p class="lesen">Oben eine andere Uhrzeit, andere Tage oder andere Orte wählen.</p>
       {:else}
-        <p class="lesen">{grundlage(d.antwort)}</p>
-        <div class="merken">
-          <Knopf art="text" onclick={schalteMerken}>{istGemerkt ? "Aus „Meine Strecken“ entfernen" : "Strecke merken"}</Knopf>
-          {#if merkFehler}<span class="leise" role="alert">{merkFehler}</span>{/if}
-        </div>
+        {#if !beispiel}
+          <div class="merken">
+            <Knopf art="text" onclick={schalteMerken}>{istGemerkt ? "Aus „Meine Strecken“ entfernen" : "Strecke merken"}</Knopf>
+            {#if merkFehler}<span class="leise" role="alert">{merkFehler}</span>{/if}
+          </div>
+        {/if}
         {#each hinweise(d) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
         <div class="bild">
           <Abfahrten zeilen={d.zeilen} achse={d.achse} beste={d.satz.beste} tagesart={d.antwort.tagesart} {fahrtHref} />
         </div>
+        <SoGerechnet>
+          <p>{grundlage(d.antwort)}</p>
+          <p>Der Server fährt jede Abfahrt im gewählten Zeitfenster an jedem dieser Tage nach, mit den echten Zeiten aller Züge und Umstiege. Pünktlich heißt höchstens 5 Minuten später am Ziel als im Fahrplan.</p>
+        </SoGerechnet>
       {/if}
     {/if}
+    {#if beispiel && lauf.zustand !== "rechnet"}<div class="weitere"><Beispiele ohne={BEISPIEL} /></div>{/if}
   </div>
 </div>
 
 {#if fahrt}
   <Fenster offen={true} titel="{langTag(fahrt.tag)}, ab {fahrt.ab}" onzu={() => setze({ fahrt: "" })}>
-    <Nachfahren von={frage.von} nach={frage.nach} {fahrt} />
+    <Nachfahren von={aktiv.von} nach={aktiv.nach} {fahrt} />
   </Fenster>
 {/if}
 
 <style>
   .reise > h1 { margin-bottom: var(--a-5); }
-  .antwort { margin-top: var(--a-7); max-width: 880px; }
+  .beispiel { font-size: var(--t-klein); color: var(--tinte-2); }
+  .beispiel b { color: var(--tinte); font-weight: 600; }
+  .antwort > .weitere { margin-top: var(--a-7); }
+  .antwort { margin-top: var(--a-5); max-width: 880px; }
   .antwort > :global(* + *) { margin-top: var(--a-4); }
   .antwort > .bild { margin-top: var(--a-6); }
   h2 { font-size: clamp(22px, 1.4vw + 14px, 28px); line-height: 1.2; max-width: 24em; }
