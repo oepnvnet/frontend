@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STUFEN, dekodiere, kachelnFuer, kodiere, mercatorX, mercatorY, stufeFuer } from "./kacheln.js";
+import { STUFEN, dekodiere, kachelnFuer, kodiere, mercatorX, mercatorY, stufeFuer, verlaufZuGrob } from "./kacheln.js";
 import { Flotte, stufeNummer } from "./flotte.js";
 import { Lader } from "./lader.js";
 import { VERKEHR, ansichtAus, frageAus } from "./adresse.js";
@@ -51,6 +51,19 @@ describe("kacheln", () => {
     expect(dekodiere(kodiere([[10, 53], [10.01, 53.02]])).length).toBe(4);
     expect(dekodiere("")).toBeNull();
     expect(dekodiere("~")).toBeNull();
+  });
+});
+
+describe("Verlauf der gewählten Fahrt", () => {
+  it("holt ihn neu, wenn jemand von einem gröberen Zoom näher heranzoomt", () => {
+    // Bus 8110 bei Bad Oldesloe, 17.12.2026: bei Zoom 10 geholt bis 29 m neben der Straße, ab 11 bis 5 m
+    expect(verlaufZuGrob(10, 16)).toBe(true);
+    expect(verlaufZuGrob(6, 8.6)).toBe(true);
+    // Feiner wird es ab Zoom 12 nicht mehr; weiter weg braucht keinen neuen
+    expect(verlaufZuGrob(12, 16)).toBe(false);
+    expect(verlaufZuGrob(14, 10)).toBe(false);
+    expect(verlaufZuGrob(10, 10.4)).toBe(false);
+    expect(verlaufZuGrob(null, 16)).toBe(false);
   });
 });
 

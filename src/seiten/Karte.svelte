@@ -5,6 +5,7 @@
   import { setze, weg } from "../lib/weg.svelte.js";
   import Fahrzeugtafel from "./karte/Fahrzeugtafel.svelte";
   import { VERKEHR, ansichtAus, frageAus } from "./karte/adresse.js";
+  import { verlaufZuGrob } from "./karte/kacheln.js";
   import { suchgruppen } from "./karte/suche.js";
   import { name, verspaetungText } from "./karte/worte.js";
   import orteAdresse from "./karte/orte.json?url";
@@ -97,7 +98,11 @@
       if (gewaehlt && neuerStand) ladeDetail(gewaehlt.id);
     } else if (art === "grund") grundFehlt = wert === "fehlt";
     else if (art === "zeige") zeiger = wert;
-    else if (art === "bewegt") setze(frageAus({ ...wert, verkehr, fahrzeug: gewaehlt?.id ?? null }), { ersetzen: true });
+    else if (art === "bewegt") {
+      setze(frageAus({ ...wert, verkehr, fahrzeug: gewaehlt?.id ?? null }), { ersetzen: true });
+      // Näher heran: Der Verlauf der gewählten Fahrt war für den alten Zoom vereinfacht und läge neben der Straße
+      if (gewaehlt && verlaufZuGrob(detailZoom, wert.zoom)) ladeDetail(gewaehlt.id);
+    }
     else if (art === "gewaehlt") { if (wert) waehle(wert); else schliesse(); }
     else if (art === "gewaehlt-neu" && wert && gewaehlt) gewaehlt = { id: gewaehlt.id, daten: wert };
   }
@@ -129,13 +134,14 @@
   }
 
   let detailLauf = 0;
+  let detailZoom = null; // Zoom, für den der Verlauf der gewählten Fahrt geholt ist
   async function ladeDetail(id, erstes = false) {
     const meiner = ++detailLauf;
     try {
       const zoom = Math.round(bild?.karte.getZoom() ?? 10);
       const d = await hole(`/karte/fahrzeug?${new URLSearchParams({ id, zoom })}`);
       if (meiner !== detailLauf || (!erstes && gewaehlt?.id !== id)) return null;
-      detail = d; detailFehler = "";
+      detail = d; detailFehler = ""; detailZoom = zoom;
       bild?.zeigeFahrt(d, Date.now() / 1000);
       return d;
     } catch (e) {
@@ -148,7 +154,7 @@
 
   function schliesse() {
     if (!gewaehlt) return;
-    gewaehlt = null; detail = null; detailFehler = "";
+    gewaehlt = null; detail = null; detailFehler = ""; detailZoom = null;
     detailLauf++;
     bild?.waehle(null);
     bild?.zeigeFahrt(null);

@@ -82,3 +82,11 @@ export function kodiere(punkte) {
   }
   return text;
 }
+
+/**
+ * Ab diesem Zoom liefert /karte/fahrzeug den Verlauf einer Fahrt in der feinsten Stufe (Gleise auf 10 m, Straßen auf
+ * 5 m genau); darunter gröber (Gleise bis 500 m, Straßen 30 m), passend zur Ansicht beim Holen.
+ */
+export const VERLAUF_FEIN_AB = 12;
+/** Ist der Verlauf, geholt beim Zoom geholt, für die Ansicht beim Zoom jetzt zu grob? Dann neu holen. */
+export const verlaufZuGrob = (geholt, jetzt) => geholt != null && geholt < VERLAUF_FEIN_AB && Math.round(jetzt) > geholt;

@@ -36,7 +36,8 @@ const luftlinie = ["==", ["get", "art"], "luftlinie"];
 
 /** Die Ebenen über dem Grund: Wege, Zellen, die Fahrt des gewählten Fahrzeugs. */
 function eigeneEbenen(f, p) {
-  const fahrtBreite = ["interpolate", ["linear"], ["zoom"], 5, 2.5, 12, 3.5, 16, 5];
+  // Nah dran schmaler als die Straße, auf der die Fahrt liegt: deren Ränder bleiben links und rechts sichtbar
+  const fahrtBreite = ["interpolate", ["linear"], ["zoom"], 5, 2.5, 12, 3, 17, 3.5];
   return [
     // Wege, auf denen gerade jemand fährt: Gleise wie die Gleise des Grunds (weit draußen sind sie die einzigen),
     // Straßen zart. Luftlinien gestrichelt: Dort ist der Weg nicht bekannt.
@@ -62,9 +63,10 @@ function eigeneEbenen(f, p) {
       },
     },
     // Die Fahrt des gewählten Fahrzeugs über den Straßen: vor ihm kräftig, hinter ihm leise, Luftlinien gestrichelt
-    { id: "fahrt-hinter", type: "line", source: "fahrt", filter: ["all", ["==", ["get", "teil"], "hinter"], ["!", luftlinie]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": f.tinte3, "line-width": fahrtBreite, "line-opacity": 0.7 } },
+    // Hinter dem Fahrzeug blass in der Farbe der Fahrt, damit es nicht wie ein Gleis aussieht
+    { id: "fahrt-hinter", type: "line", source: "fahrt", filter: ["all", ["==", ["get", "teil"], "hinter"], ["!", luftlinie]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": f.tinte, "line-width": fahrtBreite, "line-opacity": 0.28 } },
     { id: "fahrt-vor", type: "line", source: "fahrt", filter: ["all", ["==", ["get", "teil"], "vor"], ["!", luftlinie]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": f.tinte, "line-width": fahrtBreite } },
-    { id: "fahrt-luftlinie", type: "line", source: "fahrt", filter: luftlinie, paint: { "line-color": ["match", ["get", "teil"], "vor", f.tinte, f.tinte3], "line-width": 2, "line-dasharray": [1.5, 2] } },
+    { id: "fahrt-luftlinie", type: "line", source: "fahrt", filter: luftlinie, paint: { "line-color": f.tinte, "line-opacity": ["match", ["get", "teil"], "vor", 1, 0.28], "line-width": 2, "line-dasharray": [1.5, 2] } },
     {
       id: "halte", type: "circle", source: "halte",
       paint: { "circle-color": f.grund, "circle-radius": 4, "circle-stroke-color": ["case", ["get", "vorbei"], f.tinte3, f.tinte], "circle-stroke-width": 2 },
