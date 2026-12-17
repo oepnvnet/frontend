@@ -1,11 +1,11 @@
 <script>
-  import { Band, Deutschlandkarte, Knopf, Leer, Punktverteilung, Tagesverlauf, ZehnPunkte } from "@oepnvnet/style";
+  import { Band, Deutschlandkarte, Knopf, Leer, Rangliste, Tagesverlauf, ZehnPunkte } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
   import { hole, holeEinmal } from "../lib/daten.js";
   import { geh, setze, weg } from "../lib/weg.svelte.js";
   import { ausschnitt, fenster, gewaehlterTag, tag, tagGewaehlt, tagImSatz } from "../lib/zeit.js";
-  import { achse, ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
+  import { ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
   import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.js";
 
   /**
@@ -100,7 +100,7 @@
           {:else if orte.length}
             {@const satzO = satzOrte(orte, { heute: d.heute })}
             {#if satzO}<h2>{satzO}</h2>{/if}
-            <Punktverteilung {orte} {...achse(orte)} onwahl={zumOrt} />
+            <Rangliste {orte} onwahl={zumOrt} />
           {/if}
         </div>
         {#if orte.length}

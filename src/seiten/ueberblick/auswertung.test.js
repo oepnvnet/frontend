@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achse, ortAdresse, orteAuswerten, stundenAusPivot, tagAuswerten, teile } from "./auswertung.js";
+import { ortAdresse, orteAuswerten, stundenAusPivot, tagAuswerten, teile } from "./auswertung.js";
 import { ORTE, PIVOT_15, PIVOT_5 } from "./beispiel.js";
 
 const ohneStunde = (text, stunde) => text.split("\n").filter((z) => !z.startsWith(stunde)).join("\n");
@@ -90,15 +90,6 @@ describe("orteAuswerten", () => {
   it("kommt mit einer leeren Antwort zurecht", () => {
     expect(orteAuswerten({ grenze: 400, orte: [] })).toEqual([]);
     expect(orteAuswerten(null)).toEqual([]);
-  });
-});
-
-describe("achse", () => {
-  it("reicht so weit, dass kein Ort am Rand klebt", () => {
-    const orte = orteAuswerten(ORTE);
-    expect(achse(orte)).toEqual({ von: 40, bis: 98 });
-    expect(achse(orte.filter((o) => o.name !== "Ulm"))).toEqual({ von: 78, bis: 98 });
-    expect(achse([{ anteil: 99.6 }])).toEqual({ von: 78, bis: 100 });
   });
 });
 

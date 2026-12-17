@@ -8,7 +8,7 @@ import { pfad } from "../../lib/weg.svelte.js";
 export const TOLERANZ = 5;
 /** Grenze zwischen „6 bis 15 Minuten“ und „mehr als 15“. */
 export const SPAET = 15;
-/** So viele Orte zeigen Karte und Verteilung, die mit den meisten Halten zuerst. */
+/** So viele Orte zeigen Karte und Rangliste, die mit den meisten Halten zuerst. */
 export const ORTE_ANZAHL = 80;
 /** Orte mit weniger Halten mit Echtzeit fallen heraus; ihr Anteil schwankt zu sehr. */
 export const ORTE_MINDESTENS = 1000;
@@ -121,7 +121,7 @@ export function verlaufFortlaufend(stunden) {
 }
 
 /**
- * Die Orte für Karte und Verteilung: die mit den meisten Halten zuerst, höchstens `anzahl`.
+ * Die Orte für Karte und Rangliste: die mit den meisten Halten zuerst, höchstens `anzahl`.
  * Die zehn größten tragen auf der Karte ihren Namen (gewicht 3), die nächsten fünfzehn sind etwas größer.
  * `bahnhof` ist der Halt mit den meisten Halten im Ort, zu ihm führt die Wahl eines Orts.
  */
@@ -133,12 +133,5 @@ export function orteAuswerten(antwort, anzahl = ORTE_ANZAHL) {
     .map((o, i) => ({ name: o.name, bahnhof: o.bahnhof, lon: o.lon, lat: o.lat, anteil: o.puenktlichkeit, gewicht: i < 10 ? 3 : i < 25 ? 2 : 1 }));
 }
 
-/** Ausschnitt der Achse für die Verteilung: mindestens 78 bis 98 Prozent, weiter, wenn ein Ort darüber hinaus liegt. */
-export function achse(orte) {
-  const werte = orte.map((o) => Math.round(o.anteil));
-  if (!werte.length) return { von: 78, bis: 98 };
-  return { von: Math.max(0, Math.min(78, Math.min(...werte) - 1)), bis: Math.min(100, Math.max(98, Math.max(...werte) + 1)) };
-}
-
-/** Wohin die Wahl eines Orts auf Karte und Verteilung führt: zur Stadt selbst, nicht zu ihrem größten Bahnhof. */
+/** Wohin die Wahl eines Orts auf Karte und Rangliste führt: zur Stadt selbst, nicht zu ihrem größten Bahnhof. */
 export const ortAdresse = (ort, tag) => pfad("ort", ort.name, { tag });
