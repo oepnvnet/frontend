@@ -79,10 +79,17 @@
         {@const mittel = satzMittel(d.mittel)}
         {@const verlauf = satzVerlauf(d.verlauf, d.anteil, { heute: d.heute, fenster: d.fenster })}
         {@const orte = d.orte.fehler ? [] : d.orte}
-        <div class="oben">
-          <div class="links lauf">
+        <!-- Links Satz, Teile, Tagesverlauf und Rangliste untereinander, rechts oben die Karte; auf dem Telefon steht die
+             Karte gleich unter dem Satz -->
+        <div class="raster">
+          <div class="kopf lauf">
             <h1>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</h1>
             <ZehnPunkte von={satz.von} />
+          </div>
+          {#if !d.orte.fehler && orte.length}
+            <div class="karte"><Deutschlandkarte {orte} onwahl={zumOrt} /></div>
+          {/if}
+          <div class="teile lauf">
             {#if mittel}<p class="lesen">{mittel.vor} <b>{mittel.fett}</b> {mittel.nach}</p>{/if}
             <Band teile={d.teile} />
           </div>
@@ -92,24 +99,20 @@
               <Tagesverlauf werte={d.verlauf} ab={d.fenster ? d.verlauf[0].stunde : 0} />
             </section>
           {/if}
+          {#if d.orte.fehler}
+            <section class="orte-teil">
+              <Leer titel={d.orte.fehler} fehler>
+                {#snippet aktion()}<Knopf art="zweit" onclick={() => nochmal++}>Noch einmal versuchen</Knopf>{/snippet}
+              </Leer>
+            </section>
+          {:else if orte.length}
+            {@const satzO = satzOrte(orte, { heute: d.heute })}
+            <section class="orte-teil">
+              {#if satzO}<h2>{satzO}</h2>{/if}
+              <Rangliste {orte} onwahl={zumOrt} />
+            </section>
+          {/if}
         </div>
-
-        {#if d.orte.fehler}
-          <section class="orte-teil">
-            <Leer titel={d.orte.fehler} fehler>
-              {#snippet aktion()}<Knopf art="zweit" onclick={() => nochmal++}>Noch einmal versuchen</Knopf>{/snippet}
-            </Leer>
-          </section>
-        {:else if orte.length}
-          {@const satzO = satzOrte(orte, { heute: d.heute })}
-          <section class="orte-teil">
-            {#if satzO}<h2>{satzO}</h2>{/if}
-            <div class="orte-raster">
-              <div class="rang"><Rangliste {orte} onwahl={zumOrt} /></div>
-              <div class="karte"><Deutschlandkarte {orte} onwahl={zumOrt} /></div>
-            </div>
-          </section>
-        {/if}
 
         <div class="unten lauf">
           <Linien t={d.tag} heute={d.heute || d.fenster} mitTag={tagGewaehlt(weg.frage)} />
@@ -125,21 +128,26 @@
 </div>
 
 <style>
-  /* Oben Deutschland und darunter der Tag Stunde für Stunde, so breit wie ein Text gut lesbar ist; darunter die Orte als
-     Rangliste neben ihrer Karte (7 zu 5) */
+  /* Zwei Spalten (7 zu 5): links Satz, Teile, Tagesverlauf und Rangliste, rechts oben die Karte. Die Karte reicht über
+     alle Zeilen; was sie höher ist als die linke Spalte, nimmt die letzte Zeile auf, damit links keine Lücken entstehen. */
   .ueberblick { display: grid; gap: var(--a-7); }
   .wahl { margin-bottom: calc(-1 * var(--a-2)); }
-  .oben { display: grid; gap: var(--a-7); max-width: 860px; }
-  .orte-raster { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--a-7) var(--a-8); align-items: start; }
-  .verlauf-teil { display: grid; gap: var(--a-3); }
+  .raster { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--a-8); align-items: start; }
+  .raster > * { grid-column: 1; }
+  .raster > .karte { grid-column: 2; grid-row: 1 / span 4; }
+  .teile { display: grid; gap: var(--a-4); margin-top: var(--a-4); }
+  .verlauf-teil { display: grid; gap: var(--a-3); margin-top: var(--a-7); }
+  .orte-teil { display: grid; gap: var(--a-5); margin-top: var(--a-7); }
 
-  .links > h1 + :global(.zehn) { margin-top: var(--a-4); }
+  .kopf > h1 + :global(.zehn) { margin-top: var(--a-4); }
   .ueberblick h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
-  .orte-teil { display: grid; gap: var(--a-5); }
   .orte-teil > h2 { max-width: 34em; }
   .unten { max-width: 860px; }
 
   @media (max-width: 860px) {
-    .oben, .orte-raster { grid-template-columns: minmax(0, 1fr); gap: var(--a-6); }
+    .raster { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .raster > .karte { grid-column: 1; grid-row: auto; margin-top: var(--a-6); }
+    .verlauf-teil, .orte-teil { margin-top: var(--a-6); }
   }
 </style>
