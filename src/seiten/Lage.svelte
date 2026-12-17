@@ -54,7 +54,7 @@
 </div>
 
 <div class="lauf lage">
-  <Laden frage={frageLage} zeilen={2}>
+  <div class="satz"><Laden frage={frageLage} zeilen={2}>
     {#snippet children(d)}
       {#if d.satz}
         <h1>{#each d.satz as [t, fett]}{#if fett}<span class="zahl">{t}</span>{:else}{t}{/if}{/each}</h1>
@@ -63,7 +63,7 @@
         <p class="lesen">Eine andere Uhrzeit oder einen anderen Tag wählen.</p>
       {/if}
     {/snippet}
-  </Laden>
+  </Laden></div>
   <Laden frage={frageTag} zeilen={2}>
     {#snippet children(satz)}
       {#if satz}<h2>Warum es hakte</h2><p class="lesen">{satz}</p>{/if}
@@ -76,6 +76,9 @@
   .uhr { display: flex; align-items: flex-end; gap: var(--a-3); flex: 1 1 320px; max-width: 480px; }
   .uhr > :global(:first-child) { flex: 1; }
   .lage { max-width: 860px; }
+  /* Der Satz zum Zeitpunkt hat seine Höhe, bevor er da ist (drei Zeilen, auf Telefonen fünf) */
+  .satz { min-height: calc(3 * 1.14 * var(--t-aussage)); }
+  @media (max-width: 640px) { .satz { min-height: calc(5 * 1.14 * var(--t-aussage)); } }
   h1 { max-width: 20em; }
   .zahl { color: var(--tinte); }
   .lage :global(h2) { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }

@@ -1,24 +1,25 @@
 <script>
-  import { Wahl } from "@oepnvnet/style";
-  import { geh, pfad, weg } from "./weg.svelte.js";
+  import { Reiter } from "@oepnvnet/style";
+  import { pfad, weg } from "./weg.svelte.js";
 
   /**
-   * Wechselt zwischen den Ansichten für Fachleute: Erkunden, Abfrage, Lage. Erkunden und Abfrage teilen ihre Auswahl;
-   * nach Lage und zurück geht der Tag mit.
+   * Die Seiten für Fachleute als Reiter, wie die Seiten im Kopf: Erkunden, Abfrage, Lage. Erkunden und Abfrage teilen
+   * ihre Auswahl; nach Lage und zurück geht der Tag mit.
    */
-  const ANSICHTEN = [{ wert: "erkunden", name: "Erkunden" }, { wert: "abfrage", name: "Abfrage" }, { wert: "lage", name: "Lage" }];
-
-  function wechsle(ziel) {
+  const ziele = $derived.by(() => {
     const f = weg.frage;
-    if (ziel === "lage") return geh(pfad("lage", { tag: f.von && f.von === f.bis ? f.von : "" }));
-    if (weg.seite === "lage") return geh(pfad(ziel, { von: f.tag, bis: f.tag }));
-    const { je, ...rest } = f;
-    geh(pfad(ziel, ziel === "abfrage" ? f : rest));
-  }
+    const auswahl = weg.seite === "lage" ? { von: f.tag, bis: f.tag } : f;
+    const { je, ...ohneJe } = auswahl;
+    return [
+      { wert: "erkunden", name: "Erkunden", href: pfad("erkunden", ohneJe) },
+      { wert: "abfrage", name: "Abfrage", href: pfad("abfrage", auswahl) },
+      { wert: "lage", name: "Lage", href: pfad("lage", { tag: weg.seite === "lage" ? f.tag : f.von && f.von === f.bis ? f.von : "" }) },
+    ];
+  });
 </script>
 
-<div class="ansichten"><Wahl optionen={ANSICHTEN} wert={weg.seite} name="Ansicht" onwahl={wechsle} /></div>
+<div class="ansichten"><Reiter seiten={ziele} wert={weg.seite} name="Auswerten" /></div>
 
 <style>
-  .ansichten { margin-bottom: var(--a-5); }
+  .ansichten { margin-bottom: var(--a-4); }
 </style>

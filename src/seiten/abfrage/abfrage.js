@@ -10,9 +10,6 @@ export function vorlageWerte(v) {
   return { kennzahl: v.frage?.kennzahl ?? "", je: (v.frage?.dimensionen ?? []).join(",") };
 }
 
-/** Die erste Bedingung einer Vorlage, die noch einen Wert braucht (etwa die Linie), oder "". */
-export const offeneBedingung = (v) => (v.frage?.filter ?? []).find((f) => !f.werte?.length)?.dimension ?? "";
-
 const zelle = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const zahl = (v) => (v == null ? "" : String(v).replace(".", ","));
 

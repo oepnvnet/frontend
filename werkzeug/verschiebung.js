@@ -25,9 +25,11 @@ const SCHRITTE = [
   { name: "zu den Zahlen", klick: { rolle: "link", name: "Zahlen", kopf: true } },
   { name: "Zahlen: Gestern", klick: { rolle: "radio", name: "Gestern" } },
   { name: "zu Auswerten", klick: { rolle: "link", name: "Auswerten", kopf: true } },
-  { name: "Erkunden: 7 Tage", klick: { rolle: "radio", name: "7 Tage" } },
-  { name: "zur Abfrage", klick: { rolle: "radio", name: "Abfrage" } },
-  { name: "zur Lage", klick: { rolle: "radio", name: "Lage" } },
+  { name: "Erkunden: Filter öffnen", klick: { rolle: "button", name: "Filter" } },
+  { name: "Erkunden: Filter schließen", klick: { rolle: "button", name: "Fertig", ueberall: true } },
+  { name: "Erkunden mit zwei Bedingungen", adresse: `/erkunden?von=${gestern}&bis=${gestern}&bahnhof=K%C3%B6ln+Hbf&nicht_bereich=Fernverkehr` },
+  { name: "zur Abfrage", klick: { rolle: "link", name: "Abfrage" } },
+  { name: "zur Lage", klick: { rolle: "link", name: "Lage" } },
   { name: "Lage: wie damals bekannt", klick: { rolle: "radio", name: "Wie damals bekannt" } },
   { name: "zum Überblick", klick: { rolle: "link", name: "Überblick", kopf: true } },
   { name: "Ort laden", adresse: `/ort/K%C3%B6ln?tag=${gestern}` },
@@ -64,7 +66,7 @@ for (const s of SCHRITTE) {
     if (s.adresse) {
       await seite.goto(BASIS + s.adresse, { waitUntil: "domcontentloaded" });
     } else {
-      const bereich = s.klick.kopf ? seite.locator("header") : seite.locator("main");
+      const bereich = s.klick.kopf ? seite.locator("header") : s.klick.ueberall ? seite.locator("body") : seite.locator("main");
       await bereich.getByRole(s.klick.rolle, { name: s.klick.name, exact: true }).first().click({ timeout: 15000 });
     }
   } catch (e) {

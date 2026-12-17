@@ -96,3 +96,54 @@ export function serverAuswahl(auswahl, fenster = false, jetzt = new Date()) {
 
 /** Ob die Auswahl einen einzelnen Tag (oder die letzten 24 Stunden) zeigt. */
 export const einTag = (auswahl) => auswahl.von === auswahl.bis;
+
+/**
+ * Fern- oder Nahverkehr aus den Bedingungen: „Fernverkehr“, „Nahverkehr“ oder "" für alle. „ohne Fernverkehr“
+ * (aus einem alten Verweis) ist Nahverkehr und umgekehrt.
+ */
+export function verkehrAus(auswahl) {
+  const b = auswahl.bedingungen.find((x) => x.dimension === "bereich" && x.werte.length === 1);
+  if (!b) return "";
+  const andere = { Fernverkehr: "Nahverkehr", Nahverkehr: "Fernverkehr" };
+  return b.operator === "ist" ? b.werte[0] : andere[b.werte[0]] ?? "";
+}
+
+/** Die Kennzahlen in Worten, die ein Mensch ohne Fachsprache versteht. */
+export const KENNZAHL_NAMEN = {
+  puenktlichkeit: "Pünktlichkeit",
+  mittel: "Verspätung im Mittel",
+  p90: "Verspätung bei 9 von 10",
+  ausfall: "Ausfälle",
+  echtzeitanteil: "Anteil mit Echtzeit",
+  halte: "Zahl der Halte",
+};
+
+const kurz = (t) => new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" });
+
+/** Ein eigener Zeitraum in Worten: „1.12. bis 3.12.“, ein einzelner Tag „1.12.“. */
+export const zeitraumName = (a) => (a.von === a.bis ? kurz(a.von) : `${kurz(a.von)} bis ${kurz(a.bis)}`);
+
+/**
+ * Was von der Vorgabe abweicht, je als { schluessel, text, weg(frage) }: weg liefert die Werte für setze(), die es
+ * herausnehmen. Reihenfolge: Bedingungen, Verkehr, Kennzahl, Toleranz, Aufteilung.
+ */
+export function gewaehltText(auswahl, { dimName = (k) => k, je = false } = {}) {
+  const aus = [];
+  for (const b of auswahl.bedingungen) {
+    for (const w of b.werte) {
+      const nicht = b.operator === "ist_nicht";
+      const text = b.dimension === "bereich" ? `${nicht ? "ohne" : "nur"} ${w}` : `${nicht ? "ohne " : ""}${w}`;
+      aus.push({ schluessel: `${parameter(b.dimension, b.operator)}=${w}`, text, titel: dimName(b.dimension), weg: (f) => ohneWert(f, b.dimension, b.operator, w) });
+    }
+  }
+  if (auswahl.kennzahl !== VORGABE.kennzahl) {
+    aus.push({ schluessel: "kennzahl", text: KENNZAHL_NAMEN[auswahl.kennzahl] ?? auswahl.kennzahl, weg: () => ({ kennzahl: "" }) });
+  }
+  if (auswahl.kennzahl === "puenktlichkeit" && auswahl.toleranz !== VORGABE.toleranz) {
+    aus.push({ schluessel: "toleranz", text: `pünktlich bis ${auswahl.toleranz} ${auswahl.toleranz === 1 ? "Minute" : "Minuten"}`, weg: () => ({ toleranz: "" }) });
+  }
+  if (je) {
+    for (const d of auswahl.je) aus.push({ schluessel: `je=${d}`, text: `je ${dimName(d)}`, weg: () => ({ je: auswahl.je.filter((x) => x !== d).join(",") }) });
+  }
+  return aus;
+}

@@ -1,137 +1,151 @@
 <script>
-  import { Datumswahl, Hinweis, Knopf, Liste, Suche, Wahl } from "@oepnvnet/style";
-  import { JE_HOECHSTENS, mitWert, ohneWert, parameter, TOLERANZEN, zeitraeume, zeitraumArt } from "./auswahl.js";
+  import { Datumswahl, Fenster, Hinweis, Knopf, Liste, Schalter, Suche, Wahl } from "@oepnvnet/style";
+  import { gewaehltText, KENNZAHL_NAMEN, verkehrAus, mitWert, ohneWert, parameter, TOLERANZEN, zeitraeume, zeitraumArt, zeitraumName } from "./auswahl.js";
   import { hole } from "./daten.js";
   import { setze, weg } from "./weg.svelte.js";
-  import { tag, zahl } from "./zeit.js";
+  import { tag } from "./zeit.js";
 
   /**
-   * Die Auswahl über Erkunden und Abfrage: Zeitraum, Kennzahl, Toleranz, Bedingungen; mit `je` auch, wonach die
-   * Abfrage aufteilt. verzeichnis: Antwort von /erkunden/verzeichnis. auswahl: aus leseAuswahl(). Jede Wahl landet
-   * in der Adresse. bedingung: die Dimension, für die gerade ein Wert gesucht wird, bindbar (eine Vorlage setzt sie).
+   * Die Auswahl über Erkunden und Abfrage in einer Zeile: eine Suche nach Halt, Ort oder Linie, der Zeitraum und
+   * „Filter“. Hinter Filter liegt alles Weitere: was gezählt wird, ab wann pünktlich, Fern- oder Nahverkehr, ein eigener
+   * Zeitraum und welche Wahl ausgeschlossen wird. Darunter steht in einer leisen Zeile, was von der Vorgabe abweicht;
+   * ein Klick nimmt es heraus. Ihr Platz ist immer da, damit darunter nichts springt.
+   * verzeichnis: /erkunden/verzeichnis. auswahl: aus leseAuswahl(). je: die Abfrage teilt auf (Liste in der Zeile).
    */
-  let { verzeichnis, auswahl, je = false, bedingung = $bindable("bahnhof") } = $props();
+  let { verzeichnis, auswahl, je = false } = $props();
 
-  const dim = (k) => verzeichnis.dimensionen.find((d) => d.schluessel === k);
-  const name = (k) => dim(k)?.name ?? k;
-  const KENNZAHLEN = $derived(verzeichnis.kennzahlen.map((k) => ({ wert: k.schluessel, name: k.name })));
-  const TOL = TOLERANZEN.map((t) => ({ wert: String(t), name: `${t} ${t === 1 ? "Minute" : "Minuten"}` }));
+  const dimName = (k) => verzeichnis.dimensionen.find((d) => d.schluessel === k)?.name ?? k;
 
-  // Zeitraum
-  const ZEITEN = [...zeitraeume().map(({ wert, name }) => ({ wert, name })), { wert: "zeitraum", name: "Zeitraum" }];
-  let eigenerZeitraum = $state(false);
-  const zeitArt = $derived(eigenerZeitraum ? "zeitraum" : zeitraumArt(auswahl));
+  // Zeitraum: die Vorgaben als eine Liste; ein eigener Zeitraum steht als weitere Option darin
+  const zeitArt = $derived(zeitraumArt(auswahl));
+  const ZEITEN = $derived([
+    ...zeitraeume().map(({ wert, name }) => ({ wert, name })),
+    ...(zeitArt === "zeitraum" ? [{ wert: "zeitraum", name: zeitraumName(auswahl) }] : []),
+  ]);
   function waehleZeit(w) {
-    eigenerZeitraum = w === "zeitraum";
     const z = zeitraeume().find((x) => x.wert === w);
     if (z) setze({ von: z.von, bis: z.bis });
   }
 
-  // Aufteilen nach (Abfrage): eine Liste je Stelle, die letzte leer zum Ergänzen
-  const KEINE = { wert: "", name: "nichts weiter" };
-  const aufteilbar = $derived(verzeichnis.pivot_dimensionen?.length ? verzeichnis.pivot_dimensionen : verzeichnis.dimensionen.map((d) => d.schluessel));
-  const stellen = $derived(auswahl.je.length < JE_HOECHSTENS ? [...auswahl.je, ""] : auswahl.je);
-  function setzeJe(i, wert) {
-    const neu = [...auswahl.je];
-    if (wert) neu[i] = wert; else neu.splice(i, 1);
-    setze({ je: [...new Set(neu.filter(Boolean))].join(",") });
-  }
-
-  // Bedingung ergänzen: Dimension, nur oder ohne, dann den Wert suchen
-  const SUCHBAR = ["bahnhof", "gemeinde", "linie", "gattung", "betreiber", "verbund", "landkreis", "bundesland", "verkehrsmittel", "zugnummer", "richtung"];
-  const BEDINGBAR = $derived(SUCHBAR.filter((k) => dim(k)).map((k) => ({ wert: k, name: name(k) })));
-  let richtung = $state("ist");
+  // Eine Suche für alles, was man wählen kann; die Art ergibt sich aus der Gruppe des Treffers
+  const ARTEN = [["bahnhof", "Halte"], ["gemeinde", "Orte"], ["linie", "Linien"]];
   let text = $state("");
   let gruppen = $state([]);
-  let hinweis = $state(null); // { art, text }: nichts gefunden oder ein Fehler beim Suchen
+  let hinweis = $state(null);
   let uhr, lauf = 0;
 
   function suche(t) {
     clearTimeout(uhr);
     const meiner = ++lauf;
     hinweis = null;
-    if (!t.trim()) { gruppen = []; return; }
+    if (t.trim().length < 2) { gruppen = []; return; }
     uhr = setTimeout(async () => {
-      try {
-        const zeit = auswahl.von ? { von: auswahl.von, bis: auswahl.bis } : { von: tag(0), bis: tag(0) };
-        const d = await hole("/editor/werte", { dimension: bedingung, suche: t.trim(), frage: { kennzahl: auswahl.kennzahl, ...zeit, filter: auswahl.bedingungen } });
-        if (meiner !== lauf) return;
-        const eintraege = (d.werte ?? []).slice(0, 8).map((w) => ({ wert: w.wert, name: w.wert, zusatz: w.halte ? zahl(w.halte) + " Halte" : "" }));
-        gruppen = eintraege.length ? [{ name: name(bedingung), eintraege }] : [];
-        if (!eintraege.length) hinweis = { art: "sache", text: `Kein Wert für ${name(bedingung)} passt zu „${t.trim()}“ im gewählten Zeitraum. Anders schreiben oder weniger Buchstaben eingeben.` };
-      } catch (e) {
-        if (meiner === lauf) { gruppen = []; hinweis = { art: "fehler", text: e.message }; }
+      const zeit = auswahl.von ? { von: auswahl.von, bis: auswahl.bis } : { von: tag(-1), bis: tag(0) };
+      const frage = (dimension) => hole("/editor/werte", { dimension, suche: t.trim(), frage: { kennzahl: auswahl.kennzahl, ...zeit, filter: [] } });
+      const antworten = await Promise.allSettled(ARTEN.map(([d]) => frage(d)));
+      if (meiner !== lauf) return;
+      gruppen = ARTEN.map(([dimension, name], i) => ({
+        name,
+        eintraege: (antworten[i].value?.werte ?? []).slice(0, 5).map((w) => ({ wert: `${dimension}\n${w.wert}`, name: w.wert })),
+      })).filter((g) => g.eintraege.length);
+      if (!gruppen.length) {
+        const fehler = antworten.find((a) => a.status === "rejected");
+        hinweis = fehler ? { art: "fehler", text: fehler.reason.message } : { art: "sache", text: `Nichts gefunden zu „${t.trim()}“. Anders schreiben oder weniger Buchstaben eingeben.` };
       }
     }, 250);
   }
 
   function nimm(e) {
-    setze(mitWert(weg.frage, bedingung, richtung, e.wert));
+    const [dimension, wert] = e.wert.split("\n");
+    setze(mitWert(weg.frage, dimension, "ist", wert));
     text = "";
     gruppen = [];
     hinweis = null;
   }
+
+  // Aufteilen (Abfrage): eine Dimension in der Zeile, weitere hinter Filter
+  const aufteilbar = $derived((verzeichnis.pivot_dimensionen?.length ? verzeichnis.pivot_dimensionen : verzeichnis.dimensionen.map((d) => d.schluessel))
+    .map((k) => ({ wert: k, name: "je " + dimName(k) })));
+  const KEINE = { wert: "", name: "insgesamt" };
+
+  // Was von der Vorgabe abweicht, als Zeile zum Herausnehmen
+  const gewaehlt = $derived(gewaehltText(auswahl, { dimName, je }));
+
+  let filterOffen = $state(false);
+  const KENNZAHLEN = $derived(verzeichnis.kennzahlen.map((k) => ({ wert: k.schluessel, name: KENNZAHL_NAMEN[k.schluessel] ?? k.name })));
+  const TOL = TOLERANZEN.map((t) => ({ wert: String(t), name: `höchstens ${t} ${t === 1 ? "Minute" : "Minuten"} später` }));
+  const VERKEHR = [{ wert: "", name: "Alle" }, { wert: "Fernverkehr", name: "Fernverkehr" }, { wert: "Nahverkehr", name: "Nahverkehr" }];
+  const verkehr = $derived(verkehrAus(auswahl));
+  const wahlen = $derived(auswahl.bedingungen.filter((b) => b.dimension !== "bereich"));
+
+  // Eine Wahl ausschließen oder wieder einschließen: der Wert wechselt zwischen `x` und `nicht_x`
+  const umschalten = (b, w, aus) => setze(mitWert(weg.frage, b.dimension, aus ? "ist_nicht" : "ist", w));
 </script>
 
 <div class="auswahl">
-  <div class="wahlzeile">
-    <!-- Fünf Zeiträume passen auf Telefonen nicht in eine Zeile; dort steht dieselbe Wahl als Liste -->
-    <div class="breit-nur"><Wahl optionen={ZEITEN} wert={zeitArt} name="Zeitraum" onwahl={waehleZeit} /></div>
-    <div class="schmal-nur feld"><Liste name="Zeitraum" optionen={ZEITEN} wert={zeitArt} onchange={(e) => waehleZeit(e.currentTarget.value)} /></div>
-    {#if zeitArt === "zeitraum"}
-      <div class="datum"><Datumswahl name="Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} max={tag(0)} onwahl={({ von, bis }) => von && bis && setze({ von, bis })} /></div>
-    {/if}
-  </div>
-
-  <div class="felder">
-    <div class="feld"><Liste name="Kennzahl" optionen={KENNZAHLEN} wert={auswahl.kennzahl} onchange={(e) => setze({ kennzahl: e.currentTarget.value })} /></div>
-    {#if auswahl.kennzahl === "puenktlichkeit"}
-      <div class="feld schmal"><Liste name="Pünktlich bis" optionen={TOL} wert={String(auswahl.toleranz)} onchange={(e) => setze({ toleranz: e.currentTarget.value })} /></div>
-    {/if}
+  <div class="zeile">
+    <div class="suche"><Suche bind:wert={text} platzhalter="Ort, Linie oder Halt" name="Ort, Linie oder Halt suchen" {gruppen} onsuche={suche} onwahl={nimm} /></div>
+    <div class="zeit"><Liste name="" aria-label="Zeitraum" optionen={ZEITEN} wert={zeitArt} onwahl={waehleZeit} /></div>
     {#if je}
-      {#each stellen as d, i (i + d)}
-        <div class="feld">
-          <Liste name={i === 0 ? "Aufteilen nach" : "und nach"} wert={d}
-            optionen={[...(d ? [] : [KEINE]), ...aufteilbar.filter((k) => k === d || !auswahl.je.includes(k)).map((k) => ({ wert: k, name: name(k) })), ...(d ? [KEINE] : [])]}
-            onchange={(e) => setzeJe(i, e.currentTarget.value)} />
-        </div>
-      {/each}
+      <div class="je"><Liste name="" aria-label="Aufteilen nach" optionen={[KEINE, ...aufteilbar]} wert={auswahl.je[0] ?? ""}
+        onwahl={(w) => setze({ je: [w, ...auswahl.je.slice(1)].filter(Boolean).join(",") })} /></div>
     {/if}
+    <Knopf art="zweit" symbol="filter" aria-haspopup="dialog" onclick={() => (filterOffen = true)}>Filter</Knopf>
   </div>
+  {#if hinweis}<div class="hinweis"><Hinweis art={hinweis.art}>{hinweis.text}</Hinweis></div>{/if}
 
-  <div class="felder">
-    <div class="feld"><Liste name="Bedingung" optionen={BEDINGBAR} bind:wert={bedingung} onchange={() => { text = ""; gruppen = []; hinweis = null; }} /></div>
-    <Wahl optionen={[{ wert: "ist", name: "nur" }, { wert: "ist_nicht", name: "ohne" }]} bind:wert={richtung} name="Nur oder ohne" />
-    <div class="feld breit"><Suche bind:wert={text} platzhalter="{name(bedingung)} suchen" name="{name(bedingung)} suchen" {gruppen} onsuche={suche} onwahl={nimm} /></div>
+  <div class="gewaehlt" aria-label="Gewählt">
+    {#each gewaehlt as g (g.schluessel)}
+      <Knopf art="text" symbol="zu" aria-label="{g.text} entfernen" onclick={() => setze(g.weg(weg.frage))}>{g.text}</Knopf>
+    {/each}
   </div>
+</div>
 
-  {#if hinweis}<Hinweis art={hinweis.art}>{hinweis.text}</Hinweis>{/if}
-
-  {#if auswahl.bedingungen.length}
-    <div class="bedingungen" aria-label="Bedingungen">
-      {#each auswahl.bedingungen as b (parameter(b.dimension, b.operator))}
-        <span class="wer">{b.operator === "ist_nicht" ? "ohne" : "nur"} {name(b.dimension)}</span>
+<Fenster bind:offen={filterOffen} titel="Filter">
+  <Liste name="Was gezählt wird" optionen={KENNZAHLEN} wert={auswahl.kennzahl} onwahl={(w) => setze({ kennzahl: w })} />
+  {#if auswahl.kennzahl === "puenktlichkeit"}
+    <Liste name="Pünktlich heißt" optionen={TOL} wert={String(auswahl.toleranz)} onwahl={(w) => setze({ toleranz: w })} />
+  {/if}
+  <div class="gruppe">
+    <span class="name">Verkehr</span>
+    <Wahl optionen={VERKEHR} wert={verkehr} name="Verkehr" onwahl={(w) => setze({ bereich: w, nicht_bereich: "" })} />
+  </div>
+  <Datumswahl name="Eigener Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} max={tag(0)} onwahl={({ von, bis }) => von && bis && setze({ von, bis })} />
+  {#if je}
+    {#each [1, 2] as i (i)}
+      {#if auswahl.je.length >= i}
+        <Liste name="Und aufteilen nach" optionen={[KEINE, ...aufteilbar.filter((a) => a.wert === auswahl.je[i] || !auswahl.je.includes(a.wert))]} wert={auswahl.je[i] ?? ""}
+          onwahl={(w) => { const n = [...auswahl.je]; if (w) n[i] = w; else n.splice(i, 1); setze({ je: n.filter(Boolean).join(",") }); }} />
+      {/if}
+    {/each}
+  {/if}
+  {#if wahlen.length}
+    <div class="gruppe">
+      <span class="name">Gewählt</span>
+      {#each wahlen as b (parameter(b.dimension, b.operator))}
         {#each b.werte as w (w)}
-          <Knopf art="zweit" symbol="zu" aria-label="{w} entfernen" onclick={() => setze(ohneWert(weg.frage, b.dimension, b.operator, w))}>{w}</Knopf>
+          <Schalter an={b.operator === "ist_nicht"} onwechsel={(aus) => umschalten(b, w, aus)}>{w} ausschließen</Schalter>
         {/each}
       {/each}
     </div>
   {/if}
-</div>
+  {#snippet knoepfe()}<Knopf onclick={() => (filterOffen = false)}>Fertig</Knopf>{/snippet}
+</Fenster>
 
 <style>
-  .auswahl { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--a-4); margin-bottom: var(--a-7); }
-  .schmal-nur { display: none; }
-  .felder { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--a-3) var(--a-4); }
-  .feld { flex: 0 1 240px; min-width: 0; }
-  .feld.schmal { flex-basis: 160px; }
-  .feld.breit { flex: 1 1 280px; }
-  .datum { flex: 0 1 320px; min-width: 0; }
-  .bedingungen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-2) var(--a-3); }
-  .wer { font-size: var(--t-klein); color: var(--tinte-2); }
+  .auswahl { margin: var(--a-5) 0 var(--a-6); }
+  .zeile { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-3); }
+  .suche { flex: 1 1 320px; min-width: 0; max-width: 480px; }
+  .zeit { flex: 0 1 200px; min-width: 0; }
+  .je { flex: 0 1 220px; min-width: 0; }
+  .hinweis { margin-top: var(--a-2); }
+  /* Die Zeile mit der Wahl hat immer ihre Höhe, auch leer: Erscheint etwas darin, springt darunter nichts */
+  .gewaehlt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a-3); min-height: var(--h); margin: var(--a-2) 0 0 -6px; }
+  .gewaehlt :global(.knopf) { color: var(--tinte-2); text-decoration: none; }
+  .gruppe { display: grid; gap: var(--a-2); }
+  .name { font-size: var(--t-klein); line-height: 20px; font-weight: 500; color: var(--tinte-2); }
   @media (max-width: 640px) {
-    .breit-nur { display: none; }
-    .schmal-nur { display: block; }
-    .feld, .feld.schmal, .feld.breit, .datum { flex: 1 1 100%; width: 100%; }
+    .suche { flex-basis: 100%; max-width: none; }
+    .zeit, .je { flex: 1 1 0; }
   }
 </style>

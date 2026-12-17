@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abfrage, alsCsv, csvName, offeneBedingung, vorlageWerte } from "./abfrage.js";
+import { abfrage, alsCsv, csvName, vorlageWerte } from "./abfrage.js";
 
 const ANTWORT = {
   von: "2026-12-16", bis: "2026-12-16",
@@ -25,10 +25,8 @@ describe("Abfrage", () => {
     expect(csvName(ANTWORT)).toBe("oepnv-net-puenktlichkeit-2026-12-16.csv");
   });
 
-  it("übernimmt aus einer Vorlage Kennzahl, Aufteilung und die Bedingung, die noch fehlt", () => {
+  it("übernimmt aus einer Vorlage Kennzahl und Aufteilung", () => {
     const v = { frage: { kennzahl: "mittel", dimensionen: ["stunde", "wochentag"], filter: [{ dimension: "linie", operator: "ist", werte: [] }] } };
     expect(vorlageWerte(v)).toEqual({ kennzahl: "mittel", je: "stunde,wochentag" });
-    expect(offeneBedingung(v)).toBe("linie");
-    expect(offeneBedingung({ frage: { filter: [] } })).toBe("");
   });
 });
