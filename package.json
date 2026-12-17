@@ -9,7 +9,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pruefe:verschiebung": "node werkzeug/verschiebung.js",
+    "pruefe:ueberlappung": "node werkzeug/ueberlappung.js"
   },
   "dependencies": {
     "@oepnvnet/style": "github:oepnvnet/style"
