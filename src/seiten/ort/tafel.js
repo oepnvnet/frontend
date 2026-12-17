@@ -95,3 +95,7 @@ export function mehrText(s, stunde, art, offen) {
   const was = art === "an" ? "Ankünfte" : "Abfahrten";
   return s.fertig ? `Alle ${s.zeilen.length} ${was} um ${stunde} Uhr` : `Alle ${was} um ${stunde} Uhr`;
 }
+
+/** Der Name des Zugs wie beim Server (Dimension zugnummer): Linie und Nummer der Fahrt, etwa „S19 32005“; "" ohne Nummer. */
+export const zugName = (z) => (z?.linie && z?.nummer ? `${z.linie} ${z.nummer}` : "");
+

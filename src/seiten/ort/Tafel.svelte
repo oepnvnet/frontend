@@ -1,7 +1,8 @@
 <script>
   import { Fahrt, Knopf, Stunde } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
-  import { fahrt, hatMehr, ladeStunde, mehrText, ZUERST } from "./tafel.js";
+  import { pfad } from "../../lib/weg.svelte.js";
+  import { fahrt, hatMehr, ladeStunde, mehrText, zugName, ZUERST } from "./tafel.js";
 
   /**
    * Die Tafel für drei Stunden: je Stunde die ersten Fahrten, auf Wunsch alle.
@@ -71,7 +72,14 @@
           <div class="inhalt">
             {#if ganz.zeilen.length}
               <div class="fahrten">
-                {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}<Fahrt {...fahrt(z)} />{/each}
+                {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}
+                  {@const name = zugName(z)}
+                  {#if name}
+                    <a class="zug" href={pfad("zug", name)} title="{name}: Pünktlichkeit der letzten vier Wochen"><Fahrt {...fahrt(z)} einzeilig={!schmal} /></a>
+                  {:else}
+                    <div class="zug"><Fahrt {...fahrt(z)} einzeilig={!schmal} /></div>
+                  {/if}
+                {/each}
               </div>
               {#if hatMehr(ganz)}
                 <div class="mehr">
@@ -94,7 +102,11 @@
 <style>
   .stunde { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 var(--a-5); align-items: start; padding: var(--a-3) 0; }
   .inhalt { min-height: 64px; display: grid; align-content: center; }
-  .fahrten { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: var(--a-3) var(--a-6); }
+  /* Eine Spalte, von oben nach unten in der Reihenfolge der Abfahrt; jede Fahrt führt zu ihrem Zug */
+  .fahrten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .zug { display: block; min-height: var(--h); padding: 6px var(--a-2); margin: 0 calc(-1 * var(--a-2)); border-radius: 10px; color: inherit; text-decoration: none; }
+  a.zug:hover { background: var(--flaeche); }
+  a.zug:focus-visible { outline: 2px solid var(--tinte); outline-offset: -2px; }
   .mehr { margin: var(--a-1) 0 0 -6px; }
   .fehler { color: var(--schlecht); font-size: var(--t-klein); margin-left: 6px; }
   @media (max-width: 640px) {

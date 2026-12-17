@@ -7,5 +7,5 @@ it("ordnet Treffer nach Halt, Ort, Linie und Zug und führt jeden an seinen Ort"
   expect(ziel(g[0].eintraege[0])).toBe("/ort/Kassel%20Hbf");
   expect(ziel({ wert: "gemeinde\nKassel" }, { tag: "2026-12-16" })).toBe("/ort/Kassel?tag=2026-12-16");
   expect(ziel(g[1].eintraege[0])).toBe("/erkunden?linie=RE4+%C2%B7+National+Express");
-  expect(ziel({ wert: "zugnummer\nICE 578" }, { tag: "2026-12-16" })).toBe("/erkunden?von=2026-12-16&bis=2026-12-16&zugnummer=ICE+578");
+  expect(ziel({ wert: "zugnummer\nICE 578" }, { tag: "2026-12-16" })).toBe("/zug/ICE%20578");
 });

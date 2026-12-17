@@ -1,0 +1,50 @@
+// Ein Zug über die letzten vier Wochen, aus POST /erkunden/abfrage mit dem Zug (Dimension zugnummer) als Bedingung.
+
+import { prozent, stufeVonZehn } from "@oepnvnet/style";
+import { tag, vonZehn, zahl } from "../../lib/zeit.js";
+
+/** So viele Tage blickt die Seite zurück, bis gestern. */
+export const TAGE = 28;
+
+/** Die Frage an /erkunden/abfrage für einen Zug: Pünktlichkeit je Tag und je Halt. */
+export function zugfrage(name, jetzt = new Date()) {
+  return {
+    kennzahl: "puenktlichkeit", toleranz_min: 5, von: tag(-TAGE, jetzt), bis: tag(-1, jetzt), verlauf: true,
+    filter: [{ dimension: "zugnummer", operator: "ist", werte: [name] }],
+    kacheln: ["puenktlichkeit", "mittel", "ausfall", "halte"],
+    listen: [{ dimension: "bahnhof", anzahl: 80, reihenfolge: "meiste" }, { dimension: "richtung", anzahl: 3, reihenfolge: "meiste" }],
+  };
+}
+
+const kachel = (d, k) => d?.kacheln?.find((x) => x.kennzahl === k)?.wert ?? null;
+const kurz = (t) => new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { day: "numeric", month: "numeric", timeZone: "UTC" });
+
+/**
+ * Was die Seite über den Zug sagt: { leer } ohne Halte mit Echtzeit, sonst { kopf: { vorne, zahl, hinten, stufe, von },
+ * satz: [[text, fett]], halte: [{ name, anteil }] für die Rangliste, richtung, tage }.
+ */
+export function zugAuswerten(d, name) {
+  const anteil = kachel(d, "puenktlichkeit");
+  if (!d?.halte || anteil == null) return { leer: true };
+  const n = vonZehn(anteil);
+  const tage = (d.verlauf ?? []).filter((v) => v.kennzahl != null && v.mit_echtzeit > 0);
+  const satz = [[`An ${zahl(tage.length)} Tagen gefahren`]];
+  const mittel = kachel(d, "mittel"), ausfall = kachel(d, "ausfall");
+  if (mittel != null) satz.push([", im Mittel "], [`${zahl(mittel, 1)} Minuten`, true], [" später"]);
+  satz.push(["."]);
+  if (ausfall >= 0.5) satz.push([" "], [prozent(ausfall, 1), true], [" der Halte fielen aus."]);
+  const schlechtester = tage.length > 1 ? tage.reduce((a, b) => (b.kennzahl < a.kennzahl ? b : a)) : null;
+  if (schlechtester && schlechtester.kennzahl < anteil - 10) {
+    satz.push([" Am schlechtesten am "], [kurz(schlechtester.wert.slice(0, 10)), true], [` mit ${prozent(schlechtester.kennzahl)} pünktlich.`]);
+  }
+  const halte = (d.listen?.find((l) => l.dimension === "bahnhof")?.eintraege ?? [])
+    // Ein einzelner Zug hält an einem Halt höchstens einmal am Tag: „wenig Daten“ (unter 200 Halten) gilt hier immer
+    .filter((e) => e.kennzahl != null)
+    .map((e) => ({ name: e.wert, anteil: e.kennzahl }));
+  const richtung = d.listen?.find((l) => l.dimension === "richtung")?.eintraege?.[0]?.wert ?? "";
+  return {
+    leer: false,
+    kopf: { vorne: `${name}: in den letzten vier Wochen waren `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
+    satz, halte, richtung, tage: tage.length,
+  };
+}

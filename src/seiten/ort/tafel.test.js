@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fahrt, gleisNummer, hatMehr, ladeStunde, mehrText, nimmSeite, tafelAdresse, ZUERST } from "./tafel.js";
+import { ZUERST, fahrt, gleisNummer, hatMehr, ladeStunde, mehrText, nimmSeite, tafelAdresse, zugName } from "./tafel.js";
 
 // Zeilen aus GET /karte/tafel für Köln Hbf am 16.12.2026, Züge und S-Bahnen, gekürzt
 const z = (soll, linie, nummer, richtung, mehr = {}) => ({ soll: `2026-12-16T${soll}:00+01:00`, linie, nummer, richtung, gleis: "10 A-B", status: "planmäßig", verspaetung_min: 0, ...mehr });
@@ -98,3 +98,11 @@ describe("mehr", () => {
     expect(mehrText(viele, 17, "ab", true)).toBe("Weniger zeigen");
   });
 });
+
+describe("zugName", () => {
+  it("nennt den Zug so, wie der Server ihn kennt, damit die Fahrt zu seiner Seite führt", () => {
+    expect(zugName(z("17:00", "S19", "32005", "Düren, Bf"))).toBe("S19 32005");
+    expect(zugName({ linie: "Bus 106", nummer: "" })).toBe("");
+  });
+});
+

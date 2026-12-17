@@ -10,8 +10,9 @@
   import Erkunden from "./seiten/Erkunden.svelte";
   import Abfrage from "./seiten/Abfrage.svelte";
   import Lage from "./seiten/Lage.svelte";
+  import Zug from "./seiten/Zug.svelte";
 
-  const SEITEN = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage };
+  const SEITEN = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug };
   const Seite = $derived(SEITEN[weg.seite]);
 
   function melde(fehler) {
