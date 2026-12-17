@@ -1,6 +1,7 @@
 // Misst, wie weit sich die Seite verschiebt, während jemand zwischen allen Seiten wechselt und jede Wahl anklickt.
 // Gezählt wird jede Verschiebung (Layout Shift), auch die direkt nach einem Klick, die der Browser sonst verzeiht:
-// Nichts soll springen, wenn eine Seite wechselt, ein Knopf gedrückt wird oder Daten ankommen.
+// Nichts soll springen, wenn eine Seite wechselt, ein Knopf gedrückt wird oder Daten ankommen. Nur Marken in Grafiken
+// (Säulen, die mit neuen Daten wachsen) zählen nicht.
 //
 //   npm run dev                                   (oder npm run build && npx vite preview)
 //   node werkzeug/verschiebung.js http://localhost:5173
@@ -24,7 +25,7 @@ const SCHRITTE = [
   { name: "zur Reise", klick: { rolle: "link", name: "Reise", kopf: true } },
   { name: "zu den Zahlen", klick: { rolle: "link", name: "Zahlen", kopf: true } },
   { name: "Zahlen: Gestern", klick: { rolle: "radio", name: "Gestern" } },
-  { name: "zu Auswerten", klick: { rolle: "link", name: "Auswerten", kopf: true } },
+  { name: "zu Erkunden", adresse: "/erkunden" },
   { name: "Erkunden: Filter öffnen", klick: { rolle: "button", name: "Filter" } },
   { name: "Erkunden: Filter schließen", klick: { rolle: "button", name: "Fertig", ueberall: true } },
   { name: "Erkunden mit zwei Bedingungen", adresse: `/erkunden?von=${gestern}&bis=${gestern}&bahnhof=K%C3%B6ln+Hbf&nicht_bereich=Fernverkehr` },
@@ -44,6 +45,14 @@ await seite.addInitScript(() => {
   window.__verschiebungen = [];
   new PerformanceObserver((liste) => {
     for (const e of liste.getEntries()) {
+      // Säulen und Linien einer Grafik ändern ihre Höhe mit den Daten; das ist kein Springen der Seite.
+      // Ein Eintrag zählt nicht, wenn alle bewegten Knoten Marken einer Grafik sind.
+      // Quellen, deren Kasten gleich blieb (nur ihr Text wechselte), sind dabei neutral.
+      const element = (n) => (n?.nodeType === 3 ? n.parentElement : n);
+      const grafik = (n) => element(n)?.closest?.("svg, .saeulen, [role='img']");
+      const gleich = (x) => ["x", "y", "width", "height"].every((k) => Math.abs(x.previousRect[k] - x.currentRect[k]) < 0.5);
+      const q = e.sources ?? [];
+      if (q.some((x) => grafik(x.node)) && q.every((x) => gleich(x) || grafik(x.node))) continue;
       const wer = (e.sources ?? []).map((q) => {
         const n = q.node;
         if (!n || !n.tagName) return "?";

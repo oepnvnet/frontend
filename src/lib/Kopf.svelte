@@ -1,51 +1,55 @@
 <script>
-  import { Reiter, Rundknopf, Zeichen } from "@oepnvnet/style";
-  import Ortssuche from "./Ortssuche.svelte";
+  import { Kopf } from "@oepnvnet/style";
+  import { hole } from "./daten.js";
+  import { ARTEN, gruppenAus, ziel } from "./kopfsuche.js";
   import Teilen from "./Teilen.svelte";
-  import { geh, pfad, weg } from "./weg.svelte.js";
+  import { geh, weg } from "./weg.svelte.js";
+  import { tag } from "./zeit.js";
 
-  /** Die Leiste über jeder Seite: Zeichen, die Seiten, Suche nach einem Ort, Teilen, hell oder dunkel. */
+  /**
+   * Der Kopf jeder Seite aus @oepnvnet/style: die Seiten, „Mehr“ mit den Ansichten für Fachleute und dem Quellcode, die
+   * Suche nach Halt, Ort, Linie oder Zug, Teilen und hell oder dunkel. Die Karte steht darin, sobald ihre Seite da ist.
+   */
+  const gesetzt = typeof document === "undefined" ? "" : document.querySelector('meta[name="quellcode"]')?.content ?? "";
+  const quellcode = /^https?:\/\//.test(gesetzt) ? gesetzt : "https://github.com/oepnvnet";
 
-  // Karte: Adresse und Eintrag sind vorgemerkt; der Eintrag erscheint, sobald die Seite in App.svelte steht
-  const SEITEN = [
+  const EINTRAEGE = [
     { wert: "ueberblick", name: "Überblick", href: "/" },
-    { wert: "karte", name: "Karte", href: "/karte", bereit: false },
+    { wert: "karte", name: "Karte", href: "/karte", bereit: false }, // vorgemerkt; erscheint mit der Seite
     { wert: "verbindung", name: "Reise", href: "/verbindung" },
     { wert: "zahlen", name: "Zahlen", href: "/zahlen" },
-    { wert: "auswerten", name: "Auswerten", href: "/erkunden" },
+  ].filter((e) => e.bereit !== false);
+  const MEHR = [
+    { wert: "erkunden", name: "Erkunden", href: "/erkunden" },
+    { wert: "abfrage", name: "Abfrage", href: "/abfrage" },
+    { wert: "lage", name: "Lage", href: "/lage" },
+    { wert: "quellcode", name: "Quellcode", href: quellcode, extern: true },
   ];
-  // Ein Ort gehört zum Überblick, Erkunden, Abfrage und Lage zu Auswerten
-  const GEHOERT = { ort: "ueberblick", erkunden: "auswerten", abfrage: "auswerten", lage: "auswerten" };
-  const aktuell = $derived(GEHOERT[weg.seite] ?? weg.seite);
+  // Ein Ort gehört zum Überblick
+  const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
 
-  const geraetDunkel = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
-  let dunkel = $state((document.documentElement.dataset.modus ?? (geraetDunkel ? "dunkel" : "hell")) === "dunkel");
+  let gruppen = $state([]);
+  let hinweis = $state("");
+  let uhr, lauf = 0;
 
-  function wechsle() {
-    dunkel = !dunkel;
-    const modus = dunkel ? "dunkel" : "hell";
-    document.documentElement.dataset.modus = modus;
-    try { localStorage.setItem("modus", modus); } catch { /* gilt dann bis zum Neuladen */ }
+  function suche(text) {
+    clearTimeout(uhr);
+    const meiner = ++lauf;
+    hinweis = "";
+    if (text.trim().length < 2) { gruppen = []; return; }
+    uhr = setTimeout(async () => {
+      const frage = { von: tag(-1), bis: tag(0) };
+      const antworten = await Promise.allSettled(ARTEN.map(([dimension]) => hole("/editor/werte", { dimension, suche: text.trim(), frage })));
+      if (meiner !== lauf) return;
+      gruppen = gruppenAus(antworten.map((a) => (a.status === "fulfilled" ? a.value : null)));
+      if (!gruppen.length) {
+        const fehler = antworten.find((a) => a.status === "rejected");
+        hinweis = fehler ? fehler.reason.message : `Nichts gefunden zu „${text.trim()}“. Anders schreiben oder weniger Buchstaben eingeben.`;
+      }
+    }, 250);
   }
 </script>
 
-<header class="kopf">
-  <a class="marke" href="/" aria-label="oepnv.net, zum Überblick"><Zeichen /></a>
-  <Reiter seiten={SEITEN.filter((s) => s.bereit !== false)} wert={aktuell} name="Seiten" />
-  <div class="suche"><Ortssuche onwahl={(ort) => geh(pfad("ort", ort, { tag: weg.frage.tag }))} /></div>
-  <div class="knoepfe"><Teilen />
-  <Rundknopf symbol={dunkel ? "sonne" : "mond"} titel={dunkel ? "Hell anzeigen" : "Dunkel anzeigen"} onclick={wechsle} /></div>
-</header>
-
-<style>
-  .kopf { display: flex; align-items: center; gap: var(--a-6); height: 76px; margin-bottom: var(--a-5); }
-  .marke { display: inline-flex; align-items: center; height: var(--h); color: inherit; border-radius: var(--r); }
-  .suche { margin-left: auto; flex: 0 1 320px; min-width: 0; }
-  .knoepfe { display: flex; gap: var(--a-1); }
-  @media (max-width: 860px) {
-    .kopf { flex-wrap: wrap; height: auto; gap: var(--a-2) var(--a-4); padding-top: var(--a-4); margin-bottom: var(--a-4); }
-    .marke { margin-right: auto; }
-    .suche { order: 3; flex: 1 1 100%; margin: 0; }
-    .kopf :global(.reiter) { order: 4; flex: 1 1 100%; }
-  }
-</style>
+<Kopf eintraege={EINTRAEGE} mehr={MEHR} {aktuell} {gruppen} {hinweis} onsuche={suche} onwahl={(e) => geh(ziel(e, weg.frage))}>
+  {#snippet knoepfe()}<Teilen />{/snippet}
+</Kopf>
