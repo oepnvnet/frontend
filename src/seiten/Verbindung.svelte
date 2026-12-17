@@ -12,12 +12,13 @@
   import { abfahrten } from "./verbindung/abfahrten.js";
   import { adresse, BEISPIEL, gestellt, leseFrage, serverFrage } from "./verbindung/frage.js";
   import { anfang, holeReisezeiten, schreite, tageStand } from "./verbindung/rechnung.js";
-  import { antwortSatz, grundlage, TAGE_WORT } from "./verbindung/saetze.js";
+  import { grundlage } from "./verbindung/saetze.js";
+  import { kopf, TAGE_WORT, wenigeTage } from "./verbindung/rangliste.js";
 
   /**
    * Reise: „Wann fahre ich am besten los?“ Die Frage steht in der Adresse; steht dort Start und Ziel, rechnet die Seite
    * sofort. Der Server fährt jede Abfahrt an jedem aufgezeichneten Tag nach (GET /reise/zeiten), die Seite fasst das je
-   * Zug zusammen und nennt die verlässlichste Abfahrt.
+   * Zug zusammen, nennt die verlässlichste Abfahrt und zeigt alle als Rangliste.
    */
 
   // Als Text, damit eine Änderung an anderer Stelle der Adresse keine neue Rechnung auslöst
@@ -59,7 +60,7 @@
         // Die Strecke zeigt alle Tage als nachgefahren und fährt zu Ende; ohne bekannte Tage gibt es nichts zu fahren
         const t = tageStand(stand);
         const voll = t.alle ? { ...stand, tage: Object.fromEntries(Object.keys(stand.tage).map((k) => [k, 1])) } : stand;
-        lauf = { zustand: "fertig", antwort, zeilen, satz: antwortSatz(zeilen, antwort, f), stand: voll };
+        lauf = { zustand: "fertig", antwort, zeilen, satz: kopf(zeilen, antwort, f), wenige: wenigeTage(antwort), stand: voll };
         if (!t.alle) angekommen = true;
       },
       (e) => {
@@ -96,8 +97,8 @@
   }
 
   const tageWort = (art) => (TAGE_WORT[art] ?? TAGE_WORT.alle)[1];
-  // Den Hinweis auf zu wenige Tage sagt die Überschrift schon
-  const hinweise = (d) => (d.satz.art === "wenige" ? [] : d.antwort.hinweise ?? []);
+  // Dass es noch wenige Tage sind, sagt die Seite selbst (wenigeTage); den Satz des Servers dazu zeigt sie nicht noch einmal
+  const hinweise = (d) => (d.antwort.hinweise ?? []).filter((h) => !h.startsWith("Die Aussage beruht auf"));
   // Was Vorleser hören: dass gerechnet wird und dann die Antwort, nicht jede Zeile des Bildes
   const ansage = $derived(unterwegs ? "oepnv.net fährt die Abfahrten nach." : lauf.zustand === "fertig" ? lauf.satz.teile.map(([t]) => t).join("") : "");
 
@@ -129,7 +130,11 @@
       </Leer>
     {:else if lauf.zustand === "fertig"}
       {@const d = lauf}
-      <h2>{#each d.satz.teile as [text, stufe]}{#if stufe}<span class={stufe}>{text}</span>{:else}{text}{/if}{/each}</h2>
+      <div class="kopfsatz">
+        <h2>{#each d.satz.teile as [text, stufe]}{#if stufe}<span class={stufe}>{text}</span>{:else}{text}{/if}{/each}</h2>
+        {#if d.satz.warum}<p class="warum">{d.satz.warum}</p>{/if}
+        {#if d.wenige && d.satz.art !== "keine"}<Hinweis art="vorsicht">{d.wenige}</Hinweis>{/if}
+      </div>
       {#if d.satz.art === "keine"}
         <p class="lesen">Wähl oben eine andere Uhrzeit, andere Tage oder andere Orte.</p>
       {:else}
@@ -141,11 +146,12 @@
         {/if}
         {#each hinweise(d) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
         <div class="bild">
-          <Abfahrten zeilen={d.zeilen} beste={d.satz.beste} tagesart={d.antwort.tagesart} {fahrtHref} />
+          <Abfahrten zeilen={d.zeilen} tage={d.antwort.tage?.length ?? 0} beste={d.satz.beste} tagesart={d.antwort.tagesart} {fahrtHref} />
         </div>
         <SoGerechnet>
           <p>{grundlage(d.antwort)}</p>
           <p>oepnv.net fährt jede Abfahrt in der gewählten Zeit an jedem dieser Tage nach, mit den tatsächlichen Zeiten aller Züge und Umstiege. Pünktlich heißt: höchstens 5 Minuten später am Ziel als im Fahrplan.</p>
+          <p>Oben stehen die Abfahrten, die am häufigsten pünktlich waren; bei Gleichstand die, die meist weniger zu spät kam, dann die, deren schlechtester Tag besser war. Wer an einem Tag den Anschluss verpasste, steht hinter allen anderen. Der Ring ist die Ankunft laut Plan, der Punkt die übliche, der Strich reicht bis zur spätesten. Die Farben der Tage sind die der Abfahrtstafel: grün pünktlich, gelb bis 9 Minuten später, rot ab 10 Minuten.</p>
         </SoGerechnet>
       {/if}
     {/if}
@@ -167,7 +173,10 @@
   .antwort { margin-top: var(--a-5); max-width: 880px; }
   .antwort > :global(* + *) { margin-top: var(--a-4); }
   .antwort > .bild { margin-top: var(--a-6); }
+  .kopfsatz { display: grid; gap: var(--a-3); }
   h2 { font-size: clamp(22px, 1.4vw + 14px, 28px); line-height: 1.2; max-width: 24em; }
+  .warum { color: var(--tinte-2); max-width: 40em; text-wrap: pretty; }
+  .kopfsatz :global(.hinweis) { max-width: 40em; font-size: var(--t-klein); color: var(--tinte-2); }
   .ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .merken { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-2) var(--a-4); margin-left: -6px; }
   .merken .leise { font-size: var(--t-klein); color: var(--tinte-2); }

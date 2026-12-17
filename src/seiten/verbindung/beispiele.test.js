@@ -14,10 +14,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("zeigt vor der ersten Frage Strecken mit ihrer echten Antwort, je ein Tipp zur ganzen", async () => {
-  render(Beispiele);
-  const koeln = screen.getByRole("link", { name: /^Köln Hbf → Koblenz Hbf/ });
+it("zeigt vor der ersten Frage Strecken mit ihren empfohlenen Abfahrten als Zeilen, jede führt zur ganzen Antwort", async () => {
+  const { container } = render(Beispiele);
+  const koeln = screen.getByRole("link", { name: /^Köln Hbf → Koblenz Hbf$/ });
   expect(koeln.getAttribute("href")).toBe("/verbindung?von=K%C3%B6ln+Hbf&nach=Koblenz+Hbf");
-  expect(screen.getAllByRole("link")).toHaveLength(3);
-  expect((await screen.findAllByText(/Am verlässlichsten fährst du um|Alle Abfahrten sind etwa gleich/)).length).toBe(3);
+  // KOELN empfiehlt RB24 und RE5: je Strecke zwei Zeilen in der Form der Rangliste, ohne Knopf zum Aufklappen
+  await vi.waitFor(() => expect(container.querySelectorAll(".abfahrt")).toHaveLength(6));
+  const zeile = container.querySelector(".abfahrt a.kopf");
+  expect(zeile.getAttribute("href")).toBe(koeln.getAttribute("href"));
+  expect(zeile.textContent).toContain("06:32");
+  expect(zeile.textContent).toContain("13 von 13 pünktlich");
+  expect(zeile.querySelector(".zeit.empfohlen")).not.toBeNull();
+  expect(container.querySelector(".abfahrt button")).toBeNull();
 });

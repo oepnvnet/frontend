@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abfahrten, dauer, schritte, stufeMehr, tagKurz, tagNachUhr, zeitleiste } from "./abfahrten.js";
+import { abfahrten, tagKurz, uhr } from "./abfahrten.js";
 import { KOELN, SONNTAG } from "./beispiel.js";
 
 const zeile = (zeilen, ab) => zeilen.find((z) => z.ab === ab);
@@ -70,7 +70,7 @@ describe("abfahrten", () => {
     };
     const [z] = abfahrten(d);
     expect(z).toMatchObject({ ab: "00:05", n: 2, nie: 1, puenktlich: 1, plan: 20, meist: 24, laengste: 24 });
-    expect(z.tage[0]).toMatchObject({ ist: null, mehr: null, grund: "Ein Anschluss wurde verpasst." });
+    expect(z.tage[0]).toMatchObject({ ist: null, mehr: null, verpasst: false });
     expect(abfahrten({ abfahrten: [{ ab: "03:00", fahrten: [{ tag: "2026-12-16", soll_min: null, ist_min: null }] }] })).toEqual([]);
     expect(abfahrten(undefined)).toEqual([]);
   });
@@ -80,8 +80,7 @@ describe("abfahrten", () => {
 describe("Kleinigkeiten", () => {
   it("benennt Tage und Verspätungen", () => {
     expect(tagKurz("2026-12-14")).toBe("Mo 14.12.");
-    expect([72, 119, 120, 150, 300].map(dauer)).toEqual(["72 min", "119 min", "2 h", "2 h 30", "5 h"]);
-    expect([2, 5, 6, 15, 16, null].map(stufeMehr)).toEqual(["gut", "gut", "zaeh", "zaeh", "schlecht", "schlecht"]);
+    expect([0, 467, 1450].map(uhr)).toEqual(["00:00", "07:47", "00:10"]);
   });
 });
 
@@ -97,60 +96,22 @@ function fahrt(tag, { spaet = 0, riss = false } = {}) {
   };
 }
 
-describe("schritte", () => {
+describe("Umstiege", () => {
   const antwort = { abfahrten: [{ ab: "06:45", fahrten: [fahrt("2026-12-14"), fahrt("2026-12-15", { spaet: 8, riss: true }), fahrt("2026-12-16", { spaet: 7 })] }] };
 
-  it("nennt eine Verbindung mit Umstieg nach der Kette ihrer Linien", () => {
-    expect(abfahrten(antwort)[0].linie).toBe("RB79 → S4");
-    expect(abfahrten(KOELN).every((z) => !z.linie.includes("→"))).toBe(true); // ohne Abschnitte wie bisher
+  it("nennt eine Verbindung mit Umstieg nach der Kette ihrer Linien und kennt ihren Umstieg", () => {
+    const [z] = abfahrten(antwort);
+    expect(z.linie).toBe("RB79 → S4");
+    expect(z.umstiege).toEqual(["Hildesheim Hbf"]);
+    expect(abfahrten(KOELN).every((z) => !z.linie.includes("→") && !z.umstiege.length)).toBe(true); // ohne Abschnitte wie bisher
   });
 
-  it("sagt je Abschnitt und Umstieg, wie oft er hakte", () => {
-    expect(schritte(abfahrten(antwort)[0])).toEqual([
-      { art: "fahrt", linie: "RB79", von: "Bad Salzdetfurth Ortberg", nach: "Hildesheim Hbf", n: 3, spaet: 2 },
-      { art: "umstieg", bei: "Hildesheim Hbf", plan: 6, n: 3, riss: 1 },
-      { art: "fahrt", linie: "S4", von: "Hildesheim Hbf", nach: "Hannover Hbf", n: 3, spaet: 0 },
-    ]);
-    expect(schritte(abfahrten(KOELN)[0])).toEqual([]);
-  });
-});
-
-describe("nach der Uhr", () => {
-  const f = (tag, ab, ankunftIst, rest = {}) => ({
-    tag, zug_ab: ab, linie: "RB79", soll_min: 35, ist_min: ankunftIst, umstiege: 1, gerissen: false, ...rest,
-    abschnitte: [
-      { linie: "RB79", von: "Ortberg", nach: "Hildesheim Hbf", soll_ab: ab, soll_an: "07:45", ist_ab: ab, ist_an: rest.istAn ?? "07:46", ausfall: false },
-      { linie: "S4", von: "Hildesheim Hbf", nach: "Ziel", soll_ab: "07:50", soll_an: "08:05", ist_ab: "07:50", ist_an: "08:05", ausfall: false },
-    ],
-  });
-  const antwort = { abfahrten: [
-    { ab: "06:45", fahrten: [{ tag: "2026-12-14", zug_ab: "06:51", linie: "RB79", soll_min: 39, ist_min: 39 }] },
-    { ab: "07:15", fahrten: [
-      f("2026-12-14", "07:27", 50), f("2026-12-15", "07:27", 50),
-      f("2026-12-16", "07:27", 80, { gerissen: true, riss: "Hildesheim Hbf", istAn: "07:58" }),
-    ] },
-  ] };
-  const zeilen = abfahrten(antwort);
-  const zl = zeitleiste(zeilen, zeilen[1].schluessel, "Werktagen");
-
-  it("legt jede Abfahrt an ihre Uhrzeit, die spätere beginnt weiter rechts", () => {
-    expect(zl.map((z) => z.teile[0].ab)).toEqual([6 * 60 + 51, 7 * 60 + 27]);
-    expect(zl[0].teile).toEqual([{ ab: 411, an: 411 + 39 - 6 }]);
-    expect(zl[1].beste).toBe(true);
-  });
-
-  it("zeichnet die Abschnitte mit dem Umstieg und markiert den verpassten Anschluss mit seiner Zahl", () => {
-    const z = zl[1];
-    expect(z.teile.map((t) => [t.ab, t.an])).toEqual([[447, 465], [470, 447 + z.teile.at(-1).an - 447]]);
-    expect(z.teile[0]).toMatchObject({ meist: 466, spaet: 478 });
-    expect(z.verpasst).toEqual([0]);
-    expect(z.hinweis).toBe("Anschluss in Hildesheim Hbf an einem von 3 Werktagen verpasst");
-    expect(z.titel).toContain("Anschluss in Hildesheim Hbf an einem von 3 Werktagen verpasst");
-    expect(zl[0].verpasst).toEqual([]);
-  });
-
-  it("legt einen Tag an seine Abfahrt", () => {
-    expect(tagNachUhr({ ab: "00:10", plan: 30, ist: 41 }, 23 * 60 + 50)).toEqual({ ab: 1450, plan: 1480, ist: 1491 });
-    expect(tagNachUhr({ ab: "07:27", plan: 35, ist: null }, 447).ist).toBeNull();
+  it("zählt einen Riss am Umstieg als verpassten Anschluss, einen am Einstieg nicht", () => {
+    const [z] = abfahrten(antwort);
+    expect(z.verpasst).toBe(1);
+    expect(z.tage.map((t) => t.verpasst)).toEqual([false, true, false]);
+    // Fuhr der erste Zug zu früh ab, riss der Plan am Einstieg: kein Anschluss verpasst
+    const frueh = { abfahrten: [{ ab: "06:45", fahrten: [{ ...fahrt("2026-12-14"), gerissen: true, riss: "Bad Salzdetfurth Ortberg" }] }] };
+    expect(abfahrten(frueh)[0]).toMatchObject({ verpasst: 0 });
   });
 });
