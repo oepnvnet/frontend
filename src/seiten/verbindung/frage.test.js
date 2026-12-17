@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adresse, fenster, gestellt, leseFrage, pruefe, serverFrage } from "./frage.js";
+import { adresse, gestellt, leseFrage, pruefeFelder, serverFrage } from "./frage.js";
 
 describe("frage", () => {
   it("liest die Frage aus der Adresse", () => {
@@ -18,21 +18,10 @@ describe("frage", () => {
     }
   });
 
-  it("bietet Fenster über drei Stunden und eines aus der Adresse", () => {
-    const f = fenster(6, 9);
-    expect(f).toHaveLength(22);
-    expect(f[6]).toEqual({ wert: "6-9", name: "6 bis 9 Uhr" });
-    expect(f.at(-1)).toEqual({ wert: "21-24", name: "21 bis 24 Uhr" });
-    const breit = fenster(5, 22);
-    expect(breit).toHaveLength(23);
-    expect(breit.map((o) => o.wert).slice(5, 7)).toEqual(["5-8", "5-22"]);
-  });
-
-  it("verlangt Start und Ziel, verschieden", () => {
-    expect(pruefe("", " ")).toBe("Start und Ziel eintragen, etwa Köln Hbf und Koblenz Hbf.");
-    expect(pruefe("Köln Hbf", "")).toBe("Das Ziel eintragen, etwa Koblenz Hbf.");
-    expect(pruefe("", "Bonn")).toBe("Den Start eintragen, etwa Köln Hbf.");
-    expect(pruefe("Bonn Hbf", "bonn hbf")).toBe("Start und Ziel sind gleich. Ein anderes Ziel wählen.");
-    expect(pruefe("Köln Hbf", "Bonn Hbf")).toBe("");
+  it("sagt am Feld, was fehlt, und nur dort", () => {
+    expect(pruefeFelder("", " ")).toEqual({ von: "Den Start eintragen, etwa Köln Hbf.", nach: "Das Ziel eintragen, etwa Koblenz Hbf." });
+    expect(pruefeFelder("Köln Hbf", "")).toEqual({ von: "", nach: "Das Ziel eintragen, etwa Koblenz Hbf." });
+    expect(pruefeFelder("Bonn Hbf", "bonn hbf")).toEqual({ von: "", nach: "Start und Ziel sind gleich. Ein anderes Ziel wählen." });
+    expect(pruefeFelder("Köln Hbf", "Bonn Hbf")).toEqual({ von: "", nach: "" });
   });
 });
