@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abfrage, alsCsv, csvName, vorlageWerte } from "./abfrage.js";
+import { abfrage, alsCsv, csvName, gezeichnet, pivotFrage, vorlageWerte } from "./abfrage.js";
 
 const ANTWORT = {
   von: "2026-12-16", bis: "2026-12-16",
@@ -28,5 +28,52 @@ describe("Abfrage", () => {
   it("übernimmt aus einer Vorlage Kennzahl und Aufteilung", () => {
     const v = { frage: { kennzahl: "mittel", dimensionen: ["stunde", "wochentag"], filter: [{ dimension: "linie", operator: "ist", werte: [] }] } };
     expect(vorlageWerte(v)).toEqual({ kennzahl: "mittel", je: "stunde,wochentag" });
+  });
+});
+
+describe("Abfrage als Bild", () => {
+  const P = String.fromCharCode(160) + "%";
+  const K = { schluessel: "puenktlichkeit", name: "Pünktlichkeit", einheit: "%", hoeher_besser: true };
+  const GATTUNG = { schluessel: "gattung", name: "Gattung", werte: "stufen", stufen: ["ICE", "IC", "RE", "Bus"] };
+  const STUNDE = { schluessel: "stunde", name: "Stunde", werte: "liste", sortierung: "wert" };
+
+  it("zeichnet eine Dimension als Liste in der Folge ihrer Stufen, ohne Werte mit wenig Daten", () => {
+    const a = { kennzahl: K, dimensionen: [GATTUNG], zellen: [
+      { stufen: ["Bus"], wert: 91.6, halte: 100 }, { stufen: ["ICE"], wert: 66.7, halte: 50 }, { stufen: ["IC"], wert: 63, halte: 4, wenig_daten: true },
+    ] };
+    const g = gezeichnet(a, { von: "2026-12-16", bis: "2026-12-16", je: "gattung" });
+    expect(g.art).toBe("liste");
+    expect(g.zeilen.map((z) => [z.name, z.text, z.stufe])).toEqual([["ICE", `66,7${P}`, "schlecht"], ["Bus", `91,6${P}`, "gut"]]);
+    expect(g.ohne).toBe(1);
+    expect(g.zeilen[0].href).toBe("/erkunden?von=2026-12-16&bis=2026-12-16&gattung=ICE");
+  });
+
+  it("kreuzt zwei Dimensionen in einer Tabelle, Zellen führen nach Erkunden mit beiden Bedingungen", () => {
+    const a = { kennzahl: K, dimensionen: [STUNDE, GATTUNG], zellen: [
+      { stufen: ["08 Uhr", "RE"], wert: 80, halte: 10 }, { stufen: ["07 Uhr", "RE"], wert: 90, halte: 10 },
+      { stufen: ["07 Uhr", "ICE"], wert: 70, halte: 3, wenig_daten: true },
+    ] };
+    const g = gezeichnet(a, {});
+    expect(g.art).toBe("tabelle");
+    expect(g.zeilen.map((z) => z.name)).toEqual(["7 Uhr", "8 Uhr"]);
+    expect(g.spalten.map((s) => s.name)).toEqual(["ICE", "RE"]);
+    expect(g.werte.map((r) => r.map((c) => c && [c.wert, !!c.blass]))).toEqual([[[70, true], [90, false]], [null, [80, false]]]);
+    expect(g.werte[0][1].href).toBe("/erkunden?stunde=07+Uhr&gattung=RE");
+    expect(g.ecke).toBe("%");
+  });
+
+  it("legt die Dimension mit vielen Werten in die Zeilen", () => {
+    const LINIE = { schluessel: "linie", name: "Linie", werte: "liste", sortierung: "anzahl" };
+    const zellen = Array.from({ length: 20 }, (_, i) => ({ stufen: ["Montag", `L${i}`], wert: 90, halte: 100 - i }));
+    const g = gezeichnet({ kennzahl: K, dimensionen: [{ schluessel: "wochentag", werte: "stufen", stufen: ["Montag"] }, LINIE], zellen }, {});
+    expect(g.zeilen).toHaveLength(20);
+    expect(g.zeilen[0]).toMatchObject({ name: "L0", href: "/linie/L0" });
+    expect(g.spalten.map((s) => s.name)).toEqual(["Mo"]);
+  });
+
+  it("fragt den Pivot nach den Dimensionen, die er kennt, sonst je Tag", () => {
+    const a = { je: ["stunde", "linie"], toleranz: 5 };
+    expect(pivotFrage(a, { von: "a", bis: "b", filter: [] }, ["stunde", "gattung"])).toEqual({ von: "a", bis: "b", filter: [], toleranz_min: 5, dimensionen: ["stunde"] });
+    expect(pivotFrage({ je: [], toleranz: 3 }, {}, ["stunde"]).dimensionen).toEqual(["tag"]);
   });
 });
