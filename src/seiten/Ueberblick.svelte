@@ -125,11 +125,13 @@
 </div>
 
 <style>
-  /* Ein gemeinsames Raster (7 zu 5): oben Deutschland und der Tagesverlauf, darunter die Orte als Rangliste neben ihrer Karte */
+  /* Oben Deutschland und darunter der Tag Stunde für Stunde, so breit wie ein Text gut lesbar ist; darunter die Orte als
+     Rangliste neben ihrer Karte (7 zu 5) */
   .ueberblick { display: grid; gap: var(--a-7); }
   .wahl { margin-bottom: calc(-1 * var(--a-2)); }
-  .oben, .orte-raster { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--a-7) var(--a-8); align-items: start; }
-  .verlauf-teil { padding-top: var(--a-1); }
+  .oben { display: grid; gap: var(--a-7); max-width: 860px; }
+  .orte-raster { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--a-7) var(--a-8); align-items: start; }
+  .verlauf-teil { display: grid; gap: var(--a-3); }
 
   .links > h1 + :global(.zehn) { margin-top: var(--a-4); }
   .ueberblick h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
@@ -139,6 +141,5 @@
 
   @media (max-width: 860px) {
     .oben, .orte-raster { grid-template-columns: minmax(0, 1fr); gap: var(--a-6); }
-    .verlauf-teil { padding-top: 0; }
   }
 </style>
