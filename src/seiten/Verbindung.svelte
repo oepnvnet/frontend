@@ -3,6 +3,7 @@
   import { geh, pfad, setze, weg } from "../lib/weg.svelte.js";
   import Nachfahren from "./verbindung/Nachfahren.svelte";
   import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.js";
+  import { gemerkt, merke, vergiss } from "./verbindung/strecken.js";
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Beispiele from "./verbindung/Beispiele.svelte";
   import Frage from "./verbindung/Frage.svelte";
@@ -64,6 +65,15 @@
   const fahrtHref = (tag, ab) => pfad("verbindung", { ...adresse(frage), fahrt: fahrtWert(tag, ab) });
   const langTag = (t) => new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
+  // Meine Strecken: die gestellte Frage in diesem Browser merken
+  let merkStand = $state(0);
+  let merkFehler = $state("");
+  const istGemerkt = $derived((merkStand, gestellt(frage) && gemerkt(frage)));
+  function schalteMerken() {
+    merkFehler = istGemerkt ? vergiss(frage) : merke(frage);
+    merkStand++;
+  }
+
   const tageWort = (art) => (TAGE_WORT[art] ?? TAGE_WORT.alle)[1];
   // Den Hinweis auf zu wenige Tage sagt die Überschrift schon
   const hinweise = (d) => (d.satz.art === "wenige" ? [] : d.antwort.hinweise ?? []);
@@ -102,6 +112,10 @@
         <p class="lesen">Oben eine andere Uhrzeit, andere Tage oder andere Orte wählen.</p>
       {:else}
         <p class="lesen">{grundlage(d.antwort)}</p>
+        <div class="merken">
+          <Knopf art="text" onclick={schalteMerken}>{istGemerkt ? "Aus „Meine Strecken“ entfernen" : "Strecke merken"}</Knopf>
+          {#if merkFehler}<span class="leise" role="alert">{merkFehler}</span>{/if}
+        </div>
         {#each hinweise(d) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
         <div class="bild">
           <Abfahrten zeilen={d.zeilen} achse={d.achse} beste={d.satz.beste} tagesart={d.antwort.tagesart} {fahrtHref} />
@@ -124,6 +138,8 @@
   .antwort > .bild { margin-top: var(--a-6); }
   h2 { font-size: clamp(22px, 1.4vw + 14px, 28px); line-height: 1.2; max-width: 24em; }
   .ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .merken { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-2) var(--a-4); margin-left: -6px; }
+  .merken .leise { font-size: var(--t-klein); color: var(--tinte-2); }
   .lauf-anzeige { display: grid; gap: var(--a-2); max-width: 440px; }
   .lauf-anzeige p { font-size: var(--t-klein); }
   @media (max-width: 860px) {
