@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gleisBild, gleisPasst, gleisSatz, kartenLegende, kartenOrte, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertZiel } from "./erkunden.js";
+import { gleisBild, gleisPasst, gleisSatz, grundlageSatz, kartenLegende, kartenOrte, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertZiel } from "./erkunden.js";
 
 // Aus POST /erkunden/abfrage, ICE vom 10. bis 16.12.2026, gekürzt
 const ICE = { halte: 44150, kacheln: [{ kennzahl: "puenktlichkeit", wert: 66.7 }, { kennzahl: "mittel", wert: 8.5 }, { kennzahl: "ausfall", wert: 2.2 }, { kennzahl: "halte", wert: 44150 }, { kennzahl: "echtzeitanteil", wert: 98.7 }] };
@@ -7,16 +7,23 @@ const text = (teile) => teile.map(([t]) => t).join("");
 
 describe("Erkunden", () => {
   it("sagt die gewählte Kennzahl in der Überschrift", () => {
-    const k = kopfsatz(ICE, "puenktlichkeit", 5);
-    expect(k.vorne + k.zahl + k.hinten).toBe("66,7 % der Halte waren höchstens 5 Minuten verspätet.");
+    const k = kopfsatz(ICE, "puenktlichkeit", 5, "Heute");
+    expect(k.vorne + k.zahl + k.hinten).toBe("Heute waren 67 von 100 Halten pünktlich.");
+    const t = kopfsatz(ICE, "puenktlichkeit", 2, "ICE: gestern");
+    expect(t.vorne + t.zahl + t.hinten).toBe("ICE: gestern waren 67 von 100 Halten höchstens 2 Minuten zu spät.");
     expect(k.stufe).toBe("schlecht");
     const m = kopfsatz(ICE, "mittel", 5);
     expect(m.vorne + m.zahl + m.hinten).toBe("Im Mittel kamen Bus und Bahn 8,5 Minuten später an.");
+    const mh = kopfsatz(ICE, "mittel", 5, "Gestern");
+    expect(mh.vorne + mh.zahl + mh.hinten).toBe("Gestern kamen Bus und Bahn im Mittel 8,5 Minuten später an.");
     expect(kopfsatz({ kacheln: [{ kennzahl: "puenktlichkeit", wert: null }] }, "puenktlichkeit", 5)).toBeNull();
   });
 
   it("nennt die übrigen Kennzahlen, ohne die gewählte zu wiederholen", () => {
-    expect(text(nebensatz(ICE, "puenktlichkeit"))).toBe("44.150 Halte, für 98,7 % davon gab es Echtzeit. Im Mittel 8,5 Minuten Verspätung. 2,2 % der Halte fielen aus.");
+    expect(text(nebensatz(ICE, "puenktlichkeit"))).toBe("Im Mittel kamen sie 8,5 Minuten später an. 2,2 von 100 Halten fielen aus.");
+    // Statistikwörter stehen nur noch in „So wurde gerechnet“
+    expect(text(nebensatz(ICE, "puenktlichkeit"))).not.toContain("Echtzeit");
+    expect(grundlageSatz(ICE, 5)).toBe("Grundlage sind 44.150 Halte, für 98,7 % davon gab es Echtzeit; nur sie zählen. Pünktlich heißt höchstens 5 Minuten später als im Fahrplan; Ausfälle zählen als unpünktlich.");
     expect(text(nebensatz(ICE, "mittel"))).not.toContain("Im Mittel");
   });
 

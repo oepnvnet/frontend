@@ -8,38 +8,46 @@ import { gross, zahl } from "../../lib/zeit.js";
 const wert = (d, k) => d?.kacheln?.find((x) => x.kennzahl === k)?.wert ?? null;
 
 /**
- * Die Überschrift für die gewählte Kennzahl in drei Teilen, damit die Zahl ihre Farbe bekommt:
- * { vorne, zahl, hinten, stufe }. null, wenn die Kennzahl keinen Wert hat.
+ * Die Überschrift für die gewählte Kennzahl in Alltagssprache, in drei Teilen, damit die Zahl ihre Farbe bekommt:
+ * { vorne, zahl, hinten, stufe }. vorn: wann und was, wie „Heute“ oder „RE5: gestern“ (zeitWort und wasWort aus
+ * abfrage.js). null, wenn die Kennzahl keinen Wert hat.
  */
-export function kopfsatz(d, kennzahl, toleranz) {
+export function kopfsatz(d, kennzahl, toleranz, vorn = "") {
   const w = wert(d, kennzahl);
   if (w == null) return null;
+  const v = vorn ? vorn + " " : "";
   switch (kennzahl) {
-    case "puenktlichkeit": return { vorne: "", zahl: prozent(w, 1), hinten: ` der Halte waren höchstens ${toleranz} ${toleranz === 1 ? "Minute" : "Minuten"} verspätet.`, stufe: stufe(w) };
-    case "mittel": return { vorne: "Im Mittel kamen Bus und Bahn ", zahl: `${zahl(w, 1)} Minuten`, hinten: " später an.", stufe: "" };
-    case "p90": return { vorne: "9 von 10 Halten waren höchstens ", zahl: `${zahl(w, 1)} Minuten`, hinten: " verspätet.", stufe: "" };
-    case "ausfall": return { vorne: "", zahl: prozent(w, 1), hinten: " der Halte fielen aus.", stufe: "" };
-    case "echtzeitanteil": return { vorne: "Für ", zahl: prozent(w, 1), hinten: " der Halte gab es Echtzeit.", stufe: "" };
-    case "halte": return { vorne: "", zahl: gross(w), hinten: " Halte im gewählten Ausschnitt.", stufe: "" };
-    default: return { vorne: "", zahl: zahl(w, 1), hinten: "", stufe: "" };
+    case "puenktlichkeit": return {
+      vorne: vorn ? `${vorn} waren ` : "", zahl: `${Math.round(w)} von 100 Halten`, stufe: stufe(w),
+      hinten: toleranz === 5 ? " pünktlich." : ` höchstens ${toleranz} ${toleranz === 1 ? "Minute" : "Minuten"} zu spät.`,
+    };
+    case "mittel": return { vorne: vorn ? `${vorn} kamen Bus und Bahn im Mittel ` : "Im Mittel kamen Bus und Bahn ", zahl: `${zahl(w, 1)} Minuten`, hinten: " später an.", stufe: "" };
+    case "p90": return { vorne: vorn ? `${vorn} waren 9 von 10 Halten höchstens ` : "9 von 10 Halten waren höchstens ", zahl: `${zahl(w, 1)} Minuten`, hinten: " zu spät.", stufe: "" };
+    case "ausfall": return { vorne: vorn ? `${vorn} fielen ` : "Es fielen ", zahl: `${zahl(w, 1)} von 100 Halten`, hinten: " aus.", stufe: "" };
+    case "echtzeitanteil": return { vorne: vorn ? `${vorn} gab es für ` : "Für ", zahl: `${Math.round(w)} von 100 Halten`, hinten: " gab es Echtzeit.", stufe: "" };
+    case "halte": return { vorne: vorn ? `${vorn}: ` : "", zahl: `${gross(w)} Halte`, hinten: ".", stufe: "" };
+    default: return { vorne: v, zahl: zahl(w, 1), hinten: "", stufe: "" };
   }
 }
 
-/** Die übrigen Kennzahlen in einem Satz, in Stücken [Text, fett]. */
+/** Was sonst auffällt, in Alltagssprache, in Stücken [Text, fett]: Verspätung im Mittel und Ausfälle. */
 export function nebensatz(d, kennzahl) {
   const teile = [];
+  const mittel = wert(d, "mittel");
+  if (kennzahl !== "mittel" && mittel != null) teile.push(["Im Mittel kamen sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später an."]);
+  const ausfall = wert(d, "ausfall");
+  if (kennzahl !== "ausfall" && ausfall != null && ausfall >= 0.1) teile.push([teile.length ? " " : ""], [`${zahl(ausfall, 1)} von 100`, true], [" Halten fielen aus."]);
+  return teile;
+}
+
+/** Die Grundlage für „So wurde gerechnet“: wie viele Halte, für wie viele es Echtzeit gab. */
+export function grundlageSatz(d, toleranz) {
   const halte = wert(d, "halte") ?? d?.halte;
   const mit = wert(d, "echtzeitanteil");
-  if (kennzahl !== "halte" && halte != null) {
-    teile.push([gross(halte), true], [" Halte"]);
-    if (mit != null && kennzahl !== "echtzeitanteil") teile.push([", für "], [prozent(mit, 1), true], [" davon gab es Echtzeit"]);
-    teile.push(["."]);
-  }
-  const mittel = wert(d, "mittel");
-  if (kennzahl !== "mittel" && mittel != null) teile.push([" Im Mittel "], [`${zahl(mittel, 1)} Minuten`, true], [" Verspätung."]);
-  const ausfall = wert(d, "ausfall");
-  if (kennzahl !== "ausfall" && ausfall != null && ausfall >= 0.1) teile.push([" "], [prozent(ausfall, 1), true], [" der Halte fielen aus."]);
-  return teile;
+  const teile = [];
+  if (halte != null) teile.push(`Grundlage sind ${gross(halte)} Halte${mit != null ? `, für ${prozent(mit, 1)} davon gab es Echtzeit; nur sie zählen` : ""}.`);
+  teile.push(`Pünktlich heißt höchstens ${toleranz} ${toleranz === 1 ? "Minute" : "Minuten"} später als im Fahrplan; Ausfälle zählen als unpünktlich.`);
+  return teile.join(" ");
 }
 
 // Rahmen um Deutschland: Halte im Ausland (Basel, Amsterdam, Wien) lägen neben der Karte

@@ -2,12 +2,14 @@
   import { Balkenliste, Deutschlandkarte, Hinweis, Knopf, Liste, Tagesverlauf, Verlauf } from "@oepnvnet/style";
   import Auswahl from "../../lib/Auswahl.svelte";
   import Laden from "../../lib/Laden.svelte";
+  import SoGerechnet from "../../lib/SoGerechnet.svelte";
+  import { wasWort, zeitWort } from "../abfrage/abfrage.js";
   import { einTag, leseAuswahl, mitWert, serverAuswahl } from "../../lib/auswahl.js";
   import { hole, holeEinmal } from "../../lib/daten.js";
   import { setze, weg } from "../../lib/weg.svelte.js";
   import { fenster } from "../../lib/zeit.js";
   import { stunden } from "../ort/kopf.js";
-  import { gleisBild, gleisPasst, gleisSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.js";
+  import { gleisBild, gleisPasst, gleisSatz, grundlageSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.js";
 
   /**
    * Erkunden mit geladenem Verzeichnis (vz): zuerst die Antwort, darunter die Auswahl in einer Zeile, dann der Verlauf,
@@ -29,7 +31,9 @@
       a.kennzahl !== "halte" ? lies("/erkunden/karte", { ...basis, kennzahl: a.kennzahl }).catch(() => null) : null,
       gleisPasst(a.bedingungen) ? lies("/muster/gleiswechsel", { von: basis.von, bis: basis.bis, bahnhof }).catch(() => null) : null,
     ]);
-    return { a, d, orte: kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz), gleis: gleisSatz(gleis, bahnhof), gleisBild: gleisBild(gleis) };
+    const was = wasWort(a), zeit = zeitWort(a, mitFenster);
+    const vorn = was ? `${was}: ${zeit.charAt(0).toLowerCase()}${zeit.slice(1)}` : zeit;
+    return { a, d, vorn, orte: kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz), gleis: gleisSatz(gleis, bahnhof), gleisBild: gleisBild(gleis) };
   }
 
   // Die Liste je Wert einer Dimension, in der Adresse als liste= (Vorgabe Gattung); eine eigene Frage, damit der
@@ -69,8 +73,8 @@
 
 <div class="antwort">
   <Laden {frage} zeilen={2}>
-    {#snippet children({ a, d })}
-      {@const kopf = kopfsatz(d, a.kennzahl, a.toleranz)}
+    {#snippet children({ a, d, vorn })}
+      {@const kopf = kopfsatz(d, a.kennzahl, a.toleranz, vorn)}
       {#if kopf}
         <h1>{kopf.vorne}<span class={kopf.stufe}>{kopf.zahl}</span>{kopf.hinten}</h1>
       {:else}
@@ -83,8 +87,8 @@
 <Auswahl verzeichnis={vz} {auswahl} />
 
 <Laden {frage} zeilen={6}>
-  {#snippet children({ a, d, orte, gleis, gleisBild: gb })}
-    {@const kopf = kopfsatz(d, a.kennzahl, a.toleranz)}
+  {#snippet children({ a, d, orte, gleis, gleisBild: gb, vorn })}
+    {@const kopf = kopfsatz(d, a.kennzahl, a.toleranz, vorn)}
     <!-- Eine Karte mit wenigen Punkten sagt nichts: sie kommt ab zehn Bahnhöfen -->
     {@const karte = orte.length >= 10}
     <div class="erkunden" class:ohneKarte={!karte}>
@@ -149,12 +153,13 @@
         </div>
       {/if}
     </div>
+    <SoGerechnet><p>{grundlageSatz(d, a.toleranz)}</p><p>Die Karte zeigt die {KARTE_ANZAHL} Bahnhöfe mit den meisten Halten; bei anderen Werten als der Pünktlichkeit färbt sie nach Vierteln.</p></SoGerechnet>
   {/snippet}
 </Laden>
 
 <style>
   /* Die Antwort hat ihre Höhe, bevor sie da ist: zwei Zeilen der Überschrift, auf Telefonen drei */
-  .antwort { min-height: calc(2 * 1.14 * var(--t-aussage)); }
+  .antwort { min-height: calc(1.14 * var(--t-aussage)); }
   .antwort :global(h1) { max-width: 20em; }
   .erkunden { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--a-8); align-items: start; }
   .erkunden.ohneKarte { grid-template-columns: minmax(0, 1fr); }
@@ -163,6 +168,7 @@
   .mehr { margin-left: -6px; }
   .listenwahl { max-width: 320px; }
   .klein { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a-3); margin-left: -6px; font-size: var(--t-klein); color: var(--tinte-2); }
+  @media (max-width: 1023px) { .antwort { min-height: calc(2 * 1.14 * var(--t-aussage)); } }
   @media (max-width: 860px) {
     .erkunden { grid-template-columns: minmax(0, 1fr); gap: var(--a-7); }
   }
