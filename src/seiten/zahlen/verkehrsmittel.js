@@ -190,29 +190,41 @@ function stufenSatz(s) {
 export const DEUTLICH = 3;
 
 /**
- * Pünktlichkeit nach Länge der Fahrt (laengen_stufen) und nach Lage des Halts in der Fahrt (drittel):
- * { titel, satz, zeilen: [{ name, wert }] } oder null, wenn weniger als drei Stufen genug Echtzeit haben.
+ * Pünktlichkeit nach Länge der Fahrt (laengen_stufen): { titel, satz, zeilen: [{ name, wert }] } oder null, wenn
+ * weniger als drei Stufen genug gemeldete Halte haben.
  */
-export function laengen(stufen = [], tagImSatz, { heute = false, drittel = [] } = {}) {
+export function laengen(stufen = [], tagImSatz, { heute = false } = {}) {
   const z = (stufen ?? []).filter((s) => s.puenktlichkeit != null && s.mit_echtzeit >= MIN_ECHTZEIT);
   if (z.length < 3) return null;
   const erste = z[0], letzte = z.at(-1);
   const unterschied = erste.puenktlichkeit - letzte.puenktlichkeit;
   const faellt = z.every((s, i) => i === 0 || s.puenktlichkeit <= z[i - 1].puenktlichkeit);
   const antwort = unterschied >= DEUTLICH ? (faellt ? "Ja." : "Meist.") : unterschied <= -DEUTLICH ? "Nein, eher umgekehrt." : "Kaum.";
-  let satz = `${antwort} ${tagImSatz} waren${heute ? " bisher" : ""} auf ${stufenSatz(erste)} ${zahl(erste.puenktlichkeit)} Prozent der Halte `
+  const satz = `${antwort} ${tagImSatz} waren${heute ? " bisher" : ""} auf ${stufenSatz(erste)} ${zahl(erste.puenktlichkeit)} Prozent der Halte `
     + `pünktlich, auf ${stufenSatz(letzte)} ${zahl(letzte.puenktlichkeit)}.`;
-  const d = (name) => (drittel ?? []).find((x) => x.drittel === name && x.puenktlichkeit != null && x.mit_echtzeit >= MIN_ECHTZEIT);
-  const anfang = d("anfang"), ende = d("ende");
-  if (anfang && ende && anfang.puenktlichkeit - ende.puenktlichkeit >= DEUTLICH) {
-    satz += ` Auch auf der Fahrt selbst wächst die Verspätung: im ersten Drittel waren ${zahl(anfang.puenktlichkeit)} Prozent `
-      + `der Halte pünktlich, im letzten ${zahl(ende.puenktlichkeit)}.`;
-  }
-  const teile = ["anfang", "mitte", "ende"].map(d);
-  const drittelZeilen = teile.every(Boolean)
-    ? teile.map((x, i) => ({ name: ["erstes Drittel", "mittleres Drittel", "letztes Drittel"][i], wert: x.puenktlichkeit }))
-    : [];
-  return { titel: "Je länger die Fahrt, desto später?", satz, zeilen: z.map((s) => ({ name: stufenName(s), wert: s.puenktlichkeit })), drittel: drittelZeilen };
+  return { titel: "Je länger die Fahrt, desto später?", satz, zeilen: z.map((s) => ({ name: stufenName(s), wert: s.puenktlichkeit })) };
+}
+
+const DRITTEL = [["anfang", "Anfang"], ["mitte", "Mitte"], ["ende", "Ende"]];
+
+/**
+ * Pünktlichkeit nach Lage des Halts in der Fahrt (drittel: anfang, mitte, ende): { titel, satz, zeilen } oder null,
+ * wenn ein Drittel fehlt oder zu wenig gemeldete Halte hat. Die Überschrift nennt das Drittel mit der geringsten
+ * Pünktlichkeit, wenn es deutlich darunter liegt.
+ */
+export function drittelBild(drittel = [], tagImSatz, { heute = false } = {}) {
+  const teile = DRITTEL.map(([k]) => (drittel ?? []).find((x) => x.drittel === k && x.puenktlichkeit != null && x.mit_echtzeit >= MIN_ECHTZEIT));
+  if (!teile.every(Boolean)) return null;
+  const [anfang, , ende] = teile;
+  const schlecht = teile.reduce((a, b) => (b.puenktlichkeit < a.puenktlichkeit ? b : a));
+  const gut = teile.reduce((a, b) => (b.puenktlichkeit > a.puenktlichkeit ? b : a));
+  const wo = { anfang: "Am Anfang", mitte: "In der Mitte", ende: "Am Ende" }[schlecht.drittel];
+  const titel = gut.puenktlichkeit - schlecht.puenktlichkeit >= DEUTLICH
+    ? `${wo} der Fahrt ist die Verspätung am größten`
+    : "Vom Anfang bis zum Ende der Fahrt bleibt die Pünktlichkeit fast gleich";
+  const satz = `${tagImSatz} waren Bus und Bahn${heute ? " bisher" : ""} im ersten Drittel einer Fahrt bei ${zahl(anfang.puenktlichkeit)} `
+    + `Prozent der Halte pünktlich, im letzten bei ${zahl(ende.puenktlichkeit)}.`;
+  return { titel, satz, zeilen: teile.map((x, i) => ({ name: DRITTEL[i][1], wert: x.puenktlichkeit })) };
 }
 
 // ---------- Namen an den Punkten ----------

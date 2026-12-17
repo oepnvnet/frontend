@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GATTUNGEN, STRECKE } from "./beispiel.js";
-import { BILD, MASSE, laengen, mitStrecke, punktbild, satzVerkehrsmittel, verkehrsmittel } from "./verkehrsmittel.js";
+import { BILD, MASSE, drittelBild, laengen, mitStrecke, punktbild, satzVerkehrsmittel, verkehrsmittel } from "./verkehrsmittel.js";
 
 const v = verkehrsmittel(STRECKE.gattungen);
 const g = (name) => STRECKE.gattungen.find((x) => x.gattung === name);
@@ -54,14 +54,12 @@ describe("Überschrift und Satz je Maß", () => {
 
 describe("Je länger die Fahrt, desto später?", () => {
   it("antwortet mit Ja und den Stufen vom 16. Dezember", () => {
-    const l = laengen(STRECKE.laengen_stufen, "Gestern", { drittel: STRECKE.drittel });
+    const l = laengen(STRECKE.laengen_stufen, "Gestern");
     expect(l.titel).toBe("Je länger die Fahrt, desto später?");
     expect(l.satz).toBe("Ja. Gestern waren auf Fahrten unter 5 Kilometern 95 Prozent der Halte pünktlich, auf Fahrten ab "
-      + "150 Kilometern 74. Auch auf der Fahrt selbst wächst die Verspätung: im ersten Drittel waren 95 Prozent der "
-      + "Halte pünktlich, im letzten 88.");
+      + "150 Kilometern 74.");
     expect(l.zeilen.map((z) => z.name)).toEqual(["unter 5 km", "5 bis 20 km", "20 bis 50 km", "50 bis 150 km", "ab 150 km"]);
     expect(l.zeilen.map((z) => z.wert)).toEqual([95.4, 92.2, 89.6, 82.7, 74.4]);
-    expect(l.drittel.map((z) => z.name)).toEqual(["erstes Drittel", "mittleres Drittel", "letztes Drittel"]);
   });
 
   it("sagt Kaum oder Nein, wenn lange Fahrten nicht später sind, und schweigt ohne Stufen", () => {
@@ -69,9 +67,28 @@ describe("Je länger die Fahrt, desto später?", () => {
     expect(laengen(gleich, "Gestern").satz).toMatch(/^Kaum\. /);
     const umgekehrt = STRECKE.laengen_stufen.map((s) => ({ ...s, puenktlichkeit: 170 - s.puenktlichkeit }));
     expect(laengen(umgekehrt, "Gestern").satz).toMatch(/^Nein, eher umgekehrt\. /);
-    expect(laengen(gleich, "Gestern").satz).not.toContain("Drittel");
     expect(laengen([], "Gestern")).toBe(null);
     expect(laengen(undefined, "Gestern")).toBe(null);
+  });
+});
+
+describe("Anfang, Mitte und Ende der Fahrt", () => {
+  it("sagt am 16. Dezember, dass die Verspätung am Ende der Fahrt am größten ist", () => {
+    expect(drittelBild(STRECKE.drittel, "Gestern")).toEqual({
+      titel: "Am Ende der Fahrt ist die Verspätung am größten",
+      satz: "Gestern waren Bus und Bahn im ersten Drittel einer Fahrt bei 95 Prozent der Halte pünktlich, im letzten bei 88.",
+      zeilen: [{ name: "Anfang", wert: 94.5 }, { name: "Mitte", wert: 91.1 }, { name: "Ende", wert: 88.1 }],
+    });
+  });
+
+  it("nennt das schlechteste Drittel, sagt „fast gleich“ ohne deutlichen Unterschied und schweigt, wenn eins fehlt", () => {
+    const mit = (a, m, e) => STRECKE.drittel.map((x, i) => ({ ...x, puenktlichkeit: [a, m, e][i] }));
+    expect(drittelBild(mit(85, 92, 93), "Gestern").titel).toBe("Am Anfang der Fahrt ist die Verspätung am größten");
+    expect(drittelBild(mit(93, 88, 92), "Gestern").titel).toBe("In der Mitte der Fahrt ist die Verspätung am größten");
+    expect(drittelBild(mit(92, 91, 90), "Gestern").titel).toBe("Vom Anfang bis zum Ende der Fahrt bleibt die Pünktlichkeit fast gleich");
+    expect(drittelBild(mit(92, 91, 90), "Heute", { heute: true }).satz).toMatch(/^Heute waren Bus und Bahn bisher /);
+    expect(drittelBild(STRECKE.drittel.slice(0, 2), "Gestern")).toBe(null);
+    expect(drittelBild(undefined, "Gestern")).toBe(null);
   });
 });
 
