@@ -1,7 +1,6 @@
 <script>
-  import { Linie, Symbol, Verweis, Zaehler } from "@oepnvnet/style";
+  import { Bahnhofsuhr, Linie, Symbol, Verweis, Zaehler } from "@oepnvnet/style";
   import { aufzeichnung, codeAdresse, fremdBetrieben } from "./aufzeichnung.js";
-  import Bahnhofsuhr from "./Bahnhofsuhr.svelte";
   import { hole } from "./daten.js";
   import { weg } from "./weg.svelte.js";
 
@@ -30,14 +29,32 @@
   // Ein Ort gehört zum Überblick
   const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
 
-  // Stand der Aufzeichnung: einmal geholt, danach zählt der Zähler selbst mit der Rate weiter
+  // So oft kommt eine frische Zählung; der Zähler läuft bis zum erwarteten nächsten Stand und wartet dort
+  const TAKT = 60_000;
+
+  // Stand der Aufzeichnung: der Beginn und die erste Messung aus /start/zahlen, danach jede Minute und beim Zurückkehren
+  // in den Reiter eine frische Zählung aus /start/live
   let antwort = $state(null);
-  let empfangen = $state(0);
+  let messung = $state(null); // { wert, rate, zeit }
   let fehlt = $state(false);
   const stand = $derived(aufzeichnung(antwort, 0));
 
   $effect(() => {
-    hole("/start/zahlen").then((d) => { antwort = d; empfangen = Date.now(); }, () => { fehlt = true; });
+    hole("/start/zahlen").then((d) => {
+      antwort = d;
+      messung = { wert: d.zeilen_gesamt, rate: Math.max(0, d.zeilen_je_s ?? 0), zeit: Date.now() - Math.max(0, d.alter_s ?? 0) * 1000 };
+    }, () => { fehlt = true; });
+  });
+
+  $effect(() => {
+    const frisch = () => {
+      if (document.hidden) return;
+      // Fehlt eine Zählung, läuft der Zähler bis zum erwarteten Stand und wartet auf die nächste
+      hole("/start/live").then((l) => { messung = { wert: l.zeilen_gesamt, rate: Math.max(0, l.zeilen_je_s ?? 0), zeit: Date.now() }; }, () => {});
+    };
+    const uhr = setInterval(frisch, TAKT);
+    document.addEventListener("visibilitychange", frisch);
+    return () => { clearInterval(uhr); document.removeEventListener("visibilitychange", frisch); };
   });
 </script>
 
@@ -50,9 +67,9 @@
     <div class="spalten">
       <section>
         <h2>Was wir sammeln</h2>
-        {#if stand}
+        {#if stand && messung}
           <p>
-            <b class="zaehler"><Zaehler wert={antwort.zeilen_gesamt} rate={Math.max(0, antwort.zeilen_je_s ?? 0)} zeit={empfangen - Math.max(0, antwort.alter_s ?? 0) * 1000} /></b>
+            <b class="zaehler"><Zaehler wert={messung.wert} rate={messung.rate} zeit={messung.zeit} takt={TAKT} /></b>
             Angaben{stand.seit ? ` seit dem ${stand.seit}` : ""}: Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder.
           </p>
         {:else if fehlt}

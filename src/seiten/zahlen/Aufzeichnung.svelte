@@ -28,15 +28,17 @@
     }
   }
 
+  // Jede Minute und beim Zurückkehren in den Reiter eine frische Zählung
   $effect(() => {
     const frisch = setInterval(auffrischen, FRISCH);
     auffrischen();
-    return () => clearInterval(frisch);
+    document.addEventListener("visibilitychange", auffrischen);
+    return () => { clearInterval(frisch); document.removeEventListener("visibilitychange", auffrischen); };
   });
 </script>
 
 <h1>
-  <span class="zahl"><Zaehler wert={basis.zeilen} rate={basis.rate} zeit={basis.t0} groesse="gross" /></span>
+  <span class="zahl"><Zaehler wert={basis.zeilen} rate={basis.rate} zeit={basis.t0} takt={FRISCH} groesse="gross" /></span>
   <span class="rest">Angaben gesammelt seit dem {k.seit}.</span>
 </h1>
 {#if k.satz.length}

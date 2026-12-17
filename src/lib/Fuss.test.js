@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
 import { aufzeichnung, codeAdresse, fremdBetrieben } from "./aufzeichnung.js";
 import Fuss from "./Fuss.svelte";
-import { zeiger } from "./uhr.js";
 import { geh } from "./weg.svelte.js";
 
 const ZAHLEN = {
@@ -76,16 +75,6 @@ it("führt zu oepnv.net auf Bluesky und Instagram", () => {
   expect(bluesky.getAttribute("rel")).toBe("me noopener");
 });
 
-it("stellt die Zeiger wie eine Bahnhofsuhr, in deutscher Zeit", () => {
-  const z = zeiger(new Date("2026-12-17T14:30:29.250Z")); // 15:30 in Deutschland
-  expect(z.text).toBe("15:30");
-  expect(z.stunde).toBe(105);
-  expect(z.minute).toBe(180);
-  expect(z.sekunde).toBe(180);
-  expect(zeiger(new Date("2026-06-17T22:05:59.000Z")).text).toBe("00:05"); // Sommerzeit
-  expect(zeiger(new Date("2026-12-17T14:30:59.000Z")).sekunde).toBe(360); // wartet oben auf die volle Minute
-});
-
 it("sagt Vorlesern die Uhrzeit", () => {
   const { container } = render(Fuss);
   expect(container.querySelector("svg.uhr").getAttribute("aria-label")).toMatch(/^Es ist \d\d:\d\d Uhr in Deutschland$/);
@@ -113,6 +102,27 @@ it("sagt in Alltagsworten, was gesammelt ist, woher es kommt und dass der Code o
   // Ein Verweis auf den Code, keine Reihe von Projekten
   expect(screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("https://github.com/oepnvnet")).map((a) => a.textContent))
     .toEqual(["oepnv.net", "Code auf GitHub"]);
+});
+
+it("holt jede Minute und beim Zurückkehren in den Reiter eine frische Zählung", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const gefragt = [];
+  vi.stubGlobal("fetch", async (a) => {
+    gefragt.push(String(a));
+    const d = String(a).startsWith("/start/live") ? { zeilen_gesamt: 4232800000, zeilen_je_s: 200 } : ZAHLEN;
+    return { ok: true, status: 200, text: async () => JSON.stringify(d) };
+  });
+  try {
+    render(Fuss);
+    await screen.findByText(/Angaben seit dem/);
+    expect(gefragt.filter((a) => a.startsWith("/start/live"))).toHaveLength(0);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(gefragt.filter((a) => a.startsWith("/start/live"))).toHaveLength(1);
+    vi.advanceTimersByTime(60_000);
+    expect(gefragt.filter((a) => a.startsWith("/start/live"))).toHaveLength(2);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("sagt es, wenn der Stand nicht abrufbar ist, und zeigt den Rest trotzdem", async () => {
