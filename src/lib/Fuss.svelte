@@ -1,6 +1,6 @@
 <script>
   import { Linie, Symbol, Verweis, Zaehler } from "@oepnvnet/style";
-  import { aufzeichnung, fremdBetrieben } from "./aufzeichnung.js";
+  import { aufzeichnung, codeAdresse, fremdBetrieben } from "./aufzeichnung.js";
   import Bahnhofsuhr from "./Bahnhofsuhr.svelte";
   import { hole } from "./daten.js";
   import { weg } from "./weg.svelte.js";
@@ -10,9 +10,9 @@
    * Der Fuß jeder Seite: die Seiten als Halte einer Linie bis zur Bahnhofsuhr (Linie aus @oepnvnet/style), darunter drei
    * Spalten: was gesammelt ist, mit dem Zähler, der mit der Rate des Servers weiterläuft, woher die Daten kommen (mit den
    * Lizenzen, die die Quellen verlangen), und dass der Code offen ist, mit oepnv.net auf Bluesky und Instagram.
-   * Der Verweis auf den Code der laufenden Version ist Pflicht aus der AGPL (Abschnitt 13) und bleibt sichtbar; die
-   * Adresse setzt der Server in index.html (meta name="quellcode"). „Betrieben mit oepnv.net“ verlangt die NOTICE des
-   * Servers von allen, die die Software für andere betreiben; auf oepnv.net selbst sagt der Satz darunter dasselbe.
+   * Ein Verweis führt zum Code: auf oepnv.net zu allen Projekten auf GitHub, bei anderen Betreibern zum Code ihrer
+   * laufenden Version (codeAdresse). „Betrieben mit oepnv.net“ verlangt die NOTICE des Servers von allen, die die
+   * Software für andere betreiben; auf oepnv.net selbst sagt der Satz darunter dasselbe.
    */
   const HALTE = [
     { wert: "ueberblick", name: "Überblick", href: "/" },
@@ -24,10 +24,9 @@
     { symbol: "instagram", name: "oepnv.net auf Instagram", href: "https://www.instagram.com/oepnvnet" },
   ];
 
-  const gesetzt = document.querySelector('meta[name="quellcode"]')?.content ?? "";
-  const quellcode = /^https?:\/\//.test(gesetzt) ? gesetzt : "https://github.com/oepnvnet/server";
   // Läuft die Seite nicht auf oepnv.net, betreibt sie jemand anderes mit dieser Software
   const fremd = fremdBetrieben(location.hostname);
+  const code = codeAdresse(location.hostname, document.querySelector('meta[name="quellcode"]')?.content);
 
   // Ein Ort gehört zum Überblick
   const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
@@ -81,7 +80,7 @@
           <p>Betrieben mit <Verweis href="https://github.com/oepnvnet/server" target="_blank" rel="noopener">oepnv.net</Verweis>.</p>
         {/if}
         <p>oepnv.net ist freie Software. Jeder darf den Code lesen, prüfen und selbst betreiben <span class="ganz">(Lizenz AGPL-3.0).</span></p>
-        <p><Verweis href={quellcode} target="_blank" rel="noopener">Code ansehen</Verweis></p>
+        <p><Verweis href={code} target="_blank" rel="noopener">Code auf GitHub</Verweis></p>
         <p class="sozial">
           {#each SOZIAL as s (s.symbol)}
             <a href={s.href} target="_blank" rel="me noopener"><Symbol name={s.symbol} titel={s.name} /></a>

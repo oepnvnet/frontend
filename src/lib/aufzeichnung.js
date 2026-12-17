@@ -21,3 +21,15 @@ export function aufzeichnung(antwort, vergangenS = 0) {
 
 /** Ob jemand anderes diese Software betreibt: dann verlangt ihre Lizenz den Hinweis „Betrieben mit oepnv.net“. */
 export const fremdBetrieben = (host) => !/(^|\.)oepnv\.net$/.test(host ?? "");
+
+/** Der Code auf GitHub, der eine Verweis im Fuß. */
+export const CODE = "https://github.com/oepnvnet";
+
+/**
+ * Wohin „Code auf GitHub“ führt. Auf oepnv.net zu allen Projekten auf GitHub. Wer die Software selbst betreibt, muss
+ * nach der AGPL (Abschnitt 13) den Code seiner laufenden Version anbieten: dann führt derselbe Verweis dorthin, wie
+ * der Server ihn in index.html nennt (meta name="quellcode", Einstellung editor.quellcode_url).
+ */
+export function codeAdresse(host, gesetzt) {
+  return fremdBetrieben(host) && /^https?:\/\//.test(gesetzt ?? "") ? gesetzt : CODE;
+}

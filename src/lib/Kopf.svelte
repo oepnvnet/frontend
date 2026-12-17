@@ -7,11 +7,9 @@
   import { tag } from "./zeit.js";
 
   /**
-   * Der Kopf jeder Seite aus @oepnvnet/style: die Seiten, „Mehr“ mit den Ansichten für Fachleute und dem Code, die
+   * Der Kopf jeder Seite aus @oepnvnet/style: die Seiten, „Mehr“ mit den Ansichten für Fachleute, die
    * Suche nach Halt, Ort, Linie oder Zug, Teilen und hell oder dunkel. Die Karte steht darin, sobald ihre Seite da ist.
    */
-  const gesetzt = typeof document === "undefined" ? "" : document.querySelector('meta[name="quellcode"]')?.content ?? "";
-  const quellcode = /^https?:\/\//.test(gesetzt) ? gesetzt : "https://github.com/oepnvnet";
 
   const EINTRAEGE = [
     { wert: "ueberblick", name: "Überblick", href: "/" },
@@ -24,7 +22,6 @@
     { wert: "abfrage", name: "Eigene Frage", href: "/abfrage" },
     { wert: "lage", name: "Lage", href: "/lage" },
     { wert: "aufzuege", name: "Aufzüge", href: "/aufzuege" },
-    { wert: "quellcode", name: "Code ansehen", href: quellcode, extern: true },
   ];
   // Ein Ort gehört zum Überblick
   const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);

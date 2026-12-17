@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import { flushSync } from "svelte";
-import { aufzeichnung, fremdBetrieben } from "./aufzeichnung.js";
+import { aufzeichnung, codeAdresse, fremdBetrieben } from "./aufzeichnung.js";
 import Fuss from "./Fuss.svelte";
 import { zeiger } from "./uhr.js";
 import { geh } from "./weg.svelte.js";
@@ -45,16 +45,17 @@ it("braucht den Hinweis nur, wo die Seite nicht auf oepnv.net läuft", () => {
   expect(fremdBetrieben("nicht-oepnv.net.example.org")).toBe(true);
 });
 
-it("führt mit „Code ansehen“ zum Code der Version, die der Server nennt", () => {
-  meta("https://example.org/meine-fassung");
-  render(Fuss);
-  expect(screen.getByRole("link", { name: "Code ansehen" }).getAttribute("href")).toBe("https://example.org/meine-fassung");
+it("führt auf oepnv.net mit einem Verweis zu allen Projekten auf GitHub", () => {
+  expect(codeAdresse("oepnv.net", "https://github.com/oepnvnet/server/tree/v0.10.0")).toBe("https://github.com/oepnvnet");
+  expect(codeAdresse("next.oepnv.net", "")).toBe("https://github.com/oepnvnet");
 });
 
-it("nimmt ohne brauchbare Angabe den Code des Servers", () => {
-  meta("%%QUELLCODE%%");
-  render(Fuss);
-  expect(screen.getByRole("link", { name: "Code ansehen" }).getAttribute("href")).toBe("https://github.com/oepnvnet/server");
+it("führt bei anderen Betreibern zum Code ihrer laufenden Version, wie der Server ihn nennt", () => {
+  expect(codeAdresse("bahn.example.org", "https://example.org/meine-fassung")).toBe("https://example.org/meine-fassung");
+  expect(codeAdresse("bahn.example.org", "%%QUELLCODE%%")).toBe("https://github.com/oepnvnet");
+  meta("https://example.org/meine-fassung");
+  render(Fuss); // jsdom läuft auf localhost: ein anderer Betreiber
+  expect(screen.getByRole("link", { name: "Code auf GitHub" }).getAttribute("href")).toBe("https://example.org/meine-fassung");
 });
 
 it("zeigt die aktuelle Seite auf der Linie, ein Ort zählt zum Überblick", () => {
@@ -109,9 +110,9 @@ it("sagt in Alltagsworten, was gesammelt ist, woher es kommt und dass der Code o
   for (const wort of ["Datenpunkte", "Fassung", "Bausteine", "Quellcode", "Echtzeit", "Der Fahrplan kennt"]) {
     expect(document.body.textContent).not.toContain(wort);
   }
-  // Ein Verweis auf den Code, nicht drei
-  expect(screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("https://github.com/oepnvnet/")).map((a) => a.textContent))
-    .toEqual(["oepnv.net", "Code ansehen"]);
+  // Ein Verweis auf den Code, keine Reihe von Projekten
+  expect(screen.getAllByRole("link").filter((a) => a.getAttribute("href")?.startsWith("https://github.com/oepnvnet")).map((a) => a.textContent))
+    .toEqual(["oepnv.net", "Code auf GitHub"]);
 });
 
 it("sagt es, wenn der Stand nicht abrufbar ist, und zeigt den Rest trotzdem", async () => {
