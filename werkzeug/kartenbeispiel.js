@@ -2,7 +2,7 @@
 // Entwickeln, die Tests und die Messung der Karte. Kommt nie in die gebaute Seite: Der Entwicklungsserver beantwortet
 // /karte/fahrzeuge und /karte/fahrzeug damit nur, wenn OEPNV_KARTE=beispiel gesetzt ist.
 //
-// Die Welt ist fest: Linien zwischen echten Orten (aus src/seiten/karte/grund.json), auf denen Fahrten im Takt
+// Die Welt ist fest: Linien zwischen echten Orten (aus src/seiten/karte/orte.json), auf denen Fahrten im Takt
 // fahren, seit einem festen Anfang und ohne Ende. Jede Frage zur selben Zeit bekommt dieselbe Antwort, und ein
 // Fahrzeug ist von Stand zu Stand dasselbe.
 

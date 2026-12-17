@@ -7,7 +7,7 @@
   import { VERKEHR, ansichtAus, frageAus } from "./karte/adresse.js";
   import { suchgruppen } from "./karte/suche.js";
   import { name, verspaetungText } from "./karte/worte.js";
-  import grundAdresse from "./karte/grund.json?url";
+  import orteAdresse from "./karte/orte.json?url";
 
   /**
    * Die Karte: jeder Bus und jede Bahn, die gerade fährt, auf ihrem Weg. Über der Karte Suche, Wahl der Fahrzeuge
@@ -17,14 +17,15 @@
   const start = ansichtAus(weg.frage);
   let verkehr = $state(start.verkehr);
   let behaelter = $state();
-  let bild = null; // kartenbild.js, sobald geladen
-  let grund = null;
+  let bild = $state.raw(null); // kartenbild.js, sobald geladen
+  let orte = null; // Orte für die Suche, erst beim ersten Suchen geladen
 
   let zustand = $state("laedt"); // laedt, bereit, rechnet, fehlt, fehler, start (MapLibre lädt)
   let satz = $state("");
   let stand = $state(null); // { stand, fahrzeuge, gezaehlt, stufe }
-  let namen = $state([]);
+  let grundFehlt = $state(false); // Straßen und Orte im Hintergrund laden nicht
   let zeiger = $state(null); // Fahrzeug unter dem Mauszeiger
+  let schild = $state(); // das Element mit seinem Namen; kartenbild.js rückt es in jedem Bild an das Fahrzeug
   let gewaehlt = $state(null); // { id, daten }
   let detail = $state(null);
   let detailFehler = $state("");
@@ -42,16 +43,15 @@
     const uhr = setInterval(() => (jetzt = Date.now() / 1000), 15000);
     (async () => {
       try {
-        const [modul, g, konfig] = await Promise.all([
+        const [modul, kacheln, konfig] = await Promise.all([
           import("./karte/kartenbild.js"),
-          fetch(grundAdresse).then((a) => a.json()),
+          kartengrund(),
           holeEinmal("/karte/konfig").catch(() => null),
         ]);
         if (weg_) return;
-        grund = g;
         const stufen = konfig?.fahrzeuge?.stufen ?? null;
         bild = modul.baueKarte(behaelter, {
-          grund, ansicht: start, stufen, klassen, weniger: Boolean(weniger?.matches),
+          kacheln, ansicht: start, stufen, klassen, weniger: Boolean(weniger?.matches),
           hole: (adresse, { signal } = {}) => hole(adresse, undefined, { signal }),
           melde,
         });
@@ -70,6 +70,21 @@
     return () => { weg_ = true; clearInterval(uhr); weniger?.removeEventListener("change", wechsel); bild?.weg(); };
   });
 
+  /** Die Datei des Kartengrunds (stand.json nennt die aktuelle) als Adresse für MapLibre, oder null. */
+  async function kartengrund() {
+    try {
+      const a = await fetch("/kartengrund/stand.json");
+      if (!a.ok) return null;
+      const { datei } = await a.json();
+      return /^[\w.-]+\.pmtiles$/.test(datei) ? `pmtiles://${location.origin}/kartengrund/${datei}` : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Das Schild am Fahrzeug unter dem Zeiger: kartenbild.js stellt es in jedem Bild an seine Stelle
+  $effect(() => { bild?.schild(schild ?? null); });
+
   function melde(art, wert) {
     if (art === "zustand") {
       if (zustand === "fehlt" && wert.zustand !== "bereit") return;
@@ -80,7 +95,7 @@
       stand = wert;
       jetzt = Date.now() / 1000;
       if (gewaehlt && neuerStand) ladeDetail(gewaehlt.id);
-    } else if (art === "namen") namen = wert;
+    } else if (art === "grund") grundFehlt = wert === "fehlt";
     else if (art === "zeige") zeiger = wert;
     else if (art === "bewegt") setze(frageAus({ ...wert, verkehr, fahrzeug: gewaehlt?.id ?? null }), { ersetzen: true });
     else if (art === "gewaehlt") { if (wert) waehle(wert); else schliesse(); }
@@ -152,8 +167,13 @@
   }
 
   // ---------- Suche ----------
+  let orteLaden = null;
   function suche(text) {
-    gruppen = suchgruppen(text, { orte: grund?.orte ?? [], halte: bild?.flotte.halte, fahrzeuge: bild?.flotte.fahrzeuge });
+    if (!orte && text.trim().length >= 2) {
+      // Die Orte kommen beim ersten Suchen; bis dahin findet die Suche Halte und Linien
+      orteLaden ??= fetch(orteAdresse).then((a) => a.json()).then((d) => { orte = d.orte; if (suchtext.trim() === text.trim()) suche(text); }).catch(() => { orteLaden = null; });
+    }
+    gruppen = suchgruppen(text, { orte: orte ?? [], halte: bild?.flotte.halte, fahrzeuge: bild?.flotte.fahrzeuge });
     hinweis = text.trim().length >= 2 && !gruppen.length ? `Nichts gefunden zu „${text.trim()}“. Halte und Linien findet die Suche im gezeigten Ausschnitt, Orte überall.` : "";
   }
   function waehleTreffer(e) {
@@ -196,14 +216,8 @@
   <div class="flaeche">
     <div class="karte" bind:this={behaelter}></div>
 
-    <div class="namen" aria-hidden="true">
-      {#each namen as n (n.name + n.x)}
-        <span class:gross={n.gross} style="transform: translate({Math.round(n.x)}px, {Math.round(n.y)}px) translate(-50%, -50%)">{n.name}</span>
-      {/each}
-    </div>
-
     {#if zeiger && !gewaehlt}
-      <div class="zeiger" style="transform: translate({Math.round(zeiger.x)}px, {Math.round(zeiger.y)}px)">
+      <div class="zeiger" bind:this={schild}>
         <b>{zeigerText}</b><span class={zeigerSpaet.stufe}>{zeigerSpaet.stufe === "ohne" ? "nach Fahrplan" : zeigerSpaet.text}</span>
       </div>
     {/if}
@@ -220,6 +234,8 @@
       <p class="zustand" role="status">Hier fährt gerade nichts.</p>
     {:else if nurGezaehlt}
       <p class="zustand" role="status">Die grauen Flecken zeigen, wo gerade {verkehr === "bus" ? "Busse" : "Fahrzeuge"} fahren. Zoom näher heran, um jedes einzeln zu sehen.</p>
+    {:else if grundFehlt}
+      <p class="zustand" role="status">Straßen und Orte laden gerade nicht. Die Fahrzeuge siehst du trotzdem.</p>
     {/if}
 
     <div class="knoepfe">
@@ -228,7 +244,7 @@
       <Rundknopf symbol="standort" titel="Zu meinem Standort" onclick={zuMir} />
     </div>
 
-    <p class="quelle">Grenzen © GeoBasis-DE / BKG, Wege © <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a></p>
+    <p class="quelle">© <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a>, Orte © GeoBasis-DE / BKG</p>
 
     {#if gewaehlt}
       <Fahrzeugtafel class="tafel" fahrzeug={gewaehlt.daten} {detail} fehler={detailFehler} {jetzt} onschliessen={schliesse} />
@@ -245,11 +261,6 @@
   .flaeche { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--flaeche); }
   .karte { position: absolute; inset: 0; }
   .karte :global(canvas) { outline: none; }
-
-  .namen { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  .namen span { position: absolute; left: 0; top: 0; font-size: var(--t-klein); font-weight: 500; line-height: 1; color: var(--tinte-2); white-space: nowrap;
-    text-shadow: 0 0 2px var(--grund), 0 0 2px var(--grund), 0 0 3px var(--grund); }
-  .namen span.gross { font-size: 14px; font-weight: 600; color: var(--tinte); }
 
   .zeiger { position: absolute; left: 0; top: 0; margin: 14px 0 0 14px; display: flex; flex-direction: column; padding: 6px 10px; border-radius: 10px; background: var(--grund);
     border: 1px solid var(--linie); font-size: var(--t-klein); line-height: 1.35; pointer-events: none; white-space: nowrap; }
@@ -276,6 +287,7 @@
     .leiste :global(.legende) { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: var(--a-4); }
     .flaeche :global(.tafel) { top: auto; left: 0; width: auto; max-height: 55%; border-left: 0; border-top: 1px solid var(--linie); }
     .mit-tafel .knoepfe { display: none; }
-    .quelle { display: none; }
+    /* Die Tafel deckt unten die Karte zu; die Quelle bleibt sichtbar */
+    .mit-tafel .quelle { bottom: auto; top: var(--a-1); }
   }
 </style>

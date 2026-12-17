@@ -3,7 +3,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 // Beim Entwickeln beantwortet ein laufender Server die Daten: OEPNV_SERVER, sonst oepnv.net.
 const SERVER = process.env.OEPNV_SERVER || "https://oepnv.net";
-const DATEN = ["/start", "/erkunden/", "/muster", "/karte/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png", "/vorschau/"];
+const DATEN = ["/start", "/erkunden/", "/muster", "/karte/", "/kartengrund/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png", "/vorschau/"];
 
 // Der Server setzt die Platzhalter %%…%% beim Ausliefern. Beim Entwickeln stehen hier feste Werte.
 const PLATZHALTER = {
@@ -49,8 +49,8 @@ async function beispielDienst(server) {
   if (process.env.OEPNV_KARTE !== "beispiel") return;
   const { readFileSync } = await import("node:fs");
   const { baueWelt, kachelAntwort, fahrzeugAntwort, TAKT_S } = await import("./werkzeug/kartenbeispiel.js");
-  const grund = JSON.parse(readFileSync(new URL("./src/seiten/karte/grund.json", import.meta.url), "utf8"));
-  const welt = baueWelt(grund.orte, +(process.env.OEPNV_KARTE_ANZAHL || 8000));
+  const { orte } = JSON.parse(readFileSync(new URL("./src/seiten/karte/orte.json", import.meta.url), "utf8"));
+  const welt = baueWelt(orte, +(process.env.OEPNV_KARTE_ANZAHL || 8000));
   const alle = ["zug", "sbahn", "stadtbahn", "bus", "faehre", "sonst"];
   const stufen = process.env.OEPNV_KARTE_ALLE ? [{ kachel_zoom: 5, ab_zoom: 0, klassen: alle }]
     : [{ kachel_zoom: 5, ab_zoom: 0, klassen: ["zug"] }, { kachel_zoom: 8, ab_zoom: 8, klassen: ["zug", "sbahn", "stadtbahn", "faehre"] }, { kachel_zoom: 10, ab_zoom: 11, klassen: alle }];
@@ -116,8 +116,43 @@ const kartenAufnahme = () => ({
   },
 });
 
+// Den Kartengrund aus einer eigenen Datei: OEPNV_KARTENGRUND=<Datei.pmtiles>, etwa ein kleiner Auszug, den
+// "pmtiles extract https://build.protomaps.com/<Tag>.pmtiles auszug.pmtiles --bbox=… --maxzoom=…" macht. Ohne die
+// Variable geht /kartengrund/ wie die Daten an OEPNV_SERVER. Beantwortet Range-Anfragen wie Caddy auf dem Server.
+const kartengrund = () => ({
+  name: "kartengrund",
+  configureServer: (server) => kartengrundDienst(server),
+  configurePreviewServer: (server) => kartengrundDienst(server),
+});
+async function kartengrundDienst(server) {
+  const datei = process.env.OEPNV_KARTENGRUND;
+  if (!datei) return;
+  const { createReadStream, statSync } = await import("node:fs");
+  const { basename } = await import("node:path");
+  const name = basename(datei);
+  server.middlewares.use((req, res, weiter) => {
+    const pfad = new URL(req.url, "http://x").pathname;
+    if (pfad === "/kartengrund/stand.json") {
+      res.setHeader("Content-Type", "application/json");
+      return res.end(JSON.stringify({ datei: name, stand: "lokal" }));
+    }
+    if (pfad !== "/kartengrund/" + name) return weiter();
+    const groesse = statSync(datei).size;
+    const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Content-Type", "application/octet-stream");
+    if (!m) { res.setHeader("Content-Length", groesse); return createReadStream(datei).pipe(res); }
+    const von = +m[1], bis = Math.min(m[2] ? +m[2] : groesse - 1, groesse - 1);
+    if (von >= groesse) { res.statusCode = 416; res.setHeader("Content-Range", `bytes */${groesse}`); return res.end(); }
+    res.statusCode = 206;
+    res.setHeader("Content-Range", `bytes ${von}-${bis}/${groesse}`);
+    res.setHeader("Content-Length", bis - von + 1);
+    createReadStream(datei, { start: von, end: bis }).pipe(res);
+  });
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte(), platzhalter(), schriftVorab(), kartenBeispiel(), kartenAufnahme()],
+  plugins: [svelte(), platzhalter(), schriftVorab(), kartenBeispiel(), kartenAufnahme(), kartengrund()],
   resolve: mode === "test" ? { conditions: ["browser"] } : {},
   server: {
     proxy: Object.fromEntries(DATEN.map((p) => [p, { target: SERVER, changeOrigin: true }])),

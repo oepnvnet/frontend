@@ -1,8 +1,13 @@
-// Die Grundkarte: Deutschland mit seinen Ländern auf ruhigem Grund, die Wege, auf denen gerade gefahren wird, Zahlen
-// je Zelle, wo Fahrzeuge nur gezählt werden, und die Fahrt des gewählten Fahrzeugs. Alles aus eigenen Daten, ohne
-// Kacheldienst; Farben aus den Farben der Seite (hell und dunkel).
+// Der Stil der Karte: der Kartengrund (Land, Wasser, Wald, Straßen, Gleise, Grenzen, Namen) aus den eigenen
+// Vektorkacheln unter /kartengrund/, darüber die Wege, auf denen gerade gefahren wird, Zahlen je Zelle, wo Fahrzeuge
+// nur gezählt werden, und die Fahrt des gewählten Fahrzeugs. Die Fahrzeuge selbst zeichnet zeichner.js über alles.
+// Farben aus den Farben der Seite (hell und dunkel).
 
 import { breiteAus, laengeAus } from "./kacheln.js";
+import dunkel from "./grund/dunkel.js";
+import hell from "./grund/hell.js";
+import { GLYPHEN, QUELLE, flaechen, linien, namen } from "./grund/ebenen.js";
+import { helligkeit } from "./grund/mischen.js";
 
 /** Farben der Seite, aus den CSS-Variablen von @oepnvnet/style gelesen. */
 export function farbenDerSeite(element = document.documentElement) {
@@ -15,13 +20,8 @@ export function farbenDerSeite(element = document.documentElement) {
   };
 }
 
-/** Die Länder aus grund.json als GeoJSON. */
-export function laenderGeoJSON(grund) {
-  return {
-    type: "FeatureCollection",
-    features: grund.laender.map((l) => ({ type: "Feature", properties: { name: l.name }, geometry: { type: "MultiPolygon", coordinates: l.flaechen } })),
-  };
-}
+/** Die Farben des Kartengrunds zum Modus der Seite: dunkel, wenn der Grund der Seite dunkel ist. */
+export const kartenfarben = (f) => (helligkeit(f.grund) < 0.3 ? dunkel(f) : hell(f));
 
 const leer = () => ({ type: "FeatureCollection", features: [] });
 
@@ -32,63 +32,79 @@ export const linieAus = (punkte) => {
   return koordinaten;
 };
 
-/** Der Stil für MapLibre: kein Kacheldienst, keine Schriften von außen. */
-export function stil(grund, f) {
+const luftlinie = ["==", ["get", "art"], "luftlinie"];
+
+/** Die Ebenen über dem Grund: Wege, Zellen, die Fahrt des gewählten Fahrzeugs. */
+function eigeneEbenen(f, p) {
+  const fahrtBreite = ["interpolate", ["linear"], ["zoom"], 5, 2.5, 12, 3.5, 16, 5];
+  return [
+    // Wege, auf denen gerade jemand fährt: Gleise wie die Gleise des Grunds (weit draußen sind sie die einzigen),
+    // Straßen zart. Luftlinien gestrichelt: Dort ist der Weg nicht bekannt.
+    {
+      id: "wege", type: "line", source: "wege", filter: ["!", luftlinie],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": ["match", ["get", "art"], "strasse", p.hauptstrasseRand, p.gleis],
+        "line-opacity": ["match", ["get", "art"], "strasse", 0.6, 0.85],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.6, 9, 1, 14, 2],
+      },
+    },
+    {
+      id: "luftlinien", type: "line", source: "wege", filter: luftlinie,
+      paint: { "line-color": p.gleis, "line-opacity": 0.55, "line-width": 1, "line-dasharray": [2, 3] },
+    },
+    // Wo Fahrzeuge bei diesem Zoom nur gezählt werden: ein Fleck je Zelle, größer mit mehr Fahrzeugen
+    {
+      id: "zellen", type: "circle", source: "zellen",
+      paint: {
+        "circle-color": f.tinte3, "circle-opacity": 0.16, "circle-stroke-width": 0, "circle-blur": 0.15,
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, ["*", 0.7, ["sqrt", ["get", "n"]]], 10, ["*", 1.8, ["sqrt", ["get", "n"]]]],
+      },
+    },
+    // Die Fahrt des gewählten Fahrzeugs über den Straßen: vor ihm kräftig, hinter ihm leise, Luftlinien gestrichelt
+    { id: "fahrt-hinter", type: "line", source: "fahrt", filter: ["all", ["==", ["get", "teil"], "hinter"], ["!", luftlinie]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": f.tinte3, "line-width": fahrtBreite, "line-opacity": 0.7 } },
+    { id: "fahrt-vor", type: "line", source: "fahrt", filter: ["all", ["==", ["get", "teil"], "vor"], ["!", luftlinie]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": f.tinte, "line-width": fahrtBreite } },
+    { id: "fahrt-luftlinie", type: "line", source: "fahrt", filter: luftlinie, paint: { "line-color": ["match", ["get", "teil"], "vor", f.tinte, f.tinte3], "line-width": 2, "line-dasharray": [1.5, 2] } },
+    {
+      id: "halte", type: "circle", source: "halte",
+      paint: { "circle-color": f.grund, "circle-radius": 4, "circle-stroke-color": ["case", ["get", "vorbei"], f.tinte3, f.tinte], "circle-stroke-width": 2 },
+    },
+  ];
+}
+
+/** Alle Ebenen in ihrer Reihenfolge; ohne Kartengrund nur die eigenen auf ruhiger Fläche. */
+function ebenen(f, mitGrund) {
+  const p = kartenfarben(f);
+  if (!mitGrund) return [{ id: "grund", type: "background", paint: { "background-color": p.land } }, ...eigeneEbenen(f, p)];
+  return [...flaechen(p), ...linien(p), ...eigeneEbenen(f, p), ...namen(p)];
+}
+
+/**
+ * Der Stil für MapLibre. kacheln: Adresse der PMTiles-Datei des Kartengrunds (pmtiles://…) oder null, wenn sie
+ * fehlt; dann bleibt die Fläche ruhig und die Fahrzeuge fahren trotzdem. Alles kommt von oepnv.net selbst.
+ */
+export function stil(kacheln, f) {
   return {
     version: 8,
+    // MapLibre braucht eine volle Adresse; {fontstack} und {range} setzt es selbst ein
+    glyphs: location.origin + GLYPHEN,
     sources: {
-      laender: { type: "geojson", data: laenderGeoJSON(grund), tolerance: 0.3 },
+      ...(kacheln ? { [QUELLE]: { type: "vector", url: kacheln } } : {}),
       wege: { type: "geojson", data: leer(), tolerance: 0.5 },
       zellen: { type: "geojson", data: leer() },
       fahrt: { type: "geojson", data: leer(), tolerance: 0.2 },
       halte: { type: "geojson", data: leer() },
     },
-    layers: [
-      { id: "grund", type: "background", paint: { "background-color": f.flaeche } },
-      { id: "land", type: "fill", source: "laender", paint: { "fill-color": f.grund, "fill-antialias": false } },
-      { id: "grenzen", type: "line", source: "laender", paint: { "line-color": f.linie, "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.8, 10, 1.5] } },
-      // Wege, auf denen gerade jemand fährt: zart, damit die Fahrzeuge vorn stehen. Luftlinien gestrichelt.
-      {
-        id: "wege", type: "line", source: "wege", filter: ["!=", ["get", "art"], "luftlinie"],
-        layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": f.linie2, "line-opacity": ["interpolate", ["linear"], ["zoom"], 5, 0.55, 12, 0.9], "line-width": ["interpolate", ["linear"], ["zoom"], 5, 0.6, 9, 1.2, 14, 2.5] },
-      },
-      {
-        id: "luftlinien", type: "line", source: "wege", filter: ["==", ["get", "art"], "luftlinie"],
-        paint: { "line-color": f.linie2, "line-opacity": 0.6, "line-width": 1, "line-dasharray": [2, 3] },
-      },
-      // Wo Fahrzeuge bei diesem Zoom nur gezählt werden: ein Fleck je Zelle, größer mit mehr Fahrzeugen
-      {
-        id: "zellen", type: "circle", source: "zellen",
-        paint: {
-          "circle-color": f.tinte3, "circle-opacity": 0.13, "circle-stroke-width": 0, "circle-blur": 0.15,
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, ["*", 0.7, ["sqrt", ["get", "n"]]], 10, ["*", 1.8, ["sqrt", ["get", "n"]]]],
-        },
-      },
-      // Die Fahrt des gewählten Fahrzeugs: vor ihm kräftig, hinter ihm leise
-      { id: "fahrt-hinter", type: "line", source: "fahrt", filter: ["==", ["get", "teil"], "hinter"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": f.tinte3, "line-width": 3, "line-opacity": 0.7 } },
-      { id: "fahrt-vor", type: "line", source: "fahrt", filter: ["==", ["get", "teil"], "vor"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": f.tinte, "line-width": 3.5 } },
-      {
-        id: "halte", type: "circle", source: "halte",
-        paint: { "circle-color": f.grund, "circle-radius": 4, "circle-stroke-color": ["case", ["get", "vorbei"], f.tinte3, f.tinte], "circle-stroke-width": 2 },
-      },
-    ],
+    layers: ebenen(f, Boolean(kacheln)),
   };
 }
 
 /** Setzt die Farben eines laufenden Stils neu, etwa nach dem Wechsel zwischen hell und dunkel. */
 export function faerbe(karte, f) {
-  const setze = (ebene, eigenschaft, wert) => karte.getLayer(ebene) && karte.setPaintProperty(ebene, eigenschaft, wert);
-  setze("grund", "background-color", f.flaeche);
-  setze("land", "fill-color", f.grund);
-  setze("grenzen", "line-color", f.linie);
-  setze("wege", "line-color", f.linie2);
-  setze("luftlinien", "line-color", f.linie2);
-  setze("zellen", "circle-color", f.tinte3);
-  setze("fahrt-hinter", "line-color", f.tinte3);
-  setze("fahrt-vor", "line-color", f.tinte);
-  setze("halte", "circle-color", f.grund);
-  setze("halte", "circle-stroke-color", ["case", ["get", "vorbei"], f.tinte3, f.tinte]);
+  for (const ebene of ebenen(f, true)) {
+    if (!ebene.paint || !karte.getLayer(ebene.id)) continue;
+    for (const [eigenschaft, wert] of Object.entries(ebene.paint)) karte.setPaintProperty(ebene.id, eigenschaft, wert);
+  }
 }
 
 /** Die Wege der Flotte als GeoJSON (ein Feature je Weg). */
@@ -106,28 +122,4 @@ export function zellenGeoJSON(zellen, klassen) {
     if (n > 0) features.push({ type: "Feature", properties: { n }, geometry: { type: "Point", coordinates: [z.lon, z.lat] } });
   }
   return { type: "FeatureCollection", features };
-}
-
-/**
- * Ortsnamen je Zoom: ab wie vielen Einwohnern ein Ort einen Namen trägt. Bei Gedränge gewinnt der größere Ort.
- * Gibt die Liste [{ name, x, y }] in Bildpunkten zurück; projiziere(lon, lat) → [x, y].
- */
-export function ortsnamen(orte, zoom, breite, hoehe, projiziere, { schrift = 13, frei = [] } = {}) {
-  const ab = zoom < 5.5 ? 900000 : zoom < 6.3 ? 250000 : zoom < 7 ? 100000 : zoom < 8 ? 40000 : zoom < 9 ? 15000 : zoom < 10 ? 8000 : 4000;
-  const belegt = [...frei];
-  const liste = [];
-  const zeichenbreite = schrift * 0.6;
-  for (const [name, lon, lat, einwohner] of orte) {
-    if (einwohner < ab) break; // orte ist nach Einwohnern sortiert
-    const [x, y] = projiziere(lon, lat);
-    if (x < -50 || y < -20 || x > breite + 50 || y > hoehe + 20) continue;
-    const w = name.length * zeichenbreite;
-    const kasten = [x - w / 2 - 6, y - schrift / 2 - 4, x + w / 2 + 6, y + schrift / 2 + 4];
-    if (kasten[0] < 4 || kasten[2] > breite - 4 || kasten[1] < 4 || kasten[3] > hoehe - 4) continue;
-    if (belegt.some((b) => b[0] < kasten[2] && b[2] > kasten[0] && b[1] < kasten[3] && b[3] > kasten[1])) continue;
-    belegt.push(kasten);
-    liste.push({ name, x, y, gross: einwohner >= 500000 });
-    if (liste.length >= 80) break;
-  }
-  return liste;
 }

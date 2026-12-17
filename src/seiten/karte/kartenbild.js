@@ -1,21 +1,28 @@
-// Die Karte selbst: MapLibre mit dem eigenen Grund, die Fahrzeuge als WebGL-Ebene, das Laden der Kacheln und die
-// Schleife, die in jedem Bild die Lage rechnet. Wird erst auf der Seite /karte geladen (MapLibre ist groß).
+// Die Karte selbst: MapLibre mit dem eigenen Kartengrund, die Fahrzeuge als WebGL-Ebene, das Laden der Kacheln und
+// die Schleife, die in jedem Bild die Lage rechnet. Wird erst auf der Seite /karte geladen (MapLibre ist groß).
 
-import { Map as Karte, setWorkerUrl } from "maplibre-gl";
+import { Map as Karte, addProtocol, setWorkerUrl } from "maplibre-gl";
+import { Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import arbeiter from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { Flotte } from "./flotte.js";
 import { Lader } from "./lader.js";
 import { STUFEN, breiteAus, dekodiere, laengeAus, mercatorX, mercatorY } from "./kacheln.js";
 import { fahrzeugEbene, rgb } from "./zeichner.js";
-import { faerbe, farbenDerSeite, linieAus, ortsnamen, stil, wegeGeoJSON, zellenGeoJSON } from "./grundkarte.js";
+import { faerbe, farbenDerSeite, linieAus, stil, wegeGeoJSON, zellenGeoJSON } from "./grundkarte.js";
+import { QUELLE } from "./grund/ebenen.js";
 
 setWorkerUrl(arbeiter);
+// Der Kartengrund ist eine PMTiles-Datei: MapLibre liest die Kacheln daraus mit Range-Anfragen an oepnv.net
+addProtocol("pmtiles", new Protocol().tile);
 
 /** Deutschland mit etwas Rand, für die erste Ansicht */
 export const DEUTSCHLAND = [[5.6, 47.2], [15.3, 55.1]];
-// Weiter weg oder näher heran hat die Karte nichts zu zeigen
-const GRENZEN = [[-2, 43], [24, 58.5]];
+// Weiter weg hat die Karte nichts zu zeigen: Bis Zoom 7 reicht der Kartengrund von Irland bis Weißrussland, näher
+// heran von Amsterdam bis Wien und von Basel bis Kopenhagen (deploy/karte/kartengrund.sh im Server)
+export const GRENZEN = [[-8, 42], [28, 60]];
+/** Nah dran: Die Kacheln reichen bis Zoom 14, bis hier vergrößert MapLibre sie scharf */
+export const ZOOM_MAX = 17;
 /** Bei weniger Bewegung rückt die Karte die Fahrzeuge so oft weiter, in Millisekunden */
 export const STUFENTAKT_MS = 5000;
 /** Höchstens so viele Wege zeichnet die Karte als Linien hinter den Fahrzeugen */
@@ -24,11 +31,12 @@ export const WEGE_MAX = 6000;
 const TREFFER_PX = 14;
 
 /**
- * Baut die Karte in behaelter. grund: grund.json. ansicht: { mitte, zoom } aus der Adresse oder null.
- * melde(ereignis, wert): "zustand" (Lader), "bewegt" ({ lon, lat, zoom, verschoben }), "gewaehlt" (Fahrzeug oder
- * null), "zeige" (Fahrzeug unter dem Zeiger oder null, mit Bildpunkt), "namen" (Ortsnamen), "stand" (Zahlen).
+ * Baut die Karte in behaelter. kacheln: Adresse des Kartengrunds (pmtiles://…) oder null. ansicht: { mitte, zoom }
+ * aus der Adresse oder null. melde(ereignis, wert): "zustand" (Lader), "bewegt" ({ lon, lat, zoom, verschoben }),
+ * "gewaehlt" (Fahrzeug oder null), "zeige" (Fahrzeug unter dem Zeiger oder null), "stand" (Zahlen), "grund"
+ * ("da" oder "fehlt": ob der Kartengrund lädt).
  */
-export function baueKarte(behaelter, { grund, ansicht, stufen, hole, klassen, weniger, melde }) {
+export function baueKarte(behaelter, { kacheln, ansicht, stufen, hole, klassen, weniger, melde }) {
   // Ohne Stufen (der Server liefert noch keine Fahrzeuge) zeigt die Karte nur ihren Grund und fragt nichts
   const ohneFahrzeuge = !stufen?.length;
   let farben = farbenDerSeite();
@@ -43,11 +51,11 @@ export function baueKarte(behaelter, { grund, ansicht, stufen, hole, klassen, we
 
   const karte = new Karte({
     container: behaelter,
-    style: stil(grund, farben),
+    style: stil(kacheln, farben),
     ...(ansicht?.mitte ? { center: ansicht.mitte, zoom: ansicht.zoom ?? 10 } : { bounds: DEUTSCHLAND, fitBoundsOptions: { padding: 16 } }),
     maxBounds: GRENZEN,
     minZoom: 4,
-    maxZoom: 17,
+    maxZoom: ZOOM_MAX,
     dragRotate: false,
     pitchWithRotate: false,
     touchPitch: false,
@@ -88,11 +96,29 @@ export function baueKarte(behaelter, { grund, ansicht, stufen, hole, klassen, we
   let zuletztVersion = -1;
 
   karte.on("load", () => {
+    // Die Fahrzeuge über allem, auch über den Namen: Kein Name verdeckt einen Punkt
     karte.addLayer(ebene);
     lade();
     starte();
     pruefUhr = setInterval(() => { if (sichtbar && lader.istFaellig()) lade(); }, 1000);
-    namen();
+  });
+
+  // ---------- Kartengrund ----------
+  // Lädt er nicht (Datei fehlt, Netz weg), bleibt die Fläche ruhig, die Fahrzeuge fahren weiter und die Seite sagt es.
+  // Fehlt die Datei, meldet MapLibre einen Fehler der Quelle; einzelne Kacheln zählen erst ab dem dritten Fehler in
+  // Folge, denn beim schnellen Verschieben bricht MapLibre Kacheln ab.
+  let grundFehler = 0, grundGemeldet = kacheln ? null : "fehlt";
+  if (!kacheln) queueMicrotask(() => melde("grund", "fehlt"));
+  karte.on("error", (e) => {
+    // Ein eigener Empfänger nimmt MapLibre das Melden ab: Fehler außerhalb des Kartengrunds gehen weiter in die Konsole
+    if (e.sourceId !== QUELLE) return console.error(e.error ?? e);
+    if (e.error?.name === "AbortError") return;
+    if ((!e.tile || ++grundFehler >= 3) && grundGemeldet !== "fehlt") { grundGemeldet = "fehlt"; melde("grund", "fehlt"); }
+  });
+  karte.on("sourcedata", (e) => {
+    if (e.sourceId !== QUELLE || !e.tile || e.tile.state !== "loaded") return;
+    grundFehler = 0;
+    if (grundGemeldet !== "da") { grundGemeldet = "da"; melde("grund", "da"); }
   });
 
   // ---------- Laden ----------
@@ -159,15 +185,6 @@ export function baueKarte(behaelter, { grund, ansicht, stufen, hole, klassen, we
   document.addEventListener("visibilitychange", sichtwechsel);
 
   // ---------- Bewegen der Karte ----------
-  let namenBild = 0;
-  function namen() {
-    cancelAnimationFrame(namenBild);
-    namenBild = requestAnimationFrame(() => {
-      const { width, height } = behaelter.getBoundingClientRect();
-      melde("namen", ortsnamen(grund.orte, karte.getZoom(), width, height, (lon, lat) => { const p = karte.project([lon, lat]); return [p.x, p.y]; }));
-    });
-  }
-  karte.on("move", namen);
   karte.on("moveend", (e) => {
     if (e.originalEvent || e.verschoben) verschoben = true;
     const c = karte.getCenter();
@@ -195,10 +212,33 @@ export function baueKarte(behaelter, { grund, ansicht, stufen, hole, klassen, we
     zeigeBild = requestAnimationFrame(() => {
       const f = unter(e.point);
       karte.getCanvas().style.cursor = f ? "pointer" : "";
-      melde("zeige", f ? { daten: f.daten, x: e.point.x, y: e.point.y } : null);
+      if ((f?.id ?? null) === anker.id) return;
+      anker.id = f?.id ?? null;
+      melde("zeige", f ? { daten: f.daten } : null);
     });
   });
-  karte.on("mouseout", () => melde("zeige", null));
+  karte.on("mouseout", () => { anker.id = null; melde("zeige", null); });
+
+  // ---------- Schilder an Fahrzeugen ----------
+  // Ein Schild (das Element über der Karte) steht an seinem Fahrzeug: In jedem gezeichneten Bild, nachdem MapLibre und
+  // die Fahrzeugebene gezeichnet haben, rückt es an die Stelle, an der das Fahrzeug in eben diesem Bild steht. So geht
+  // es beim Ziehen, Zoomen und Fahren mit, ohne ein Bild hinterher zu sein.
+  const anker = { id: null, element: null };
+  function rueckeSchild() {
+    const el = anker.element;
+    if (!el) return;
+    const lage = anker.id ? lageVon(anker.id) : null;
+    if (!lage) { el.style.visibility = "hidden"; return; }
+    const p = karte.project(lage);
+    el.style.visibility = "";
+    el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+  }
+  karte.on("render", rueckeSchild);
+
+  function lageVon(id) {
+    const f = flotte.fahrzeuge.get(id);
+    return f?.x != null ? [laengeAus(f.x), breiteAus(f.y)] : f ? [f.lon, f.lat] : null;
+  }
 
   function waehle(id) {
     flotte.waehle(id);
@@ -215,7 +255,7 @@ export function baueKarte(behaelter, { grund, ansicht, stufen, hole, klassen, we
       if (jetztBei < 0) jetztBei = hs.length;
       (detail.wege ?? []).forEach((w, i) => {
         const punkte = dekodiere(w.punkte);
-        if (punkte) fahrt.features.push({ type: "Feature", properties: { teil: i + 1 < jetztBei ? "hinter" : "vor" }, geometry: { type: "LineString", coordinates: linieAus(punkte) } });
+        if (punkte) fahrt.features.push({ type: "Feature", properties: { teil: i + 1 < jetztBei ? "hinter" : "vor", art: w.art ?? "gleis" }, geometry: { type: "LineString", coordinates: linieAus(punkte) } });
       });
       hs.forEach((h, i) => {
         if (h.status === "entfällt") return;
@@ -249,10 +289,11 @@ export function baueKarte(behaelter, { grund, ansicht, stufen, hole, klassen, we
     klassen(liste) { gezeigteKlassen = liste; uebernimm(); },
     weniger(ja) { wenigerBewegung = ja; starte(); },
     /** Lage eines Fahrzeugs in Länge und Breite, wie gerade gezeichnet. */
-    lageVon(id) {
-      const f = flotte.fahrzeuge.get(id);
-      return f?.x != null ? [laengeAus(f.x), breiteAus(f.y)] : f ? [f.lon, f.lat] : null;
-    },
+    lageVon,
+    /** Das Element, das am Fahrzeug unter dem Zeiger steht (oder null). */
+    schild(element) { anker.element = element; rueckeSchild(); },
+    /** Das Fahrzeug, an dem das Schild steht. */
+    get schildAn() { return anker.id; },
     fliege(ziel) { verschoben = true; karte.flyTo({ ...ziel, essential: true, ...(wenigerBewegung ? { animate: false } : {}) }); },
     passe(rahmen, optionen = {}) { verschoben = true; karte.fitBounds(rahmen, { padding: 48, maxZoom: 14, ...(wenigerBewegung ? { animate: false } : {}), ...optionen }); },
     zoome(um) { karte.easeTo({ zoom: karte.getZoom() + um, ...(wenigerBewegung ? { animate: false } : {}) }); },
