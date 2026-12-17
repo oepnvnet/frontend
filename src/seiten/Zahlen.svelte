@@ -11,10 +11,10 @@
   import Verkehrsmittel from "./zahlen/Verkehrsmittel.svelte";
   import Wetter from "./zahlen/Wetter.svelte";
   import Wochentage from "./zahlen/Wochentage.svelte";
-  import { holePrognosen, holeStand, holeZahlen, holeZusammenhang } from "./zahlen/fragen.js";
+  import { holePrognosen, holeStand, holeZahlen, holeZusammenhang, rechnetNoch } from "./zahlen/fragen.js";
   import { reihen, satzPrognosen } from "./zahlen/prognosen.js";
   import { linien, satzStunden } from "./zahlen/stunden.js";
-  import { MASSE, laengen, mitStrecke, satzVerkehrsmittel, verkehrsmittel } from "./zahlen/verkehrsmittel.js";
+  import { MASSE, drittelBild, laengen, mitStrecke, satzVerkehrsmittel, verkehrsmittel } from "./zahlen/verkehrsmittel.js";
   import { fuerTag } from "./zahlen/text.js";
   import { satzWetter, wetter } from "./zahlen/wetter.js";
   import { satzWochentage, wochentage } from "./zahlen/wochentage.js";
@@ -27,9 +27,22 @@
 
   const tag = $derived(gewaehlterTag(weg.frage));
 
+  // Rechnet die Auskunft die Längen der Fahrten noch, fragen die Teile mit Längen nach ein paar Sekunden erneut; bis dahin
+  // zeigen sie, was ohne Längen geht (nur die Fahrten), oder nichts. Höchstens NACHFRAGEN Mal je Seite.
+  const NACHFRAGEN = 6, WARTEN = 4000;
+  let nachfrage = $state(0);
+  let gefragt = 0, wartet = false;
+  function vielleichtSpaeter(d) {
+    if (!rechnetNoch(d) || wartet || gefragt >= NACHFRAGEN) return;
+    wartet = true;
+    gefragt++;
+    setTimeout(() => { wartet = false; nachfrage++; }, WARTEN);
+  }
+  const zahlenAm = (t) => holeZahlen(t).then((d) => { vielleichtSpaeter(d); return d; });
+
   // Laden ruft die Frage nach einem Takt; jede Frage liest ihren Tag hier, damit ein anderer Tag neu lädt
   // Hat der laufende Tag noch zu wenige Fahrten, gilt der letzte volle Tag; der Satz nennt ihn
-  const verkehrAm = (t) => holeZahlen(t).then((d) => {
+  const verkehrAm = (t) => zahlenAm(t).then((d) => {
     const liste = verkehrsmittel(d.gattungen);
     return { tag: t, liste, strecke: mitStrecke(liste), satz: satzVerkehrsmittel(liste, tagImSatz(t), { heute: t === tagVon(0) }) };
   });
@@ -38,14 +51,20 @@
   const WAHL = Object.entries(MASSE).map(([wert, m]) => ({ wert, name: m.wahl }));
   const frageLaengen = $derived.by(() => {
     const t = tag;
+    nachfrage;
     return async () => {
-      const am = (x) => holeZahlen(x).then((d) => ({ tag: x, l: laengen(d.laengen_stufen, tagImSatz(x), { heute: x === tagVon(0), drittel: d.drittel }) }));
+      const am = (x) => zahlenAm(x).then((d) => ({
+        tag: x,
+        l: laengen(d.laengen_stufen, tagImSatz(x), { heute: x === tagVon(0) }),
+        drittel: drittelBild(d.drittel, tagImSatz(x), { heute: x === tagVon(0) }),
+      }));
       const d = await am(t);
       return !d.l && t === tagVon(0) ? am(tagVon(-1)) : d;
     };
   });
   const frageVerkehr = $derived.by(() => {
     const t = tag;
+    nachfrage;
     return async () => {
       const d = await verkehrAm(t);
       return !d.satz && t === tagVon(0) ? verkehrAm(tagVon(-1)) : d;
@@ -174,27 +193,29 @@
     </section>
 
     <!-- Zuletzt: ohne Längen vom Server bleibt hier nichts stehen, und nichts darunter rückt nach -->
-    <section class="befund breit laengen">
+    <section class="befund laengen">
       <Laden frage={frageLaengen} zeilen={5}>
         {#snippet children(d)}
           {#if d.l}
             <h2>{d.l.titel}</h2>
             <p class="satz">{d.l.satz}</p>
-            <div class="paar">
-              <div>
-                <h3>Nach Länge der Fahrt</h3>
-                <Balkenliste zeilen={d.l.zeilen.map((z) => ({ ...z, stufe: stufe(z.wert) }))} ordnung="gegeben" bis={100} format={(w) => prozent(w)} />
-              </div>
-              {#if d.l.drittel.length}
-                <div>
-                  <h3>Nach Abschnitt der Fahrt</h3>
-                  <Balkenliste zeilen={d.l.drittel.map((z) => ({ ...z, stufe: stufe(z.wert) }))} ordnung="gegeben" bis={100} format={(w) => prozent(w)} />
-                </div>
-              {/if}
-            </div>
+            <div class="bild"><Balkenliste zeilen={d.l.zeilen.map((z) => ({ ...z, stufe: stufe(z.wert) }))} ordnung="gegeben" bis={100} format={(w) => prozent(w)} /></div>
             <SoGerechnet>
               <p>Gezählt sind alle Halte des Tages, für die die tatsächliche Zeit gemeldet wurde. Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Die Länge einer Fahrt ist ihre geplante Strecke vom ersten bis zum letzten Halt; eine Fahrt von genau 20 km zählt zu „20 bis 50 km“.</p>
-              <p>Die Drittel teilen jede Fahrt nach der Zahl ihrer Halte: das erste Drittel der Halte, das mittlere und das letzte.</p>
+            </SoGerechnet>
+          {/if}
+        {/snippet}
+      </Laden>
+    </section>
+    <section class="befund laengen">
+      <Laden frage={frageLaengen} zeilen={5}>
+        {#snippet children(d)}
+          {#if d.drittel}
+            <h2>{d.drittel.titel}</h2>
+            <p class="satz">{d.drittel.satz}</p>
+            <div class="bild"><Balkenliste zeilen={d.drittel.zeilen.map((z) => ({ ...z, stufe: stufe(z.wert) }))} ordnung="gegeben" bis={100} format={(w) => prozent(w)} /></div>
+            <SoGerechnet>
+              <p>Jede Fahrt ist nach der Zahl ihrer Halte in drei Teile geteilt: das erste Drittel der Halte, das mittlere und das letzte. Gezählt sind Halte, für die die tatsächliche Zeit gemeldet wurde.</p>
             </SoGerechnet>
           {/if}
         {/snippet}
@@ -224,14 +245,10 @@
   .satz { margin-top: var(--a-2); color: var(--tinte-2); max-width: 40em; }
   .bild { margin-top: var(--a-5); }
   .gegen { margin-top: var(--a-5); }
-  /* Länge und Abschnitt der Fahrt nebeneinander, auf schmalen Schirmen untereinander */
-  .paar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--a-5) var(--a-8); margin-top: var(--a-5); }
-  .paar h3 { font-size: var(--t-klein); font-weight: 500; color: var(--tinte-2); margin-bottom: var(--a-3); }
 
   @media (max-width: 860px) {
     .kopf { max-width: none; }
     .befunde { grid-template-columns: minmax(0, 1fr); }
-    .paar { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 640px) {
     .befund:nth-child(1), .befund:nth-child(5) { min-height: 384px; }

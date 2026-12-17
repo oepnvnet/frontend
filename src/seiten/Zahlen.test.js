@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/svelte";
+import { cleanup, render, screen, waitFor } from "@testing-library/svelte";
 import Zahlen from "./Zahlen.svelte";
 import { geh } from "../lib/weg.svelte.js";
 import { tag } from "../lib/zeit.js";
@@ -28,6 +28,7 @@ afterEach(() => {
 
 it("zeigt früh am Morgen den letzten vollen Tag statt eines leeren Befunds", async () => {
   render(Zahlen);
-  expect((await screen.findAllByText(/^Gestern/, { selector: ".satz" })).length).toBe(2); // Verkehrsmittel und Prognosen
+  // Verkehrsmittel und Prognosen; die beiden kommen nicht im selben Takt an
+  await waitFor(() => expect(screen.getAllByText(/^Gestern/, { selector: ".satz" })).toHaveLength(2));
   expect(screen.queryByText(/zu wenige Fahrten/)).toBeNull();
 });

@@ -56,3 +56,6 @@ export function holeEinmal(adresse, frage) {
 
 /** Vergisst alle gemerkten Antworten, etwa zwischen zwei Tests. */
 export const vergiss = () => offen.clear();
+
+/** Vergisst die gemerkte Antwort auf eine Frage: die nächste fragt den Server neu. */
+export const vergissEine = (adresse, frage) => offen.delete(adresse + "\n" + (frage === undefined ? "" : JSON.stringify(frage)));

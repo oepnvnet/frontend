@@ -1,5 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { FRISCH, holeFrisch } from "./fragen.js";
+import { FRISCH, holeFrisch, rechnetNoch } from "./fragen.js";
+import { STRECKE, ZAHLEN } from "./beispiel.js";
+
+describe("rechnetNoch", () => {
+  it("erkennt, dass die Auskunft die Längen noch rechnet, aber nicht einen Server ohne Längen", () => {
+    const leer = { ...STRECKE, laengen_stufen: [], gattungen: STRECKE.gattungen.map((g) => ({ ...g, km_geplant: null, fahrt_km_mittel: null })) };
+    expect(rechnetNoch(leer)).toBe(true);
+    expect(rechnetNoch(STRECKE)).toBe(false);
+    expect(rechnetNoch(ZAHLEN)).toBe(false); // vor 0.10.0: keine Felder
+    expect(rechnetNoch({ gattungen: [], laengen_stufen: [] })).toBe(false);
+  });
+});
 
 describe("holeFrisch", () => {
   it("gibt mehreren Fragen innerhalb einer Minute dieselbe Antwort und fragt danach neu", async () => {

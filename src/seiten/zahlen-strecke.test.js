@@ -37,6 +37,36 @@ it("stellt die Pünktlichkeit gegen die gewählte Strecke und fragt, ob lange Fa
   expect(screen.getByText("ab 150 km")).toBeTruthy();
 });
 
+it("zeigt den Anfang, die Mitte und das Ende der Fahrt als eigenes Bild", async () => {
+  mitStrecke = true;
+  geh("/zahlen?tag=2026-12-16");
+  render(Zahlen);
+  expect(await screen.findByRole("heading", { name: "Am Ende der Fahrt ist die Verspätung am größten" })).toBeTruthy();
+  expect(screen.getByText("Ende")).toBeTruthy();
+});
+
+it("fragt nach ein paar Sekunden erneut, solange die Auskunft die Längen noch rechnet", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  let antworten = 0;
+  const rechnet = { ...ZAHLEN, ...STRECKE, laengen_stufen: [], gattungen: STRECKE.gattungen.map((g) => ({ ...g, km_geplant: null, fahrt_km_mittel: null, halt_abstand_km: null, tempo_kmh: null })) };
+  vi.stubGlobal("fetch", async (adresse) => {
+    const a = String(adresse);
+    const d = a.startsWith("/start/zahlen") ? STAND : a.startsWith("/muster/zahlen") ? (++antworten === 1 ? rechnet : { ...ZAHLEN, ...STRECKE }) : {};
+    return { ok: true, status: 200, text: async () => JSON.stringify(d) };
+  });
+  try {
+    geh("/zahlen?tag=2026-12-16");
+    render(Zahlen);
+    expect(await screen.findByRole("heading", { name: "Wer oft fährt, fährt pünktlicher" })).toBeTruthy();
+    expect(screen.queryByText("Je länger die Fahrt, desto später?")).toBeNull();
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(await screen.findByRole("heading", { name: "Je länger die Fahrt, desto später?" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Pünktlichkeit nach" })).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("zeigt ohne Strecke vom Server nur die Fahrten, ohne Wahl und ohne Längen", async () => {
   mitStrecke = false;
   geh("/zahlen?tag=2026-12-16&gegen=strecke");
