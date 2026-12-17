@@ -61,7 +61,9 @@ export function baueKarte(behaelter, { kacheln, ansicht, stufen, hole, klassen, 
     touchPitch: false,
     renderWorldCopies: false,
     attributionControl: false,
-    fadeDuration: 0,
+    // Namen neu setzen höchstens alle 300 ms (bei 0 rechnet MapLibre es in jedem Bild, und die Fahrzeuge lassen die
+    // Karte in jedem Bild neu zeichnen); neue Namen blenden in dieser Zeit ein, statt aufzuspringen
+    fadeDuration: 300,
     locale: { "ScrollZoomBlocker.CtrlMessage": "Zum Zoomen Strg gedrückt halten und scrollen" },
   });
   karte.getCanvas().setAttribute("aria-label", "Karte mit jedem Bus und jeder Bahn, die gerade fährt");
