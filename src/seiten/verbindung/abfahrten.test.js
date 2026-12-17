@@ -13,6 +13,16 @@ describe("abfahrten", () => {
     expect(zeile(zeilen, "06:03").tage.map((t) => t.tag)).toEqual(["2026-12-14", "2026-12-15", "2026-12-16"]);
   });
 
+  it("zählt Tage mit einem Fahrzeug ohne Echtzeit weder als pünktlich noch als nicht angekommen", () => {
+    const f = (tag, rest) => ({ tag, zug_ab: "08:11", linie: "RB5", soll_min: 35, ...rest });
+    const z = abfahrten({ abfahrten: [{ ab: "08:00", fahrten: [
+      f("2026-12-14", { ist_min: 36 }), f("2026-12-15", { ist_min: null, ohne_echtzeit: true }), f("2026-12-16", { ist_min: null }),
+    ] }, { ab: "09:00", fahrten: [{ tag: "2026-12-14", zug_ab: "09:05", linie: "Bus 1", soll_min: 50, ist_min: null, ohne_echtzeit: true }] }] });
+    expect(z).toHaveLength(1);
+    expect(z[0]).toMatchObject({ n: 2, puenktlich: 1, nie: 1, unbekannt: 1, anteil: 0.5 });
+    expect(z[0].tage[1]).toMatchObject({ tag: "2026-12-15", unbekannt: true });
+  });
+
   it("misst die Fahrzeit ab der Abfahrt des Zuges", () => {
     // Abfahrtszeit 06:00, laut Plan 102 Minuten bis Koblenz; die S19 fährt 06:01
     expect(zeile(zeilen, "06:01").plan).toBe(101);

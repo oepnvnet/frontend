@@ -17,12 +17,13 @@
   let offen = $state("");
   const x = (m) => lage(achse, m);
   const viele = $derived((TAGE_WORT[tagesart] ?? TAGE_WORT.alle)[1]);
-  const mehrText = (t) => (t.ist == null ? "nicht angekommen" : t.mehr <= 0 ? "pünktlich" : `+${zahl(t.mehr)} min`);
+  const mehrText = (t) => (t.unbekannt ? "ohne Echtzeit" : t.ist == null ? "nicht angekommen" : t.mehr <= 0 ? "pünktlich" : `+${zahl(t.mehr)} min`);
 
   function beschreibe(z) {
     const teile = [`${z.ab} ${z.linie}: laut Plan ${dauer(z.plan)}`];
     if (z.meist != null) teile.push(`meist ${dauer(z.meist)}`, `längste Fahrt ${dauer(z.laengste)}`);
     if (z.nie) teile.push(`an ${z.nie === 1 ? "einem Tag" : `${z.nie} Tagen`} nicht angekommen`);
+    if (z.unbekannt) teile.push(`an ${z.unbekannt === 1 ? "einem Tag" : `${z.unbekannt} Tagen`} ohne Echtzeit`);
     return `${teile.join(", ")}. Pünktlich an ${z.puenktlich} von ${z.n} ${viele}.`;
   }
 </script>
@@ -78,7 +79,7 @@
               {#if t.ist != null}<i class="meist {stufeMehr(t.mehr)}" style:left="{x(t.ist)}%"></i>{/if}
               <i class="plan" style:left="{x(t.plan)}%"></i>
             </span>
-            <span class="mehr {stufeMehr(t.mehr)}">{mehrText(t)}</span>
+            <span class="mehr {t.unbekannt ? 'ohne' : stufeMehr(t.mehr)}">{mehrText(t)}</span>
             {#if t.grund}<span class="grund"><span>{t.grund}</span></span>{/if}
           </a>
         {/each}
@@ -140,6 +141,7 @@
   .tag .plan { height: 14px; margin-top: -7px; }
   .tag .meist { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
   .mehr { grid-column: 3; text-align: right; font-size: var(--t-klein); font-weight: 600; white-space: nowrap; color: var(--c); }
+  .mehr.ohne { --c: var(--tinte-3); font-weight: 400; }
   .mehr.gut { --c: var(--gut); } .mehr.zaeh { --c: var(--zaeh); } .mehr.schlecht { --c: var(--schlecht); }
   .grund { grid-row: 2; grid-column: 2 / 4; position: relative; padding: 0 0 var(--a-2) var(--a-2); font-size: var(--t-klein); line-height: 1.35; color: var(--tinte-2); }
   .grund span { background: var(--grund); box-decoration-break: clone; -webkit-box-decoration-break: clone; }

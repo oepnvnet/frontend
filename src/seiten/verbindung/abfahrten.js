@@ -32,7 +32,9 @@ function haeufigster(werte) {
 /**
  * Je Zug eine Zeile, nach Abfahrt sortiert: { schluessel, ab ("06:32"), linie, n (Tage, an denen er laut Plan fuhr),
  * puenktlich (Tage höchstens TOLERANZ Minuten später), anteil (0 bis 1), plan, meist, laengste (Minuten ab Abfahrt;
- * meist und laengste null, wenn er nie ankam), nie (Tage ohne Ankunft), tage (je Tag { tag, plan, ist, mehr, grund }) }.
+ * meist und laengste null, wenn er nie ankam), nie (Tage ohne Ankunft), unbekannt (Tage, an denen ein Fahrzeug der
+ * Reise ohne Echtzeit fuhr: ob er pünktlich war, weiß niemand; sie zählen weder für n noch für nie), tage (je Tag
+ * { tag, ab, plan, ist, mehr, grund, unbekannt }) }. Ein Zug, dessen Tage alle unbekannt sind, fehlt.
  */
 export function abfahrten(antwort) {
   const gruppen = [];
@@ -51,31 +53,33 @@ export function abfahrten(antwort) {
       if (alt && alt.warten <= ab - raster) continue;
       const plan = raster + f.soll_min - ab;
       const ist = f.ist_min == null ? null : raster + f.ist_min - ab;
-      g.tage.set(f.tag, { tag: f.tag, ab, warten: ab - raster, plan, ist, mehr: ist == null ? null : ist - plan,
+      g.tage.set(f.tag, { tag: f.tag, ab, warten: ab - raster, plan, ist, mehr: ist == null ? null : ist - plan, unbekannt: !!f.ohne_echtzeit,
         grund: f.gerissen ? f.grund || (f.riss ? `Der Anschluss in ${f.riss} riss.` : "Ein Anschluss riss.") : "",
         abschnitte: f.abschnitte?.length > 1 ? f.abschnitte : null, riss: f.gerissen ? f.riss ?? "" : "" });
     }
   }
   return gruppen.map(({ linie, tage: m }) => {
     const tage = [...m.values()].sort((a, b) => a.tag.localeCompare(b.tag));
-    const ist = tage.filter((t) => t.ist != null).map((t) => t.ist);
+    const bekannt = tage.filter((t) => !t.unbekannt);
+    const ist = bekannt.filter((t) => t.ist != null).map((t) => t.ist);
     const ab = haeufigster(tage.map((t) => t.ab));
-    const puenktlich = tage.filter((t) => t.mehr != null && t.mehr <= TOLERANZ).length;
+    const puenktlich = bekannt.filter((t) => t.mehr != null && t.mehr <= TOLERANZ).length;
     return {
       schluessel: `${uhr(ab)} ${linie}`,
       minute: ab,
       ab: uhr(ab),
       linie,
-      n: tage.length,
+      n: bekannt.length,
       puenktlich,
-      anteil: puenktlich / tage.length,
+      anteil: bekannt.length ? puenktlich / bekannt.length : 0,
       plan: mitte(tage.map((t) => t.plan)),
       meist: mitte(ist),
       laengste: ist.length ? Math.max(...ist) : null,
-      nie: tage.length - ist.length,
-      tage: tage.map(({ tag, ab: abMin, plan, ist: i, mehr, grund, abschnitte, riss }) => ({ tag, ab: uhr(abMin), plan, ist: i, mehr, grund, abschnitte, riss })),
+      nie: bekannt.length - ist.length,
+      unbekannt: tage.length - bekannt.length,
+      tage: tage.map(({ tag, ab: abMin, plan, ist: i, mehr, grund, abschnitte, riss, unbekannt }) => ({ tag, ab: uhr(abMin), plan, ist: i, mehr, grund, abschnitte, riss, unbekannt })),
     };
-  }).sort((a, b) => a.minute - b.minute || a.linie.localeCompare(b.linie));
+  }).filter((z) => z.n > 0).sort((a, b) => a.minute - b.minute || a.linie.localeCompare(b.linie));
 }
 
 /**
