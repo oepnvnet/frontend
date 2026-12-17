@@ -19,7 +19,10 @@
     let aktuell = true;
     const uhr = setTimeout(() => { if (aktuell) langsam = true; }, 300);
     fehler = null;
-    Promise.resolve().then(frage).then(
+    // frage läuft hier im Effekt, damit der Zustand, den sie liest, ein neues Laden auslöst
+    let antwort;
+    try { antwort = Promise.resolve(frage()); } catch (e) { antwort = Promise.reject(e); }
+    antwort.then(
       (d) => { if (aktuell) { daten = d; langsam = false; } },
       (e) => { if (aktuell && e.name !== "AbortError") { fehler = e; daten = undefined; langsam = false; } },
     ).finally(() => clearTimeout(uhr));
