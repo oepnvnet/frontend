@@ -2,10 +2,11 @@
 /* Die Leiste rechts bleibt immer stehen, damit die Seite nicht seitlich springt, wenn sie länger wird */
 html { scrollbar-gutter: stable; }
 #seite { min-height: 100dvh; display: flex; flex-direction: column; }
-/* Der Inhalt ist mindestens einen Bildschirm hoch: Der Fuß steht nie im Bild, während Daten ankommen und die Seite wächst */
+/* Kurze Seiten enden nicht in leerem Raum: der Fuß schließt direkt an den Inhalt an und füllt den Rest des Bildschirms */
+#seite > footer { flex: 1 0 auto; }
+.seitenrahmen { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 var(--a-5) var(--a-7); }
 /* Abstand unter dem Kopf: der Kopf aus @oepnvnet/style hat keinen eigenen Rand */
 .seitenrahmen > main { padding-top: var(--a-6); }
-.seitenrahmen { flex: 1; width: 100%; max-width: 1180px; min-height: 100dvh; margin: 0 auto; padding: 0 var(--a-5) var(--a-8); }
 
 /* Zwei Spalten nebeneinander, auf schmalen Schirmen untereinander */
 .zwei { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--a-7); align-items: start; }
