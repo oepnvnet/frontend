@@ -1,5 +1,6 @@
 <script>
   import { Knopf, Leer } from "@oepnvnet/style";
+  import Fuss from "./lib/Fuss.svelte";
   import Kopf from "./lib/Kopf.svelte";
   import { weg } from "./lib/weg.svelte.js";
   import Ueberblick from "./seiten/Ueberblick.svelte";
@@ -25,4 +26,5 @@
       </Leer>
     {/if}
   </main>
+  <Fuss />
 </div>
