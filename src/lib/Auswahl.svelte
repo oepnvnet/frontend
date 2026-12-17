@@ -1,5 +1,5 @@
 <script>
-  import { Feld, Hinweis, Knopf, Liste, Suche, Wahl } from "@oepnvnet/style";
+  import { Datumswahl, Hinweis, Knopf, Liste, Suche, Wahl } from "@oepnvnet/style";
   import { JE_HOECHSTENS, mitWert, ohneWert, parameter, TOLERANZEN, zeitraeume, zeitraumArt } from "./auswahl.js";
   import { hole } from "./daten.js";
   import { setze, weg } from "./weg.svelte.js";
@@ -79,8 +79,7 @@
     <div class="breit-nur"><Wahl optionen={ZEITEN} wert={zeitArt} name="Zeitraum" onwahl={waehleZeit} /></div>
     <div class="schmal-nur feld"><Liste name="Zeitraum" optionen={ZEITEN} wert={zeitArt} onchange={(e) => waehleZeit(e.currentTarget.value)} /></div>
     {#if zeitArt === "zeitraum"}
-      <div class="datum"><Feld name="Von" type="date" wert={auswahl.von || tag(0)} max={tag(0)} onchange={(e) => e.currentTarget.value && setze({ von: e.currentTarget.value, bis: auswahl.bis || e.currentTarget.value })} /></div>
-      <div class="datum"><Feld name="Bis" type="date" wert={auswahl.bis || tag(0)} max={tag(0)} onchange={(e) => e.currentTarget.value && setze({ bis: e.currentTarget.value, von: auswahl.von || e.currentTarget.value })} /></div>
+      <div class="datum"><Datumswahl name="Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} max={tag(0)} onwahl={({ von, bis }) => von && bis && setze({ von, bis })} /></div>
     {/if}
   </div>
 
@@ -127,7 +126,7 @@
   .feld { flex: 0 1 240px; min-width: 0; }
   .feld.schmal { flex-basis: 160px; }
   .feld.breit { flex: 1 1 280px; }
-  .datum { width: 180px; }
+  .datum { flex: 0 1 320px; min-width: 0; }
   .bedingungen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-2) var(--a-3); }
   .wer { font-size: var(--t-klein); color: var(--tinte-2); }
   @media (max-width: 640px) {

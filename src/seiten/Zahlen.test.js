@@ -1,0 +1,33 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/svelte";
+import Zahlen from "./Zahlen.svelte";
+import { geh } from "../lib/weg.svelte.js";
+import { tag } from "../lib/zeit.js";
+import { PROGNOSEN, STAND, ZAHLEN, ZUSAMMENHANG } from "./zahlen/beispiel.js";
+
+// Heute gibt es noch keine Gattungen und keine Prognosen, gestern schon
+beforeEach(() => {
+  vi.stubGlobal("scrollTo", () => {});
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal("fetch", async (adresse) => {
+    const a = String(adresse);
+    const heute = a.includes("tag=" + tag(0));
+    const d = a.startsWith("/start/zahlen") ? STAND
+      : a.startsWith("/muster/zahlen") ? (heute ? { ...ZAHLEN, gattungen: [] } : ZAHLEN)
+      : a.startsWith("/muster/zusammenhang") ? ZUSAMMENHANG
+      : a.startsWith("/karte/prognosen") ? (heute ? { ...PROGNOSEN, gesamt: [] } : PROGNOSEN)
+      : {};
+    return { ok: true, status: 200, text: async () => JSON.stringify(d) };
+  });
+  geh("/zahlen");
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it("zeigt früh am Morgen den letzten vollen Tag statt eines leeren Befunds", async () => {
+  render(Zahlen);
+  expect((await screen.findAllByText(/^Gestern/, { selector: ".satz" })).length).toBe(2); // Verkehrsmittel und Prognosen
+  expect(screen.queryByText(/zu wenige Fahrten/)).toBeNull();
+});

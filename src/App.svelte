@@ -19,7 +19,7 @@
   }
 </script>
 
-<div class="rahmen">
+<div class="seitenrahmen">
   <Kopf />
   <main>
     {#if Seite}

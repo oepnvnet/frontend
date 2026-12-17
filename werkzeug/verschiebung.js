@@ -19,7 +19,7 @@ const gestern = new Date(Date.now() - 86400000).toLocaleDateString("sv-SE", { ti
 const SCHRITTE = [
   { name: "Überblick laden", adresse: "/" },
   { name: "Gestern wählen", klick: { rolle: "radio", name: "Gestern" } },
-  { name: "Datum öffnen", klick: { rolle: "radio", name: "Datum" } },
+  { name: "Kalender öffnen", klick: { rolle: "button", name: "Kalender öffnen" } },
   { name: "Heute wählen", klick: { rolle: "radio", name: "Heute" } },
   { name: "zur Reise", klick: { rolle: "link", name: "Reise", kopf: true } },
   { name: "zu den Zahlen", klick: { rolle: "link", name: "Zahlen", kopf: true } },

@@ -27,12 +27,17 @@
   const tag = $derived(gewaehlterTag(weg.frage));
 
   // Laden ruft die Frage nach einem Takt; jede Frage liest ihren Tag hier, damit ein anderer Tag neu lädt
+  // Hat der laufende Tag noch zu wenige Fahrten, gilt der letzte volle Tag; der Satz nennt ihn
+  const verkehrAm = (t) => holeZahlen(t).then((d) => {
+    const liste = verkehrsmittel(d.gattungen);
+    return { tag: t, liste, satz: satzVerkehrsmittel(liste, tagImSatz(t), { heute: t === tagVon(0) }) };
+  });
   const frageVerkehr = $derived.by(() => {
     const t = tag;
-    return () => holeZahlen(t).then((d) => {
-      const liste = verkehrsmittel(d.gattungen);
-      return { tag: t, liste, satz: satzVerkehrsmittel(liste, tagImSatz(t), { heute: t === tagVon(0) }) };
-    });
+    return async () => {
+      const d = await verkehrAm(t);
+      return !d.satz && t === tagVon(0) ? verkehrAm(tagVon(-1)) : d;
+    };
   });
   const frageWochentage = $derived.by(() => {
     const t = tag;
@@ -56,12 +61,13 @@
       return w ? { w, satz: satzWetter(w) } : null;
     });
   });
+  const prognosenAm = (t) => holePrognosen(t).then((d) => {
+    const r = reihen(d);
+    return r ? { reihen: r, satz: satzPrognosen(d, tagImSatz(t)) } : null;
+  });
   const fragePrognosen = $derived.by(() => {
     const t = tag;
-    return () => holePrognosen(t).then((d) => {
-      const r = reihen(d);
-      return r ? { reihen: r, satz: satzPrognosen(d, tagImSatz(t)) } : null;
-    });
+    return async () => (await prognosenAm(t)) ?? (t === tagVon(0) ? prognosenAm(tagVon(-1)) : null);
   });
 
   $effect(() => {
@@ -153,6 +159,10 @@
   /* Zwei Befunde nebeneinander, der Tagesverlauf über die ganze Breite; auf schmalen Schirmen untereinander */
   .befunde { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--a-7) var(--a-8); align-items: start; }
   .breit { grid-column: 1 / -1; }
+  /* Jeder Befund hat seine Höhe, bevor er geladen ist: Befunde, die später kommen, schieben die anderen nicht */
+  .befund:nth-child(1), .befund:nth-child(2), .befund:nth-child(5) { min-height: 360px; }
+  .befund.breit { min-height: 384px; }
+  .befund:nth-child(4) { min-height: 240px; }
   .befund h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
   .satz { margin-top: var(--a-2); color: var(--tinte-2); max-width: 40em; }
   .bild { margin-top: var(--a-5); }
@@ -160,5 +170,10 @@
   @media (max-width: 860px) {
     .kopf { max-width: none; }
     .befunde { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .befund:nth-child(1), .befund:nth-child(5) { min-height: 384px; }
+    .befund:nth-child(2) { min-height: 448px; }
+    .befund:nth-child(4) { min-height: 280px; }
   }
 </style>
