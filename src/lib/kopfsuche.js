@@ -20,12 +20,13 @@ export function gruppenAus(antworten) {
 }
 
 /**
- * Wohin ein Treffer führt: Halte und Orte auf ihre Seite, ein Zug auf seine, Linien nach Erkunden mit ihnen als Bedingung.
+ * Wohin ein Treffer führt: Halte und Orte, Linien und Züge auf ihre Seite.
  * frage: was die Adresse gerade wählt; ein Tag geht mit.
  */
 export function ziel(eintrag, frage = {}) {
   const [art, wert] = String(eintrag.wert).split("\n");
   if (art === "bahnhof" || art === "gemeinde") return pfad("ort", wert, { tag: frage.tag });
   if (art === "zugnummer") return pfad("zug", wert);
+  if (art === "linie") return pfad("linie", wert);
   return pfad("erkunden", { von: frage.tag, bis: frage.tag, [art]: wert });
 }
