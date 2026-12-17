@@ -1,55 +1,50 @@
 <script>
+  import { Zaehler } from "@oepnvnet/style";
   import { untrack } from "svelte";
-  import { zahl } from "../../lib/zeit.js";
   import { basisAus, basisNachLive, kopf, zaehle } from "./aufzeichnung.js";
   import { holeLive } from "./fragen.js";
 
   /**
-   * Wie groß die Aufzeichnung ist. Die Zahl der Datenpunkte läuft jede Sekunde mit der gemessenen Rate weiter und
-   * holt sich jede Minute eine frische Zählung, solange die Seite sichtbar ist. Wer weniger Bewegung eingestellt hat,
-   * sieht die Zahl nur bei jeder frischen Zählung springen. stand: Antwort von GET /start/zahlen.
+   * Wie groß die Aufzeichnung ist, als Aussage der Seite: der Zähler aus @oepnvnet/style, groß, jede Ziffer in einem
+   * festen Fach. Er läuft mit der gemessenen Rate von selbst weiter und nie zurück; jede Minute kommt eine frische
+   * Zählung, solange die Seite sichtbar ist. stand: Antwort von GET /start/zahlen.
    */
   let { stand } = $props();
 
-  const TAKT = 1000;
   const FRISCH = 60_000;
 
-  // Der Stand gibt nur den Anfang vor; danach folgt der Zähler den frischen Zählungen
-  const anfang = untrack(() => basisAus(stand, performance.now()));
-  let basis = $state(anfang);
-  let gezeigt = $state(zaehle(anfang, performance.now()));
+  // Der Stand gibt nur den Anfang vor; danach folgt der Zähler den frischen Zählungen (Uhr: Date.now wie im Zähler)
+  let basis = $state(untrack(() => basisAus(stand, Date.now())));
   const k = $derived(kopf(stand, basis.rate));
-
-  function weiter() {
-    gezeigt = zaehle(basis, performance.now(), gezeigt);
-  }
 
   async function auffrischen() {
     if (document.hidden) return;
     try {
       const live = await holeLive();
-      basis = basisNachLive(live, performance.now(), gezeigt);
-      weiter();
+      const jetzt = Date.now();
+      basis = basisNachLive(live, jetzt, zaehle(basis, jetzt));
     } catch {
-      // Der nächste Takt versucht es erneut; bis dahin zählt die Anzeige mit der alten Rate weiter
+      // Die nächste Minute versucht es erneut; bis dahin zählt der Zähler mit der alten Rate weiter
     }
   }
 
   $effect(() => {
-    const ruhig = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const takt = ruhig ? 0 : setInterval(weiter, TAKT);
     const frisch = setInterval(auffrischen, FRISCH);
     auffrischen();
-    return () => { clearInterval(takt); clearInterval(frisch); };
+    return () => clearInterval(frisch);
   });
 </script>
 
-<h1>{zahl(gezeigt)} Datenpunkte seit dem {k.seit}.</h1>
+<h1>
+  <span class="zahl"><Zaehler wert={basis.zeilen} rate={basis.rate} zeit={basis.t0} groesse="gross" /></span>
+  <span class="rest">Datenpunkte seit dem {k.seit}.</span>
+</h1>
 {#if k.satz.length}
   <p class="lesen">{#each k.satz as [text, fett]}{#if fett}<b>{text}</b>{:else}{text}{/if}{/each}</p>
 {/if}
 
 <style>
   h1 { max-width: 17em; }
+  .zahl, .rest { display: block; }
   h1 + .lesen { margin-top: var(--a-4); }
 </style>

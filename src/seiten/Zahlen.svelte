@@ -151,9 +151,9 @@
 
 <style>
   /* Der Platz für die Aufzeichnung steht schon, bevor sie geladen ist: darunter springt nichts */
-  .kopf { max-width: calc((100% - var(--a-8)) * 7 / 12 + var(--a-8)); min-height: 184px; }
-  @media (max-width: 860px) { .kopf { min-height: 168px; } }
-  @media (max-width: 640px) { .kopf { min-height: 216px; } }
+  .kopf { max-width: calc((100% - var(--a-8)) * 7 / 12 + var(--a-8)); min-height: 272px; }
+  @media (max-width: 860px) { .kopf { min-height: 240px; } }
+  @media (max-width: 640px) { .kopf { min-height: 232px; } }
   .wahl { margin: var(--a-7) 0 var(--a-6); }
 
   /* Zwei Befunde nebeneinander, der Tagesverlauf über die ganze Breite; auf schmalen Schirmen untereinander */
