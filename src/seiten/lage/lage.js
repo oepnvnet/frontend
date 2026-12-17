@@ -37,10 +37,15 @@ export const lageAdresse = (t, minute, wissen) =>
   "/karte/lage?" + new URLSearchParams({ zeit: zeitpunkt(t, minute), wissen, verkehr: "zug,sbahn", zoom: "5" });
 
 /**
- * Was die Halte zum Zeitpunkt sagen: { ankuenfte, ausfaelle, mittel, halte }. mittel: Verspätung im Mittel,
- * gewogen mit den Ankünften der Halte mit Echtzeit; null ohne Echtzeit.
+ * Was die Halte zum Zeitpunkt sagen: { ankuenfte, ausfaelle, mittel, halte }. mittel: Verspätung im Mittel über die
+ * Ankünfte mit Echtzeit; null ohne Echtzeit. Der Server nennt die Summe in `summe` (seit 0.3.24, ohne Rahmen nur sie);
+ * ältere Server schicken nur die Halte, dann zählt die Seite sie zusammen, gewogen mit den Ankünften.
  */
 export function zusammen(antwort) {
+  const s = antwort?.summe;
+  if (s && typeof s === "object") {
+    return { ankuenfte: s.ankuenfte ?? 0, ausfaelle: s.ausfaelle ?? 0, mittel: s.mittel_min ?? null, halte: s.halte ?? antwort.halte_gesamt ?? 0 };
+  }
   let ankuenfte = 0, ausfaelle = 0, summe = 0, gewicht = 0;
   for (const f of antwort?.halte?.features ?? []) {
     const p = f.properties ?? {};

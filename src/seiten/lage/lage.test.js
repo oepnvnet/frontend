@@ -29,6 +29,15 @@ describe("Lage", () => {
     expect(lageSatz(zusammen({ halte: { features: [] } }), 0)).toBeNull();
   });
 
+  it("liest die Summe des Servers, wenn er sie schickt, und braucht dann keine Halte", () => {
+    const antwort = { zeit: "2026-12-16T08:00:00+01:00", halte_gesamt: 812,
+      summe: { ankuenfte: 12345, ausfaelle: 17, mit_echtzeit: 11000, mittel_min: 1.84, halte: 812, abschnitte: 900 } };
+    expect(zusammen(antwort)).toEqual({ ankuenfte: 12345, ausfaelle: 17, mittel: 1.84, halte: 812 });
+    const ohneEchtzeit = zusammen({ summe: { ankuenfte: 3, ausfaelle: 0, mit_echtzeit: 0, mittel_min: null, halte: 2 } });
+    expect(ohneEchtzeit.mittel).toBeNull();
+    expect(text(lageSatz(ohneEchtzeit, 8 * 60))).toBe("Zwischen 7:45 und 8:15 Uhr gab es 3 Ankünfte von Zügen und S-Bahnen.");
+  });
+
   it("nennt den häufigsten Grund des Tages", () => {
     const u = { nennungen: 100, gruppen: [
       { name: "Schon verspätet losgefahren", satz: "waren die Züge meist schon verspätet", anteil: 16 },
