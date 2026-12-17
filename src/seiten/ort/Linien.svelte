@@ -19,7 +19,7 @@
   {#snippet children(l)}
     {#if l.zeilen.length}
       <div class="linien">
-        <h2>Linien hier</h2>
+        <h2>Linien an diesem Halt</h2>
         <p class="lesen">{l.satz}</p>
         <Balkenliste zeilen={l.zeilen} ordnung="gegeben" bis={100} menge="Linien" anzahl={6} />
       </div>

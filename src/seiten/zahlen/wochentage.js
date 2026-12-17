@@ -40,11 +40,11 @@ export function satzWochentage(w, jetzt = new Date()) {
   const beste = s.reduce((a, x, i) => (x.mittel > s[a].mittel ? i : a), 0);
   const schlechteste = s.reduce((a, x, i) => (x.mittel < s[a].mittel ? i : a), 0);
   const [b, c] = paar(s[beste].mittel, s[schlechteste].mittel);
-  const satz = `${zeitraum(w.von, w.bis, jetzt)} waren ${s[beste].adverb} im Mittel ${b} Prozent der Halte pünktlich, ${s[schlechteste].adverb} nur ${c}.`;
+  const satz = `${zeitraum(w.von, w.bis, jetzt)} waren ${s[beste].adverb} im Schnitt ${b} Prozent der Halte pünktlich, ${s[schlechteste].adverb} nur ${c}.`;
   if (s[beste].mittel - s[schlechteste].mittel < AEHNLICH) {
     const [u, o] = paar(s[schlechteste].mittel, s[beste].mittel);
-    return { titel: "An allen Wochentagen lief es ähnlich", satz: `${zeitraum(w.von, w.bis, jetzt)} waren an jedem Wochentag im Mittel ${u} bis ${o} Prozent der Halte pünktlich.`, beste, schlechteste };
+    return { titel: "An allen Wochentagen waren Bus und Bahn ähnlich pünktlich", satz: `${zeitraum(w.von, w.bis, jetzt)} waren an jedem Wochentag im Schnitt ${u} bis ${o} Prozent der Halte pünktlich.`, beste, schlechteste };
   }
-  const titel = `${s[beste].adverb[0].toUpperCase()}${s[beste].adverb.slice(1)} lief es am besten`;
+  const titel = `${s[beste].adverb[0].toUpperCase()}${s[beste].adverb.slice(1)} waren Bus und Bahn am pünktlichsten`;
   return { titel, satz, beste, schlechteste };
 }

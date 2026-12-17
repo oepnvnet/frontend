@@ -40,12 +40,9 @@ export function kopf(stand, rate, jetzt = new Date()) {
   const seit = datum(tag(0, new Date(stand.aufzeichnung_ab)), jetzt);
   const satz = [];
   const r = ungefaehr(rate);
-  if (r) satz.push(["Gerade kommen jede Sekunde etwa "], [r, true], [" dazu. "]);
+  satz.push(["Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder."]);
+  if (r) satz.push([" Jede Sekunde kommen gerade etwa "], [r, true], [" dazu."]);
   const halte = stand.tabellen?.find((t) => t.name === "ankunft")?.zeilen;
-  const fahrten = stand.fahrplan?.fahrten;
-  if (halte) satz.push(["Darunter sind "], [gross(halte), true], [" Halte von Bus und Bahn"]);
-  if (halte && fahrten) satz.push([", der Fahrplan kennt "], [gross(fahrten), true], [" Fahrten."]);
-  else if (halte) satz.push(["."]);
-  else if (fahrten) satz.push(["Der Fahrplan kennt "], [gross(fahrten), true], [" Fahrten."]);
+  if (halte) satz.push([" Darunter sind "], [gross(halte), true], [" Halte von Bussen und Bahnen."]);
   return { seit, satz };
 }

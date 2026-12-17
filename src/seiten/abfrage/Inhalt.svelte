@@ -79,7 +79,7 @@
   <Laden {frage} zeilen={1}>
     {#snippet children({ d, mitFenster })}
       {@const kopf = kopfAbfrage(d, auswahl, mitFenster)}
-      <h1>{#if kopf}{#each kopf as [t, s]}{#if s}<span class={s}>{t}</span>{:else}{t}{/if}{/each}{:else}In dieser Auswahl gibt es keine Halte mit Echtzeit.{/if}</h1>
+      <h1>{#if kopf}{#each kopf as [t, s]}{#if s}<span class={s}>{t}</span>{:else}{t}{/if}{/each}{:else}Für diese Auswahl wurden keine tatsächlichen Zeiten gemeldet.{/if}</h1>
     {/snippet}
   </Laden>
 </div>
@@ -133,13 +133,13 @@
 <Laden {frage} zeilen={0}>
   {#snippet children({ d })}
     <SoGerechnet>
-      <p><b>{d.kennzahl.name}:</b> {d.kennzahl.erklaerung}{#if d.kennzahl.schluessel === "puenktlichkeit"}{" "}Pünktlich heißt höchstens {d.toleranz_min} Minuten später als im Fahrplan.{/if}</p>
+      <p><b>{d.kennzahl.name}:</b> {d.kennzahl.erklaerung}{#if d.kennzahl.schluessel === "puenktlichkeit"}{" "}Pünktlich heißt: höchstens {d.toleranz_min} Minuten später als im Fahrplan.{/if}</p>
       {#each d.dimensionen ?? [] as dim (dim.schluessel)}<p><b>{dim.name}:</b> {dim.erklaerung}</p>{/each}
-      <p>Jede Zeile der Aufzeichnung ist ein Halt einer Fahrt. Ausgefallene und ausgelassene Halte zählen als unpünktlich; Fahrten ohne Echtzeit zählen nur bei der Zahl der Halte und beim Anteil mit Echtzeit. Werte mit wenig Daten stehen blass oder fehlen.</p>
+      <p>Gezählt wird jeder Halt einer Fahrt. Fällt ein Halt aus oder wird er ausgelassen, zählt er als unpünktlich. Fahrten, für die keine tatsächliche Zeit gemeldet wurde, zählen nur bei der Zahl der Halte. Werte mit wenigen Halten sind blass oder fehlen, weil sie wenig aussagen.</p>
       <div class="werkzeug">
-        <Knopf art="text" onclick={() => speichere(alsCsv(d), csvName(d))}>Antwort als CSV</Knopf>
-        <Knopf art="text" laedt={pivotLaedt} onclick={ladePivot}>Vorsummierte Zahlen als CSV</Knopf>
-        <Knopf art="text" aria-expanded={sqlOffen} onclick={() => (sqlOffen = !sqlOffen)}>{sqlOffen ? "SQL ausblenden" : "SQL zeigen"}</Knopf>
+        <Knopf art="text" onclick={() => speichere(alsCsv(d), csvName(d))}>Antwort als Tabelle laden (CSV)</Knopf>
+        <Knopf art="text" laedt={pivotLaedt} onclick={ladePivot}>Alle Zahlen dahinter als Tabelle laden (CSV)</Knopf>
+        <Knopf art="text" aria-expanded={sqlOffen} onclick={() => (sqlOffen = !sqlOffen)}>{sqlOffen ? "Datenbankabfrage ausblenden" : "Datenbankabfrage zeigen (SQL)"}</Knopf>
       </div>
       {#if pivotFehler}<p role="alert">{pivotFehler}</p>{/if}
       {#if sqlOffen}<pre class="sql">{d.sql}</pre>{/if}

@@ -38,17 +38,17 @@ describe("Kopf", () => {
     expect(ungefaehr(0)).toBe("");
   });
 
-  it("nennt Beginn, Rate, Halte und Fahrten", () => {
+  it("sagt, was gesammelt ist, und nennt Beginn, Rate und Halte", () => {
     const k = kopf(STAND, 536.18, jetzt);
     expect(k.seit).toBe("6. Oktober");
-    expect(text(k.satz)).toBe("Gerade kommen jede Sekunde etwa 540 dazu. Darunter sind 1,1 Milliarden Halte von Bus und Bahn, der Fahrplan kennt 3,6 Millionen Fahrten.");
-    expect(k.satz.filter(([, fett]) => fett).map(([t]) => t)).toEqual(["540", "1,1 Milliarden", "3,6 Millionen"]);
+    expect(text(k.satz)).toBe("Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder. Jede Sekunde kommen gerade etwa 540 dazu. Darunter sind 1,1 Milliarden Halte von Bussen und Bahnen.");
+    expect(k.satz.filter(([, fett]) => fett).map(([t]) => t)).toEqual(["540", "1,1 Milliarden"]);
   });
 
   it("nennt das Jahr, wenn die Aufzeichnung in einem früheren begann, und lässt Fehlendes weg", () => {
     expect(kopf(STAND, 0, new Date("2027-01-05T10:00:00Z")).seit).toBe("6. Oktober 2026");
-    expect(text(kopf({ ...STAND, tabellen: [] }, 0, jetzt).satz)).toBe("Der Fahrplan kennt 3,6 Millionen Fahrten.");
-    expect(kopf({ ...STAND, tabellen: [], fahrplan: null }, 0, jetzt).satz).toEqual([]);
+    expect(text(kopf({ ...STAND, tabellen: [] }, 0, jetzt).satz)).toBe("Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder.");
+    expect(kopf({ ...STAND, tabellen: [], fahrplan: null }, 0, jetzt).satz).toEqual([["Das sind Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder."]]);
   });
 
   it("nimmt als Beginn den Tag in deutscher Zeit", () => {

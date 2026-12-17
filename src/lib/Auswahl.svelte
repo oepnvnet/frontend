@@ -50,7 +50,7 @@
       })).filter((g) => g.eintraege.length);
       if (!gruppen.length) {
         const fehler = antworten.find((a) => a.status === "rejected");
-        hinweis = fehler ? { art: "fehler", text: fehler.reason.message } : { art: "sache", text: `Nichts gefunden zu „${t.trim()}“. Anders schreiben oder weniger Buchstaben eingeben.` };
+        hinweis = fehler ? { art: "fehler", text: fehler.reason.message } : { art: "sache", text: `Nichts gefunden zu „${t.trim()}“. Schreib es anders oder gib weniger Buchstaben ein.` };
       }
     }, 250);
   }

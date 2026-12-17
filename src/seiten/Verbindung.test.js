@@ -21,7 +21,7 @@ it("rechnet ohne eigene Frage das Beispiel und sagt, dass es eins ist", async ()
   });
   geh("/verbindung");
   render(Verbindung);
-  expect(await screen.findByText(/Oben eine eigene Strecke eintragen/)).toBeTruthy();
+  expect(await screen.findByText(/Trag oben deine eigene Strecke ein/)).toBeTruthy();
   await vi.waitFor(() => expect(gefragt.some((a) => a.startsWith("/reise/zeiten?") && a.includes("von=K%C3%B6ln+Hbf") && a.includes("nach=Koblenz+Hbf"))).toBe(true));
 });
 

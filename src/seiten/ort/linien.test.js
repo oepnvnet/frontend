@@ -26,10 +26,10 @@ describe("Linien am Halt", () => {
     // Vier Halte mit Echtzeit sagen nichts: der Bus 10 steht ohne Balken am Ende, nicht mit 100 % oben
     expect(zeilen.map((x) => [x.name, x.text, x.stufe])).toEqual([
       ["RT1", `95${P}`, "gut"], ["RE98", `70${P}`, "schlecht"],
-      ["52 (HLB Hessenbus)", `84${P}`, "zaeh"], ["52 (KVG Bus)", `91${P}`, "gut"], ["10", "kaum Echtzeit", undefined],
+      ["52 (HLB Hessenbus)", `84${P}`, "zaeh"], ["52 (KVG Bus)", `91${P}`, "gut"], ["10", "zu wenig Daten", undefined],
     ]);
     expect(zeilen[0].href).toBe("/linie/RT1%20%C2%B7%20KVG%20Tram");
-    expect(satz).toBe(`5 Linien hielten hier, Züge zuerst. Am wenigsten pünktlich war RE98 mit 70${P}.`);
+    expect(satz).toBe(`5 Linien hielten hier. Am wenigsten pünktlich war RE98 mit 70${P}.`);
     expect(linienAmHalt({ linien: [] }, null)).toEqual({ zeilen: [], satz: "" });
   });
 

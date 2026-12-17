@@ -13,15 +13,15 @@ export async function hole(adresse, frage, { signal } = {}) {
       : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(frage), signal });
   } catch (e) {
     if (e.name === "AbortError") throw e;
-    throw fehler("Der Server ist gerade nicht erreichbar. Verbindung prüfen und neu laden.", 0, true);
+    throw fehler("oepnv.net ist gerade nicht erreichbar. Prüf deine Internetverbindung und lade die Seite neu.", 0, true);
   }
   const text = await antwort.text();
   let daten = null;
   try { daten = JSON.parse(text); } catch { /* CSV oder eine Fehlerseite */ }
   if (!antwort.ok) {
     const lang = [502, 503, 504].includes(antwort.status);
-    throw fehler(daten?.fehler || (lang ? "Der Server rechnet gerade länger als erlaubt. In einer Minute erneut versuchen."
-      : `Der Server antwortet mit Status ${antwort.status}. Später erneut versuchen.`), antwort.status, lang);
+    throw fehler(daten?.fehler || (lang ? "Die Antwort braucht gerade zu lange. Versuch es in einer Minute noch einmal."
+      : `oepnv.net hat gerade ein Problem (Fehler ${antwort.status}). Versuch es später noch einmal.`), antwort.status, lang);
   }
   return daten ?? text;
 }

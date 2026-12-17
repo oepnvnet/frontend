@@ -162,8 +162,8 @@ export function satzVerkehrsmittel(liste, tagImSatz, { heute = false, mass = "fa
   const titel = TITEL[m][r >= ZUSAMMENHANG ? 0 : r <= -ZUSAMMENHANG ? 1 : 2];
   const n = mehrzahl(hoch) ? "en" : "";
   const erst = {
-    strecke: `${tagImSatz} ging eine Fahrt ${hoch.mit} im Mittel ${kmWort(hoch.kmFahrt)} weit, ${tief.mit} ${kmWort(tief.kmFahrt)}.`,
-    abstand: `${tagImSatz} hielt${n} ${hoch.wer} im Mittel alle ${kmWort(hoch.abstand)}, ${tief.wer} alle ${kmWort(tief.abstand)}.`,
+    strecke: `${tagImSatz} ging eine Fahrt ${hoch.mit} im Schnitt ${kmWort(hoch.kmFahrt)} weit, ${tief.mit} ${kmWort(tief.kmFahrt)}.`,
+    abstand: `${tagImSatz} hielt${n} ${hoch.wer} im Schnitt alle ${kmWort(hoch.abstand)}, ${tief.wer} alle ${kmWort(tief.abstand)}.`,
     tempo: `${tagImSatz} kam${n} ${hoch.wer} laut Fahrplan samt Halten auf ${zahl(hoch.tempo)} km/h, ${tief.wer} auf ${zahl(tief.tempo)}.`,
   }[m];
   const dann = `${gross(hoch.wer)} ${mehrzahl(hoch) ? "waren" : "war"}${bisher} zu ${zahl(hoch.anteil)} Prozent pünktlich, ${tief.wer} zu ${zahl(tief.anteil)}.`;
@@ -217,7 +217,7 @@ export function laengen(stufen = [], tagImSatz, { heute = false, drittel = [] } 
 
 // ---------- Namen an den Punkten ----------
 
-// Schätzung der Textbreite für Poppins in 13 px, wo nichts misst (Tests): so breit ist ein Zeichen im Mittel
+// Schätzung der Textbreite für Poppins in 13 px, wo nichts misst (Tests): so breit ist ein Zeichen im Schnitt
 const ZEICHEN = 7.4;
 const geschaetzt = (t) => t.length * ZEICHEN;
 const HOEHE = 16;

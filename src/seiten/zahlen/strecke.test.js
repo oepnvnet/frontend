@@ -29,12 +29,12 @@ describe("Überschrift und Satz je Maß", () => {
   it("sagt am 16. Dezember, dass weite, selten haltende und schnelle Fahrten öfter zu spät sind", () => {
     expect(satzVerkehrsmittel(v, "Gestern", { mass: "strecke" })).toEqual({
       titel: "Je weiter die Fahrt, desto öfter zu spät",
-      satz: "Gestern ging eine Fahrt mit dem ICE im Mittel 541 Kilometer weit, mit der Straßenbahn 11 Kilometer. "
+      satz: "Gestern ging eine Fahrt mit dem ICE im Schnitt 541 Kilometer weit, mit der Straßenbahn 11 Kilometer. "
         + "Der ICE war zu 68 Prozent pünktlich, die Straßenbahn zu 93.",
     });
     expect(satzVerkehrsmittel(v, "Gestern", { mass: "abstand" })).toEqual({
       titel: "Wer selten hält, ist öfter zu spät",
-      satz: "Gestern hielt der ICE im Mittel alle 59 Kilometer, die Straßenbahn alle 500 Meter. "
+      satz: "Gestern hielt der ICE im Schnitt alle 59 Kilometer, die Straßenbahn alle 500 Meter. "
         + "Der ICE war zu 68 Prozent pünktlich, die Straßenbahn zu 93.",
     });
     expect(satzVerkehrsmittel(v, "Heute", { mass: "tempo", heute: true })).toEqual({

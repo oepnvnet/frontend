@@ -19,7 +19,7 @@ describe("Meine Strecken", () => {
   it("nimmt höchstens HOECHSTENS und sagt warum", () => {
     const s = speicher();
     for (let i = 0; i < HOECHSTENS; i++) merke(f(`Ort ${i}`), s);
-    expect(merke(f("noch einer"), s)).toContain("Erst eine entfernen");
+    expect(merke(f("noch einer"), s)).toContain("Entfern erst eine");
   });
 
   it("übersteht kaputten oder gesperrten Speicher", () => {

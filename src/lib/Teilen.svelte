@@ -56,10 +56,10 @@
   }
 </script>
 
-<Rundknopf symbol="teilen" titel="Ansicht teilen" onclick={oeffne} />
+<Rundknopf symbol="teilen" titel="Seite teilen" onclick={oeffne} />
 <div class="meldung"><Kurzmeldung sichtbar={kopiert}>Link kopiert</Kurzmeldung></div>
 
-<Fenster bind:offen titel="Ansicht teilen">
+<Fenster bind:offen titel="Seite teilen">
   <div class="teilen">
     <!-- Kennt der Server das Bild der Ansicht noch nicht (vor 0.3.25), steht das der Startseite da -->
     <img class="bild" src={vorschauAdresse(weg, bildText)} alt="So erscheint der Link in Messengern und Netzwerken" width="1200" height="630"
@@ -68,7 +68,7 @@
       <Feld name="Eigener Text im Bild" wert={text} platzhalter="Was du dazu sagen willst" maxlength={textMax} oninput={tippe} />
     {/if}
     {#if ohneAblage}
-      <p class="lesen">Der Browser lässt das Kopieren hier nicht zu. Die Adresse markieren und kopieren:</p>
+      <p class="lesen">Dein Browser lässt das Kopieren hier nicht zu. Markier die Adresse und kopier sie:</p>
       <Feld name="Adresse" wert={adresse} readonly onfocus={(e) => e.currentTarget.select()} />
     {/if}
   </div>

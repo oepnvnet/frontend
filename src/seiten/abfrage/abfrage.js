@@ -25,7 +25,7 @@ const zahl = (v) => (v == null ? "" : String(v).replace(".", ","));
  * Je Zelle die Stufen der Dimensionen, der Wert, die Halte, die mit Echtzeit und ob es wenig Daten waren.
  */
 export function alsCsv(a) {
-  const kopf = [...(a.dimensionen ?? []).map((d) => d.name), `${a.kennzahl.name}${a.kennzahl.einheit ? ` (${a.kennzahl.einheit})` : ""}`, "Halte", "mit Echtzeit", "wenig Daten"];
+  const kopf = [...(a.dimensionen ?? []).map((d) => d.name), `${a.kennzahl.name}${a.kennzahl.einheit ? ` (${a.kennzahl.einheit})` : ""}`, "Halte", "mit gemeldeter Zeit", "wenige Halte"];
   const zeilen = [kopf.map(zelle).join(";")];
   for (const x of a.zellen?.length ? a.zellen : a.gesamt ? [a.gesamt] : []) {
     zeilen.push([...(a.zellen?.length ? x.stufen.map(zelle) : []), zahl(x.wert), x.halte, x.mit_echtzeit, x.wenig_daten ? "ja" : "nein"].join(";"));
@@ -163,7 +163,7 @@ export function wasWort(auswahl) {
 }
 
 /**
- * Die Überschrift in Alltagssprache, in Stücken [Text, Stufe]: „Heute waren 97 von 100 Halten pünktlich.“ Mit Bedingung
+ * Die Überschrift in Alltagssprache, in Stücken [Text, Stufe]: „Heute waren Bus und Bahn bei 97 von 100 Halten pünktlich.“ Mit Bedingung
  * vorn ihr Name: „RE5: gestern …“. a: Antwort von /editor/abfrage (gesamt.wert, kennzahl). null ohne Wert.
  */
 export function kopfAbfrage(a, auswahl, mitFenster, jetzt = new Date()) {
@@ -174,11 +174,11 @@ export function kopfAbfrage(a, auswahl, mitFenster, jetzt = new Date()) {
   const vorn = was ? `${was}: ${zeit.charAt(0).toLowerCase()}${zeit.slice(1)}` : zeit;
   const n = Math.round(w);
   switch (a.kennzahl?.schluessel) {
-    case "puenktlichkeit": return [[`${vorn} waren `], [`${n} von 100 Halten`, stufe(w)], [" pünktlich."]];
-    case "mittel": return [[`${vorn} kamen Bus und Bahn im Mittel `], [`${deutsch(w, 1)} Minuten`, ""], [" später an."]];
-    case "p90": return [[`${vorn} waren 9 von 10 Halten höchstens `], [`${deutsch(w, 1)} Minuten`, ""], [" zu spät."]];
+    case "puenktlichkeit": return [[`${vorn} waren Bus und Bahn bei `], [`${n} von 100 Halten`, stufe(w)], [" pünktlich."]];
+    case "mittel": return [[`${vorn} kamen Bus und Bahn im Schnitt `], [`${deutsch(w, 1)} Minuten`, ""], [" später als geplant."]];
+    case "p90": return [[`${vorn} waren Bus und Bahn bei 9 von 10 Halten höchstens `], [`${deutsch(w, 1)} Minuten`, ""], [" zu spät."]];
     case "ausfall": return [[`${vorn} fielen `], [`${deutsch(w, 1)} von 100 Halten`, ""], [" aus."]];
-    case "echtzeitanteil": return [[`${vorn} gab es für `], [`${n} von 100 Halten`, ""], [" Echtzeit."]];
+    case "echtzeitanteil": return [[`${vorn} wurde für `], [`${n} von 100 Halten`, ""], [" die tatsächliche Zeit gemeldet."]];
     case "halte": return [[`${vorn}: `], [`${gross(w)} Halte`, ""], ["."]];
     default: return [[`${vorn}: `], [deutsch(w, 1), ""], ["."]];
   }

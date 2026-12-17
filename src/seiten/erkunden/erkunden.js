@@ -18,35 +18,36 @@ export function kopfsatz(d, kennzahl, toleranz, vorn = "") {
   const v = vorn ? vorn + " " : "";
   switch (kennzahl) {
     case "puenktlichkeit": return {
-      vorne: vorn ? `${vorn} waren ` : "", zahl: `${Math.round(w)} von 100 Halten`, stufe: stufe(w),
+      vorne: vorn ? `${vorn} waren Bus und Bahn bei ` : "Bus und Bahn waren bei ", zahl: `${Math.round(w)} von 100 Halten`, stufe: stufe(w),
       hinten: toleranz === 5 ? " pünktlich." : ` höchstens ${toleranz} ${toleranz === 1 ? "Minute" : "Minuten"} zu spät.`,
     };
-    case "mittel": return { vorne: vorn ? `${vorn} kamen Bus und Bahn im Mittel ` : "Im Mittel kamen Bus und Bahn ", zahl: `${zahl(w, 1)} Minuten`, hinten: " später an.", stufe: "" };
-    case "p90": return { vorne: vorn ? `${vorn} waren 9 von 10 Halten höchstens ` : "9 von 10 Halten waren höchstens ", zahl: `${zahl(w, 1)} Minuten`, hinten: " zu spät.", stufe: "" };
+    case "mittel": return { vorne: vorn ? `${vorn} kamen Bus und Bahn im Schnitt ` : "Im Schnitt kamen Bus und Bahn ", zahl: `${zahl(w, 1)} Minuten`, hinten: " später als geplant.", stufe: "" };
+    case "p90": return { vorne: vorn ? `${vorn} waren Bus und Bahn bei 9 von 10 Halten höchstens ` : "Bei 9 von 10 Halten waren Bus und Bahn höchstens ", zahl: `${zahl(w, 1)} Minuten`, hinten: " zu spät.", stufe: "" };
     case "ausfall": return { vorne: vorn ? `${vorn} fielen ` : "Es fielen ", zahl: `${zahl(w, 1)} von 100 Halten`, hinten: " aus.", stufe: "" };
-    case "echtzeitanteil": return { vorne: vorn ? `${vorn} gab es für ` : "Für ", zahl: `${Math.round(w)} von 100 Halten`, hinten: " gab es Echtzeit.", stufe: "" };
+    case "echtzeitanteil": return { vorne: vorn ? `${vorn} wurde für ` : "Für ", zahl: `${Math.round(w)} von 100 Halten`, hinten: " die tatsächliche Zeit gemeldet.", stufe: "" };
     case "halte": return { vorne: vorn ? `${vorn}: ` : "", zahl: `${gross(w)} Halte`, hinten: ".", stufe: "" };
     default: return { vorne: v, zahl: zahl(w, 1), hinten: "", stufe: "" };
   }
 }
 
-/** Was sonst auffällt, in Alltagssprache, in Stücken [Text, fett]: Verspätung im Mittel und Ausfälle. */
+/** Was sonst auffällt, in Alltagssprache, in Stücken [Text, fett]: Verspätung im Schnitt und Ausfälle. */
 export function nebensatz(d, kennzahl) {
   const teile = [];
   const mittel = wert(d, "mittel");
-  if (kennzahl !== "mittel" && mittel != null) teile.push(["Im Mittel kamen sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später an."]);
+  if (kennzahl !== "mittel" && mittel != null) teile.push(["Im Schnitt kamen sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später als geplant."]);
   const ausfall = wert(d, "ausfall");
   if (kennzahl !== "ausfall" && ausfall != null && ausfall >= 0.1) teile.push([teile.length ? " " : ""], [`${zahl(ausfall, 1)} von 100`, true], [" Halten fielen aus."]);
   return teile;
 }
 
-/** Die Grundlage für „So wurde gerechnet“: wie viele Halte, für wie viele es Echtzeit gab. */
+/** Die Grundlage für „So wurde gerechnet“: was pünktlich heißt und welche Halte zählen. */
 export function grundlageSatz(d, toleranz) {
   const halte = wert(d, "halte") ?? d?.halte;
   const mit = wert(d, "echtzeitanteil");
   const teile = [];
-  if (halte != null) teile.push(`Grundlage sind ${gross(halte)} Halte${mit != null ? `, für ${prozent(mit, 1)} davon gab es Echtzeit; nur sie zählen` : ""}.`);
-  teile.push(`Pünktlich heißt höchstens ${toleranz} ${toleranz === 1 ? "Minute" : "Minuten"} später als im Fahrplan; Ausfälle zählen als unpünktlich.`);
+  teile.push(`Pünktlich heißt: höchstens ${toleranz} ${toleranz === 1 ? "Minute" : "Minuten"} später als im Fahrplan. Fällt ein Halt aus, zählt er als unpünktlich.`);
+  if (halte != null && mit != null) teile.push(`Gezählt sind nur Halte, für die die tatsächliche Zeit gemeldet wurde: ${prozent(mit, 1)} von ${gross(halte)}.`);
+  else if (halte != null) teile.push(`Gezählt sind ${gross(halte)} Halte.`);
   return teile.join(" ");
 }
 
@@ -150,7 +151,7 @@ export function listenZeilen(liste, dim, kennzahl, frage = {}) {
 /** Eine Liste als CSV (Semikolon, für Tabellenprogramme mit deutscher Einstellung), mit Kopfzeile. */
 export function listenCsv(liste, dimName, kennzahlName) {
   const feld = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const zeilen = [[dimName, kennzahlName, "Halte", "Halte mit Echtzeit"],
+  const zeilen = [[dimName, kennzahlName, "Halte", "Halte mit gemeldeter Zeit"],
     ...(liste?.eintraege ?? []).map((e) => [e.wert, e.kennzahl == null ? "" : String(e.kennzahl).replace(".", ","), e.halte, e.mit_echtzeit])];
   // Die Markierung vorn (BOM) lässt Tabellenprogramme Umlaute richtig lesen
   return "\ufeff" + zeilen.map((z) => z.map(feld).join(";")).join("\r\n");

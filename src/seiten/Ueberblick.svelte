@@ -93,7 +93,7 @@
 
           {#if d.orte.fehler}
             <Leer titel={d.orte.fehler} fehler>
-              {#snippet aktion()}<Knopf art="zweit" onclick={() => nochmal++}>Erneut versuchen</Knopf>{/snippet}
+              {#snippet aktion()}<Knopf art="zweit" onclick={() => nochmal++}>Noch einmal versuchen</Knopf>{/snippet}
             </Leer>
           {:else if orte.length}
             {@const satzO = satzOrte(orte, { heute: d.heute })}
@@ -103,9 +103,9 @@
 
           <Linien t={d.tag} heute={d.heute || d.fenster} mitTag={tagGewaehlt(weg.frage)} />
           <SoGerechnet>
-            <p>{#if echtzeit.alle}Für {echtzeit.mit} der {echtzeit.alle} Halte gab es Echtzeit; nur sie zählen.{:else}Alle {echtzeit.mit} Halte hatten Echtzeit.{/if}
-              Pünktlich heißt höchstens {TOLERANZ} Minuten später als im Fahrplan, Ausfälle zählen als unpünktlich.</p>
-            <p>Die Orte sind Städte und Gemeinden mit vielen Halten; die Karte zeigt sie in der Farbe ihrer Pünktlichkeit.</p>
+            <p>Pünktlich heißt: höchstens {TOLERANZ} Minuten später als im Fahrplan. Fällt ein Halt aus, zählt er als unpünktlich.</p>
+            <p>{#if echtzeit.alle}Gezählt sind die {echtzeit.mit} von {echtzeit.alle} Halten, für die Bus- und Bahnunternehmen die tatsächliche Zeit gemeldet haben.{:else}Für alle {echtzeit.mit} Halte haben die Bus- und Bahnunternehmen die tatsächliche Zeit gemeldet.{/if}</p>
+            <p>Auf der Karte stehen die Städte und Gemeinden mit dem meisten Verkehr, jede in der Farbe ihrer Pünktlichkeit.</p>
           </SoGerechnet>
         </div>
         {#if orte.length}

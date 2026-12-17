@@ -59,15 +59,15 @@ export function kopf(d, ort, tag, jetzt = new Date(), { fenster = false } = {}) 
   const mittel = kachel(d, "mittel");
   // Der Satz unter der Überschrift in Alltagssprache, in Stücken [Text, fett]; worauf sich die Zahl stützt, sagt grundlage
   const satz = [];
-  if (mittel != null) satz.push(["Im Mittel kamen Bus und Bahn "], [`${zahl(mittel, 1)} Minuten`, true], [" später an."]);
+  if (mittel != null) satz.push(["Im Schnitt kamen sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später als geplant."]);
   if (ausfall >= 0.5) satz.push([satz.length ? " " : ""], [`${zahl(ausfall, 1)} von 100`, true], [" Halten fielen aus."]);
   const grundlage = d.mit_echtzeit < 0.9 * d.halte
-    ? `${zahl(d.mit_echtzeit)} von ${zahl(d.halte)} Halten hatten Echtzeit, nur sie zählen.`
-    : `${zahl(d.mit_echtzeit)} Halte hatten Echtzeit.`;
+    ? `Gezählt sind nur die ${zahl(d.mit_echtzeit)} von ${zahl(d.halte)} Halten, für die die tatsächliche Zeit gemeldet wurde.`
+    : `Gezählt sind ${zahl(d.mit_echtzeit)} Halte, für die die tatsächliche Zeit gemeldet wurde.`;
   const gattungen = d.listen?.find((l) => l.dimension === "gattung")?.eintraege ?? [];
   return {
     leer: false,
-    vorne: `${ort}: ${fenster ? "in den letzten 24 Stunden" : tagMitten(tag, jetzt)} waren `,
+    vorne: `In ${ort} waren Bus und Bahn ${fenster ? "in den letzten 24 Stunden" : tagMitten(tag, jetzt)} bei `,
     zahl: `${n} von 10`,
     hinten: " Halten pünktlich.",
     von: n,

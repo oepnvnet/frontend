@@ -8,23 +8,23 @@ const text = (teile) => teile.map(([t]) => t).join("");
 describe("Erkunden", () => {
   it("sagt die gewählte Kennzahl in der Überschrift", () => {
     const k = kopfsatz(ICE, "puenktlichkeit", 5, "Heute");
-    expect(k.vorne + k.zahl + k.hinten).toBe("Heute waren 67 von 100 Halten pünktlich.");
+    expect(k.vorne + k.zahl + k.hinten).toBe("Heute waren Bus und Bahn bei 67 von 100 Halten pünktlich.");
     const t = kopfsatz(ICE, "puenktlichkeit", 2, "ICE: gestern");
-    expect(t.vorne + t.zahl + t.hinten).toBe("ICE: gestern waren 67 von 100 Halten höchstens 2 Minuten zu spät.");
+    expect(t.vorne + t.zahl + t.hinten).toBe("ICE: gestern waren Bus und Bahn bei 67 von 100 Halten höchstens 2 Minuten zu spät.");
     expect(k.stufe).toBe("schlecht");
     const m = kopfsatz(ICE, "mittel", 5);
-    expect(m.vorne + m.zahl + m.hinten).toBe("Im Mittel kamen Bus und Bahn 8,5 Minuten später an.");
+    expect(m.vorne + m.zahl + m.hinten).toBe("Im Schnitt kamen Bus und Bahn 8,5 Minuten später als geplant.");
     const mh = kopfsatz(ICE, "mittel", 5, "Gestern");
-    expect(mh.vorne + mh.zahl + mh.hinten).toBe("Gestern kamen Bus und Bahn im Mittel 8,5 Minuten später an.");
+    expect(mh.vorne + mh.zahl + mh.hinten).toBe("Gestern kamen Bus und Bahn im Schnitt 8,5 Minuten später als geplant.");
     expect(kopfsatz({ kacheln: [{ kennzahl: "puenktlichkeit", wert: null }] }, "puenktlichkeit", 5)).toBeNull();
   });
 
   it("nennt die übrigen Kennzahlen, ohne die gewählte zu wiederholen", () => {
-    expect(text(nebensatz(ICE, "puenktlichkeit"))).toBe("Im Mittel kamen sie 8,5 Minuten später an. 2,2 von 100 Halten fielen aus.");
+    expect(text(nebensatz(ICE, "puenktlichkeit"))).toBe("Im Schnitt kamen sie 8,5 Minuten später als geplant. 2,2 von 100 Halten fielen aus.");
     // Statistikwörter stehen nur noch in „So wurde gerechnet“
     expect(text(nebensatz(ICE, "puenktlichkeit"))).not.toContain("Echtzeit");
-    expect(grundlageSatz(ICE, 5)).toBe("Grundlage sind 44.150 Halte, für 98,7 % davon gab es Echtzeit; nur sie zählen. Pünktlich heißt höchstens 5 Minuten später als im Fahrplan; Ausfälle zählen als unpünktlich.");
-    expect(text(nebensatz(ICE, "mittel"))).not.toContain("Im Mittel");
+    expect(grundlageSatz(ICE, 5)).toBe("Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Fällt ein Halt aus, zählt er als unpünktlich. Gezählt sind nur Halte, für die die tatsächliche Zeit gemeldet wurde: 98,7 % von 44.150.");
+    expect(text(nebensatz(ICE, "mittel"))).not.toContain("Im Schnitt");
   });
 
   it("zeigt auf der Karte je Name einen Bahnhof in Deutschland", () => {
@@ -83,7 +83,7 @@ describe("Erkunden: Verlauf, Listen, Karte", () => {
 
   it("schreibt eine Liste als CSV mit Kopf, Semikolon und deutschem Komma", () => {
     const csv = listenCsv({ eintraege: [{ wert: 'Bus "A"', kennzahl: 91.5, halte: 10, mit_echtzeit: 9 }] }, "Linie", "Pünktlichkeit (%)");
-    expect(csv).toBe('﻿"Linie";"Pünktlichkeit (%)";"Halte";"Halte mit Echtzeit"\r\n"Bus ""A""";"91,5";"10";"9"');
+    expect(csv).toBe('﻿"Linie";"Pünktlichkeit (%)";"Halte";"Halte mit gemeldeter Zeit"\r\n"Bus ""A""";"91,5";"10";"9"');
   });
 
   it("färbt die Karte bei anderen Kennzahlen nach Vierteln, kleine Verspätung ist gut", () => {

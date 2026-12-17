@@ -78,7 +78,7 @@
       {#if kopf}
         <h1>{kopf.vorne}<span class={kopf.stufe}>{kopf.zahl}</span>{kopf.hinten}</h1>
       {:else}
-        <h1>In dieser Auswahl gibt es keine Halte mit Echtzeit.</h1>
+        <h1>Für diese Auswahl wurden keine tatsächlichen Zeiten gemeldet.</h1>
       {/if}
     {/snippet}
   </Laden>
@@ -96,7 +96,7 @@
         {#if kopf}
           <p class="lesen">{#each nebensatz(d, a.kennzahl) as [t, fett]}{#if fett}<b>{t}</b>{:else}{t}{/if}{/each}</p>
         {:else}
-          <p class="lesen">Einen längeren Zeitraum wählen oder eine Wahl herausnehmen.</p>
+          <p class="lesen">Wähl einen längeren Zeitraum oder nimm eine Einschränkung heraus.</p>
         {/if}
         {#each d.hinweise ?? [] as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
 
@@ -136,11 +136,11 @@
                 {#if l.zeilen.length}
                   <Balkenliste zeilen={l.zeilen} ordnung={l.ordnung} bis={l.bis} menge="Werte" anzahl={10} />
                 {:else}
-                  <p class="lesen">Keine Werte mit genug Halten in dieser Auswahl.</p>
+                  <p class="lesen">In dieser Auswahl hat nichts genug Halte für eine Aussage.</p>
                 {/if}
                 <p class="klein">
-                  {#if l.ohne}Ohne {l.ohne} mit weniger als {vz.mindestfahrten} Halten mit Echtzeit.{" "}{/if}
-                  <Knopf art="text" onclick={() => ladeCsv(l)}>Als CSV laden</Knopf>
+                  {#if l.ohne}Ohne {l.ohne} mit weniger als {vz.mindestfahrten} gemeldeten Halten.{" "}{/if}
+                  <Knopf art="text" onclick={() => ladeCsv(l)}>Als Tabelle laden (CSV)</Knopf>
                 </p>
               {/snippet}
             </Laden>
@@ -153,7 +153,7 @@
         </div>
       {/if}
     </div>
-    <SoGerechnet><p>{grundlageSatz(d, a.toleranz)}</p><p>Die Karte zeigt die {KARTE_ANZAHL} Bahnhöfe mit den meisten Halten; bei anderen Werten als der Pünktlichkeit färbt sie nach Vierteln.</p></SoGerechnet>
+    <SoGerechnet><p>{grundlageSatz(d, a.toleranz)}</p><p>Die Karte zeigt die {KARTE_ANZAHL} Bahnhöfe mit dem meisten Verkehr. Bei anderen Werten als der Pünktlichkeit teilt sie die Bahnhöfe in vier gleich große Gruppen: grün das beste Viertel, rot das schlechteste.</p></SoGerechnet>
   {/snippet}
 </Laden>
 

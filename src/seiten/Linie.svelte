@@ -27,7 +27,7 @@
   <Laden {frage} zeilen={5}>
     {#snippet children(z)}
       {#if z.leer}
-        <Leer titel="Für {teile.kurz} gibt es in den letzten vier Wochen keine Halte mit Echtzeit.">Die Linie über die Suche oben wählen, so wie sie dort steht.</Leer>
+        <Leer titel="Für {teile.kurz} wurden in den letzten vier Wochen keine tatsächlichen Zeiten gemeldet.">Such die Linie oben und wähl sie aus der Liste.</Leer>
       {:else}
         <div class="lauf">
           <h1>{z.kopf.vorne}<span class={z.kopf.stufe}>{z.kopf.zahl}</span>{z.kopf.hinten}</h1>

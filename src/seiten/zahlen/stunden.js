@@ -53,7 +53,7 @@ export function satzStunden(liste, von, bis, jetzt = new Date()) {
   const [werktag, freitag, wochenende] = liste;
   const w = tiefste(werktag), f = tiefste(freitag);
   if (!w || !f || !wochenende.werte.length) return null;
-  let titel = `Werktags lief es um ${w.stunde} Uhr am schlechtesten`;
+  let titel = `Werktags waren Bus und Bahn um ${w.stunde} Uhr am unpünktlichsten`;
   if (f.stunde <= w.stunde - FRUEHER) titel += `, freitags schon um ${f.stunde} Uhr`;
   const gleich = wochenende.werte.find((x) => x.stunde === w.stunde);
   let satz = `${zeitraum(von, bis, jetzt)} waren montags bis donnerstags zwischen ${w.stunde} und ${w.stunde + 1} Uhr`;

@@ -54,7 +54,7 @@ export function abfahrten(antwort) {
       const plan = raster + f.soll_min - ab;
       const ist = f.ist_min == null ? null : raster + f.ist_min - ab;
       g.tage.set(f.tag, { tag: f.tag, ab, warten: ab - raster, plan, ist, mehr: ist == null ? null : ist - plan, unbekannt: !!f.ohne_echtzeit,
-        grund: f.gerissen ? f.grund || (f.riss ? `Der Anschluss in ${f.riss} riss.` : "Ein Anschluss riss.") : "",
+        grund: f.gerissen ? f.grund || (f.riss ? `In ${f.riss} wurde der Anschluss verpasst.` : "Ein Anschluss wurde verpasst.") : "",
         abschnitte: f.abschnitte?.length > 1 ? f.abschnitte : null, riss: f.gerissen ? f.riss ?? "" : "" });
     }
   }

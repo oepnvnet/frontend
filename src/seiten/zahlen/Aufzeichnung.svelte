@@ -37,7 +37,7 @@
 
 <h1>
   <span class="zahl"><Zaehler wert={basis.zeilen} rate={basis.rate} zeit={basis.t0} groesse="gross" /></span>
-  <span class="rest">Datenpunkte seit dem {k.seit}.</span>
+  <span class="rest">Angaben gesammelt seit dem {k.seit}.</span>
 </h1>
 {#if k.satz.length}
   <p class="lesen">{#each k.satz as [text, fett]}{#if fett}<b>{text}</b>{:else}{text}{/if}{/each}</p>

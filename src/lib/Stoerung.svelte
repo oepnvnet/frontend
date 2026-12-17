@@ -18,15 +18,15 @@
   <div class="text">
     {#if art === "fehlt"}
       <h1>Diese Seite <span class="schlecht">fällt aus.</span></h1>
-      <p class="lesen">Unter dieser Adresse fährt nichts. Sie ist vertippt oder veraltet.</p>
+      <p class="lesen">Unter dieser Adresse fährt nichts. Vielleicht ist sie vertippt oder veraltet.</p>
       <div class="tafel"><Fahrt minute="04" linie="404" ziel={adresse || "unbekannt"} ausfall /></div>
     {:else}
       <h1>Auf dieser Seite gibt es eine <span class="schlecht">Betriebsstörung.</span></h1>
-      <p class="lesen">Beim Anzeigen ist ein Fehler aufgetreten. Ein neuer Versuch hilft meist.</p>
+      <p class="lesen">Beim Anzeigen ging etwas schief. Meist hilft es, es noch einmal zu versuchen.</p>
     {/if}
     <div class="weiter">
       {#if art === "fehler" && nochmal}
-        <Knopf onclick={nochmal}>Erneut versuchen</Knopf>
+        <Knopf onclick={nochmal}>Noch einmal versuchen</Knopf>
         <Knopf art="zweit" href="/">Zum Überblick</Knopf>
       {:else}
         <Knopf href="/">Zum Überblick</Knopf>

@@ -11,8 +11,8 @@ it("zeigt keine Meldung, bevor jemand prüft, und dann am leeren Feld", async ()
   render(Frage, { props: { frage: FRAGE, onfrage } });
   expect(screen.queryByText(/eintragen/)).toBeNull();
   await fireEvent.click(screen.getByRole("button", { name: "Prüfen" }));
-  expect(screen.getByText("Den Start eintragen, etwa Köln Hbf.")).toBeTruthy();
-  expect(screen.getByText("Das Ziel eintragen, etwa Koblenz Hbf.")).toBeTruthy();
+  expect(screen.getByText("Trag ein, wo du losfährst, etwa Köln Hbf.")).toBeTruthy();
+  expect(screen.getByText("Trag dein Ziel ein, etwa Koblenz Hbf.")).toBeTruthy();
   expect(onfrage).not.toHaveBeenCalled();
   // Die Meldung hängt am Feld: es ist als falsch markiert und nennt sie
   const von = screen.getByRole("combobox", { name: "Von" });

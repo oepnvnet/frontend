@@ -23,11 +23,11 @@ describe("Linie", () => {
       ],
     };
     const z = linieAuswerten(d, L, jetzt);
-    expect(z.kopf).toMatchObject({ vorne: "RE5: in den letzten vier Wochen waren ", zahl: "5 von 10", stufe: "schlecht" });
+    expect(z.kopf).toMatchObject({ vorne: "RE5 war in den letzten vier Wochen bei ", zahl: "5 von 10", stufe: "schlecht" });
     expect(z.tage.map((t) => [t.zeit, t.wert, t.blass])).toEqual([["2026-12-14", 50, false], ["2026-12-15", null, false], ["2026-12-16", 61, true]]);
     expect(z.tage[0].href).toBe("/erkunden?von=2026-12-14&bis=2026-12-14&linie=RE5+%C2%B7+National+Express");
-    expect(text(z.satz)).toBe("Im Mittel kam sie 9,8 Minuten später an. 3,0 von 100 Halten fielen aus.");
-    expect(z.grundlage).toBe("An 2 von 3 Tagen gab es Echtzeit für die Linie; Tage mit weniger als 20 Halten mit Echtzeit stehen blass.");
+    expect(text(z.satz)).toBe("Im Schnitt kam sie 9,8 Minuten später als geplant. 3,0 von 100 Halten fielen aus.");
+    expect(z.grundlage).toBe("An 2 von 3 Tagen wurden für die Linie tatsächliche Zeiten gemeldet. Tage mit weniger als 20 gemeldeten Halten sind blass: so wenige sagen wenig.");
     // Eine Stunde mit drei Halten sagt nichts
     expect(z.stunden[7]).toEqual({ anteil: 60.8 });
     expect(z.stunden[8]).toBeNull();
@@ -39,7 +39,7 @@ describe("Linie", () => {
   it("nennt drei Stunden am Stück und Wochentage nur bei einem Unterschied", () => {
     const stunden = Array.from({ length: 24 }, (_, h) => ({ anteil: h >= 16 && h < 19 ? 80 : 92 }));
     const tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"].map((name, i) => ({ name, wert: 90 - (i === 4 ? 6 : 0) + (i === 0 ? 3 : 0) }));
-    expect(wannSatz(stunden, tage)).toBe("Am meisten hakt es zwischen 16 und 19 Uhr, am ruhigsten läuft sie zwischen 0 und 3 Uhr. Am schwersten hat sie es am Freitag, am leichtesten am Montag.");
+    expect(wannSatz(stunden, tage)).toBe("Am unpünktlichsten ist sie zwischen 16 und 19 Uhr, am pünktlichsten zwischen 0 und 3 Uhr. Freitags ist sie am unpünktlichsten, montags am pünktlichsten.");
     expect(wannSatz(Array(24).fill(null), [])).toBe("");
   });
 

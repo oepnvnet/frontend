@@ -37,7 +37,7 @@ export const serverFrage = (f) => ({ von: f.von, nach: f.nach, tage: f.tage, von
 export function pruefeFelder(von, nach) {
   const v = von.trim(), n = nach.trim();
   return {
-    von: v ? "" : "Den Start eintragen, etwa Köln Hbf.",
-    nach: !n ? "Das Ziel eintragen, etwa Koblenz Hbf." : v && v.toLowerCase() === n.toLowerCase() ? "Start und Ziel sind gleich. Ein anderes Ziel wählen." : "",
+    von: v ? "" : "Trag ein, wo du losfährst, etwa Köln Hbf.",
+    nach: !n ? "Trag dein Ziel ein, etwa Koblenz Hbf." : v && v.toLowerCase() === n.toLowerCase() ? "Start und Ziel sind gleich. Wähl ein anderes Ziel." : "",
   };
 }

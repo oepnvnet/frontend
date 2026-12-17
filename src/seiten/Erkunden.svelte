@@ -10,7 +10,7 @@
    */
   const verzeichnis = () => holeEinmal("/erkunden/verzeichnis");
 
-  $effect(() => { document.title = "Erkunden | oepnv.net"; });
+  $effect(() => { document.title = "Pünktlichkeit erkunden | oepnv.net"; });
 </script>
 
 <Auswerten />

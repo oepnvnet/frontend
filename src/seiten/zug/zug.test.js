@@ -24,9 +24,9 @@ it("fragt den Zug über vier Wochen bis gestern", () => {
 
 it("sagt, wie pünktlich der Zug war, und nennt jeden seiner Halte, auch mit wenig Daten", () => {
   const z = zugAuswerten(S19, "S19 32005");
-  expect(z.kopf.vorne + z.kopf.zahl + z.kopf.hinten).toBe("S19 32005: in den letzten vier Wochen waren 7 von 10 Halten pünktlich.");
+  expect(z.kopf.vorne + z.kopf.zahl + z.kopf.hinten).toBe("S19 32005 war in den letzten vier Wochen bei 7 von 10 Halten pünktlich.");
   expect(z.halte.map((h) => h.name)).toEqual(["Köln Hbf", "Düren, Bf"]);
-  expect(z.satz.map(([t]) => t).join("")).toContain("Am schlechtesten am 10.12.");
+  expect(z.satz.map(([t]) => t).join("")).toContain("Am unpünktlichsten war er am 10.12.");
   expect(zugAuswerten({ halte: 0, kacheln: [] }, "x").leer).toBe(true);
 });
 

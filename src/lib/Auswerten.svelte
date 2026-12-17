@@ -12,7 +12,7 @@
     const { je, ...ohneJe } = auswahl;
     return [
       { wert: "erkunden", name: "Erkunden", href: pfad("erkunden", ohneJe) },
-      { wert: "abfrage", name: "Abfrage", href: pfad("abfrage", auswahl) },
+      { wert: "abfrage", name: "Eigene Frage", href: pfad("abfrage", auswahl) },
       { wert: "lage", name: "Lage", href: pfad("lage", { tag: weg.seite === "lage" ? f.tag : f.von && f.von === f.bis ? f.von : "" }) },
     ];
   });

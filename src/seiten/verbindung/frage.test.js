@@ -19,9 +19,9 @@ describe("frage", () => {
   });
 
   it("sagt am Feld, was fehlt, und nur dort", () => {
-    expect(pruefeFelder("", " ")).toEqual({ von: "Den Start eintragen, etwa Köln Hbf.", nach: "Das Ziel eintragen, etwa Koblenz Hbf." });
-    expect(pruefeFelder("Köln Hbf", "")).toEqual({ von: "", nach: "Das Ziel eintragen, etwa Koblenz Hbf." });
-    expect(pruefeFelder("Bonn Hbf", "bonn hbf")).toEqual({ von: "", nach: "Start und Ziel sind gleich. Ein anderes Ziel wählen." });
+    expect(pruefeFelder("", " ")).toEqual({ von: "Trag ein, wo du losfährst, etwa Köln Hbf.", nach: "Trag dein Ziel ein, etwa Koblenz Hbf." });
+    expect(pruefeFelder("Köln Hbf", "")).toEqual({ von: "", nach: "Trag dein Ziel ein, etwa Koblenz Hbf." });
+    expect(pruefeFelder("Bonn Hbf", "bonn hbf")).toEqual({ von: "", nach: "Start und Ziel sind gleich. Wähl ein anderes Ziel." });
     expect(pruefeFelder("Köln Hbf", "Bonn Hbf")).toEqual({ von: "", nach: "" });
   });
 });

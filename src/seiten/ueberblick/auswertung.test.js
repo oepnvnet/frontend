@@ -17,7 +17,7 @@ describe("tagAuswerten", () => {
   });
 
   it("teilt die Halte mit Echtzeit in vier Teile, die zusammen alles sind", () => {
-    expect(tag.teile.map((t) => t.name)).toEqual(["pünktlich", "6 bis 15 Minuten", "mehr als 15", "ausgefallen"]);
+    expect(tag.teile.map((t) => t.name)).toEqual(["pünktlich", "6 bis 15 Minuten zu spät", "mehr als 15 Minuten zu spät", "ausgefallen"]);
     const [p, mittel, spaet, aus] = tag.teile.map((t) => t.anteil);
     expect(p).toBeCloseTo(91.3, 1);
     expect(mittel).toBeCloseTo(6.59, 2);
@@ -29,13 +29,13 @@ describe("tagAuswerten", () => {
 
   it("zeigt ohne den zweiten Pivot nur die Teile, die sich belegen lassen", () => {
     const ohne = tagAuswerten(PIVOT_5, null);
-    expect(ohne.teile.map((t) => t.name)).toEqual(["pünktlich", "mehr als 5 Minuten", "ausgefallen"]);
+    expect(ohne.teile.map((t) => t.name)).toEqual(["pünktlich", "mehr als 5 Minuten zu spät", "ausgefallen"]);
     expect(ohne.teile[1].anteil).toBeCloseTo(6.59 + 1.57, 1);
   });
 
   it("nimmt den zweiten Pivot nicht, wenn er andere Halte zählt", () => {
     const anderer = tagAuswerten(PIVOT_5, ohneStunde(PIVOT_15, "16 Uhr"));
-    expect(anderer.teile.map((t) => t.name)).toEqual(["pünktlich", "mehr als 5 Minuten", "ausgefallen"]);
+    expect(anderer.teile.map((t) => t.name)).toEqual(["pünktlich", "mehr als 5 Minuten zu spät", "ausgefallen"]);
   });
 
   it("legt den Tag in 24 Stunden, die vollste ist 1 hoch", () => {
@@ -68,7 +68,7 @@ describe("stundenAusPivot", () => {
 
 describe("teile", () => {
   it("lässt leere Teile weg", () => {
-    expect(teile({ mit: 10, puenktlich: 9, gefahren: 10, ausgefallen: 0, bis15: 10 }).map((t) => t.name)).toEqual(["pünktlich", "6 bis 15 Minuten"]);
+    expect(teile({ mit: 10, puenktlich: 9, gefahren: 10, ausgefallen: 0, bis15: 10 }).map((t) => t.name)).toEqual(["pünktlich", "6 bis 15 Minuten zu spät"]);
   });
 });
 

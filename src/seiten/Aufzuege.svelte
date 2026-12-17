@@ -17,7 +17,7 @@
   <Laden {frage} zeilen={6}>
     {#snippet children(u)}
       {#if !u}
-        <h1>Zu Aufzügen und Rolltreppen liegen gerade keine Meldungen vor.</h1>
+        <h1>Zu Aufzügen und Rolltreppen gibt es gerade keine Meldungen.</h1>
       {:else}
         <div class="lauf">
           <h1>{u.kopf}</h1>
@@ -31,7 +31,7 @@
             <Balkenliste zeilen={u.jetzt} menge="Bahnhöfe" anzahl={8} />
           {/if}
           {#if u.bahnhoefe.length}
-            <h2>Wo seit Beginn der Aufzeichnung am meisten ausfiel</h2>
+            <h2>Wo bisher am meisten ausfiel</h2>
             <Balkenliste zeilen={u.bahnhoefe} menge="Bahnhöfe" anzahl={8} />
           {/if}
         </div>

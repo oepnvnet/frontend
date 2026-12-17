@@ -22,7 +22,7 @@ function warte(ms, signal) {
 function zeilen(antwort) {
   if (typeof antwort !== "string") return antwort == null ? [] : [antwort];
   return antwort.split("\n").map((z) => z.trim()).filter(Boolean).map((z) => {
-    try { return JSON.parse(z); } catch { throw fehler("Die Antwort des Servers kam unvollständig an. Erneut versuchen; fertige Tage kommen dann aus dem Zwischenspeicher."); }
+    try { return JSON.parse(z); } catch { throw fehler("Die Antwort kam nicht vollständig an. Versuch es noch einmal; was schon gerechnet ist, kommt dann gleich."); }
   });
 }
 
@@ -52,7 +52,7 @@ export async function holeReisezeiten(param, { signal, melde = () => {}, holen =
       if (d.weiter != null) weiter = d;
       else { melde(d); ab++; }
     }
-    if (!weiter) throw fehler("Die Rechnung endete ohne Ergebnis. Erneut versuchen; fertige Tage kommen dann aus dem Zwischenspeicher.");
+    if (!weiter) throw fehler("Die Rechnung endete ohne Ergebnis. Versuch es noch einmal; was schon gerechnet ist, kommt dann gleich.");
     ab = weiter.weiter;
     auftrag = weiter.auftrag;
   }

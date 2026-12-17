@@ -14,7 +14,7 @@ it("zeigt die fehlende Adresse als ausgefallene Fahrt der Linie 404 und führt z
   expect(fahrt.textContent).toContain("/fahrplan/alt");
   expect(fahrt.textContent).toContain("fiel aus");
   expect(screen.getByRole("link", { name: "Zum Überblick" }).getAttribute("href")).toBe("/");
-  expect(screen.queryByRole("button", { name: "Erneut versuchen" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Noch einmal versuchen" })).toBeNull();
 });
 
 it("bietet bei einem Fehler den neuen Versuch an und zeigt keine Fahrt", async () => {
@@ -22,7 +22,7 @@ it("bietet bei einem Fehler den neuen Versuch an und zeigt keine Fahrt", async (
   const { container } = render(Stoerung, { art: "fehler", nochmal });
   expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Betriebsstörung");
   expect(container.querySelector(".fahrt")).toBeNull();
-  await fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+  await fireEvent.click(screen.getByRole("button", { name: "Noch einmal versuchen" }));
   expect(nochmal).toHaveBeenCalledOnce();
   expect(screen.getByRole("link", { name: "Zum Überblick" })).toBeTruthy();
 });

@@ -63,9 +63,9 @@ export function linieAuswerten(d, name, jetzt = new Date()) {
 
   const satz = [];
   const mittel = kachel(d, "mittel"), ausfall = kachel(d, "ausfall");
-  if (mittel != null) satz.push(["Im Mittel kam sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später an."]);
+  if (mittel != null) satz.push(["Im Schnitt kam sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später als geplant."]);
   if (ausfall >= 0.5) satz.push([satz.length ? " " : ""], [`${zahl(ausfall, 1)} von 100`, true], [" Halten fielen aus."]);
-  const grundlage = `An ${zahl(gefahren.length)} von ${zahl(tage.length)} Tagen gab es Echtzeit für die Linie; Tage mit weniger als ${MIN_HALTE} Halten mit Echtzeit stehen blass.`;
+  const grundlage = `An ${zahl(gefahren.length)} von ${zahl(tage.length)} Tagen wurden für die Linie tatsächliche Zeiten gemeldet. Tage mit weniger als ${MIN_HALTE} gemeldeten Halten sind blass: so wenige sagen wenig.`;
 
   const stunden = Array.from({ length: 24 }, () => null);
   for (const e of liste(d, "stunde")) {
@@ -78,7 +78,7 @@ export function linieAuswerten(d, name, jetzt = new Date()) {
 
   return {
     leer: false,
-    kopf: { vorne: `${kurz}: in den letzten vier Wochen waren `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
+    kopf: { vorne: `${kurz} war in den letzten vier Wochen bei `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
     satz, grundlage, tage, stunden, wochentage, wann: wannSatz(stunden, wochentage),
   };
 }
@@ -95,10 +95,11 @@ export function wannSatz(stunden, wochentage) {
     if (!schlecht || m < schlecht.m) schlecht = { h, m };
     if (!gut || m > gut.m) gut = { h, m };
   }
-  if (schlecht && gut && gut.m - schlecht.m >= 3) teile.push(`Am meisten hakt es zwischen ${schlecht.h} und ${schlecht.h + 3} Uhr, am ruhigsten läuft sie zwischen ${gut.h} und ${gut.h + 3} Uhr.`);
+  if (schlecht && gut && gut.m - schlecht.m >= 3) teile.push(`Am unpünktlichsten ist sie zwischen ${schlecht.h} und ${schlecht.h + 3} Uhr, am pünktlichsten zwischen ${gut.h} und ${gut.h + 3} Uhr.`);
   if (wochentage.length >= 5) {
     const s = [...wochentage].sort((a, b) => a.wert - b.wert);
-    if (s.at(-1).wert - s[0].wert >= 3) teile.push(`Am schwersten hat sie es am ${s[0].name}, am leichtesten am ${s.at(-1).name}.`);
+    const s_ = (t) => `${t.name.toLowerCase()}s`;
+    if (s.at(-1).wert - s[0].wert >= 3) teile.push(`${s_(s[0])[0].toUpperCase()}${s_(s[0]).slice(1)} ist sie am unpünktlichsten, ${s_(s.at(-1))} am pünktlichsten.`);
   }
   return teile.join(" ");
 }
@@ -107,7 +108,7 @@ const plus = (m) => `${m < 0 ? "−" : "+"}${zahl(Math.abs(m), 1)} min`;
 
 /**
  * Die Richtungen aus /muster/linienverlauf: [{ ziel, fahrten, halte, bis, satz }]. halte für die Balkenliste in der Folge
- * der Strecke: Verspätung im Mittel an jedem Halt, jeder Halt führt zu seiner Seite. Halte, an denen weniger als ein
+ * der Strecke: Verspätung im Schnitt an jedem Halt, jeder Halt führt zu seiner Seite. Halte, an denen weniger als ein
  * Fünftel der Fahrten mit Echtzeit hielt (Verstärker, Umleitungen), bleiben grau und zählen weder für den Satz noch für
  * das Ende der Balken (bis). satz: wo am meisten Verspätung dazukommt.
  */

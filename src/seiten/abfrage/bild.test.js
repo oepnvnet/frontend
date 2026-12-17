@@ -27,11 +27,11 @@ describe("Abfrage ohne Eingabe", () => {
 
   it("sagt die Antwort in Alltagssprache statt mit Statistikwörtern", () => {
     const a = { kennzahl: K, gesamt: { wert: 96.6 } };
-    expect(text(kopfAbfrage(a, leer, false, jetzt))).toBe("Heute waren 97 von 100 Halten pünktlich.");
-    expect(text(kopfAbfrage(a, leer, true, jetzt))).toBe("In den letzten 24 Stunden waren 97 von 100 Halten pünktlich.");
+    expect(text(kopfAbfrage(a, leer, false, jetzt))).toBe("Heute waren Bus und Bahn bei 97 von 100 Halten pünktlich.");
+    expect(text(kopfAbfrage(a, leer, true, jetzt))).toBe("In den letzten 24 Stunden waren Bus und Bahn bei 97 von 100 Halten pünktlich.");
     const re5 = { ...leer, von: "2026-12-16", bis: "2026-12-16", bedingungen: [{ dimension: "linie", operator: "ist", werte: ["RE5 · National Express"] }] };
-    expect(text(kopfAbfrage(a, re5, false, jetzt))).toBe("RE5: gestern waren 97 von 100 Halten pünktlich.");
-    expect(text(kopfAbfrage({ kennzahl: { schluessel: "mittel" }, gesamt: { wert: 1.44 } }, leer, false, jetzt))).toBe("Heute kamen Bus und Bahn im Mittel 1,4 Minuten später an.");
+    expect(text(kopfAbfrage(a, re5, false, jetzt))).toBe("RE5: gestern waren Bus und Bahn bei 97 von 100 Halten pünktlich.");
+    expect(text(kopfAbfrage({ kennzahl: { schluessel: "mittel" }, gesamt: { wert: 1.44 } }, leer, false, jetzt))).toBe("Heute kamen Bus und Bahn im Schnitt 1,4 Minuten später als geplant.");
     expect(kopfAbfrage({ kennzahl: K, gesamt: { wert: null } }, leer, false, jetzt)).toBeNull();
     expect(zeitWort({ von: "2026-12-10", bis: "2026-12-16" }, false, jetzt)).toBe("Vom 10. bis 16. Dezember");
     expect(zeitWort({ von: "2026-11-20", bis: "2026-12-16" }, false, jetzt)).toBe("Vom 20. November bis 16. Dezember");

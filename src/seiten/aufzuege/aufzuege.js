@@ -33,12 +33,14 @@ export function uebersicht(d) {
     undListe(typen.map((t) => `${zahl(t.aus)} von ${zahl(t.gesamt)} ${t.mehrzahl === "Aufzüge" ? "Aufzügen" : t.mehrzahl}`)) + " still.";
   const satz = [];
   if (d.dauer_mitte_h != null) {
-    satz.push(`Ein Ausfall dauerte im Mittel ${dauer(d.dauer_mitte_h)}`);
-    if (d.dauer_dreiviertel_h != null) satz[0] += `, jeder vierte länger als ${dauer(d.dauer_dreiviertel_h)}`;
+    // dauer_mitte_h ist der Median: die Hälfte der Ausfälle war danach vorbei
+    satz.push(`Die Hälfte der Ausfälle war nach ${dauer(d.dauer_mitte_h)} vorbei`);
+    if (d.dauer_dreiviertel_h != null) satz[0] += `, jeder vierte dauerte länger als ${dauer(d.dauer_dreiviertel_h)}`;
     satz[0] += ".";
   }
   if (d.neu_stunden && d.neu != null) satz.push(`In den letzten ${zahl(d.neu_stunden)} Stunden fielen ${zahl(d.neu)} aus, ${zahl(d.behoben ?? 0)} liefen wieder.`);
-  const anlagen = (n) => `${zahl(n)} ${n === 1 ? "Anlage" : "Anlagen"}`;
+  // Die Überschrift sagt, dass es Aufzüge und Rolltreppen sind; die Zeile nennt nur, wie viele
+  const anlagen = (n) => zahl(n);
   const dauerStufen = (d.seit_stufen ?? []).filter((x) => x.anzahl > 0)
     .map((x) => ({ name: STUFEN[x.bis_h] ?? "länger", wert: x.anzahl, text: anlagen(x.anzahl) }));
   const je = new Map();

@@ -30,15 +30,15 @@ export function satzPrognosen(p, tagImSatz) {
   const stufen = (p?.gesamt ?? []).filter((s) => s.halte > 0).sort((a, b) => b.vor_min - a.vor_min);
   if (!stufen.length) return null;
   const kurz = stufen.at(-1), lang = stufen[0];
-  const titel = `${vorlauf(kurz.vor_min)} vorher lag die Anzeige bei ${vonZehn(kurz.genau3)} von 10 Halten höchstens 3 Minuten daneben`;
+  const titel = `${vorlauf(kurz.vor_min)} vorher stimmte die Anzeige bei ${vonZehn(kurz.genau3)} von 10 Halten auf 3 Minuten genau`;
   let satz = stufen.length > 1 ? `${tagImSatz}, ${vorlauf(lang.vor_min, false)} vor der Ankunft, waren es ${vonZehn(lang.genau3)} von 10.` : "";
   const spaeter = stufen.map((s) => -s.neigung);
   if (spaeter.every((m) => m >= 0.5)) {
     const von = Math.round(Math.min(...spaeter)), bis = Math.round(Math.max(...spaeter));
     const minuten = von === bis ? `${zahl(von)} ${von === 1 ? "Minute" : "Minuten"}` : `${zahl(von)} bis ${zahl(bis)} Minuten`;
-    satz += `${satz ? " " : ""}Im Mittel kamen Bus und Bahn ${minuten} später als angezeigt.`;
+    satz += `${satz ? " " : ""}Im Schnitt kamen Bus und Bahn ${minuten} später als angezeigt.`;
   } else if (spaeter.every((m) => m <= -0.5)) {
-    satz += `${satz ? " " : ""}Im Mittel kamen Bus und Bahn früher als angezeigt.`;
+    satz += `${satz ? " " : ""}Im Schnitt kamen Bus und Bahn früher als angezeigt.`;
   }
   return { titel, satz };
 }

@@ -52,9 +52,9 @@ describe("kopf", () => {
 
   it("baut die Überschrift aus dem Anteil und dem Tag", () => {
     const k = kopf(KOBLENZ, "Koblenz Hauptbahnhof", "2026-12-16", nachts);
-    expect(k.vorne + k.zahl + k.hinten).toBe("Koblenz Hauptbahnhof: gestern waren 8 von 10 Halten pünktlich.");
+    expect(k.vorne + k.zahl + k.hinten).toBe("In Koblenz Hauptbahnhof waren Bus und Bahn gestern bei 8 von 10 Halten pünktlich.");
     expect(k.stufe).toBe("zaeh");
-    expect(kopf(KOELN, "Köln Hbf", "2026-12-03", nachts).vorne).toBe("Köln Hbf: am 3. Dezember waren ");
+    expect(kopf(KOELN, "Köln Hbf", "2026-12-03", nachts).vorne).toBe("In Köln Hbf waren Bus und Bahn am 3. Dezember bei ");
     expect(kopf(KOELN, "Köln Hbf", "2026-12-16", nachts).zahl).toBe("7 von 10");
     expect(kopf({ ...KOELN, kacheln: [{ kennzahl: "puenktlichkeit", wert: 61 }] }, "x", "2026-12-16").stufe).toBe("schlecht");
   });
@@ -62,11 +62,11 @@ describe("kopf", () => {
   it("sagt Verspätung und Ausfälle in Alltagssprache und die Echtzeit nur als Grundlage", () => {
     const k = (d) => kopf(d, "x", "2026-12-16", nachts);
     const text = (d) => k(d).satz.map(([t]) => t).join("");
-    expect(text(KOBLENZ)).toBe("Im Mittel kamen Bus und Bahn 3,1 Minuten später an.");
-    expect(text(KOELN)).toBe("Im Mittel kamen Bus und Bahn 4,2 Minuten später an. 2,4 von 100 Halten fielen aus.");
+    expect(text(KOBLENZ)).toBe("Im Schnitt kamen sie 3,1 Minuten später als geplant.");
+    expect(text(KOELN)).toBe("Im Schnitt kamen sie 4,2 Minuten später als geplant. 2,4 von 100 Halten fielen aus.");
     expect(text(KOELN)).not.toContain("Echtzeit");
-    expect(k(KOBLENZ).grundlage).toBe("1.177 von 2.302 Halten hatten Echtzeit, nur sie zählen.");
-    expect(k(KOELN).grundlage).toBe("1.232 Halte hatten Echtzeit.");
+    expect(k(KOBLENZ).grundlage).toBe("Gezählt sind nur die 1.177 von 2.302 Halten, für die die tatsächliche Zeit gemeldet wurde.");
+    expect(k(KOELN).grundlage).toBe("Gezählt sind 1.232 Halte, für die die tatsächliche Zeit gemeldet wurde.");
   });
 
   it("weiß, ob am Ort Züge halten", () => {
@@ -111,7 +111,7 @@ describe("stunden", () => {
   });
 
   it("sagt im Kopf, dass es um die letzten 24 Stunden geht", () => {
-    expect(kopf(KOELN, "Köln Hbf", "2026-12-17", nachts, { fenster: true }).vorne).toBe("Köln Hbf: in den letzten 24 Stunden waren ");
+    expect(kopf(KOELN, "Köln Hbf", "2026-12-17", nachts, { fenster: true }).vorne).toBe("In Köln Hbf waren Bus und Bahn in den letzten 24 Stunden bei ");
     expect(ortsfrage("Köln", "2026-12-17", "gemeinde", true)).toMatchObject({ stunden: 24, bis: "2026-12-17" });
   });
 });

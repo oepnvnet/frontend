@@ -35,8 +35,8 @@ describe("wochentage", () => {
 describe("satzWochentage", () => {
   it("nennt den besten und den schlechtesten Wochentag", () => {
     expect(satzWochentage(wochentage(TAGE, jetzt), jetzt)).toEqual({
-      titel: "Sonntags lief es am besten",
-      satz: "Vom 18. Oktober bis 16. Dezember waren sonntags im Mittel 95 Prozent der Halte pünktlich, dienstags nur 90.",
+      titel: "Sonntags waren Bus und Bahn am pünktlichsten",
+      satz: "Vom 18. Oktober bis 16. Dezember waren sonntags im Schnitt 95 Prozent der Halte pünktlich, dienstags nur 90.",
       beste: 6,
       schlechteste: 1,
     });
@@ -45,9 +45,9 @@ describe("satzWochentage", () => {
   it("sagt „ähnlich“, wenn die Wochentage nah beieinander liegen", () => {
     const gleich = TAGE.map((t, i) => ({ ...t, puenktlichkeit: 90 + (i % 7) * 0.1 }));
     const s = satzWochentage(wochentage(gleich, jetzt), jetzt);
-    expect(s.titel).toBe("An allen Wochentagen lief es ähnlich");
-    expect(s.satz).toBe("Vom 18. Oktober bis 16. Dezember waren an jedem Wochentag im Mittel 90 bis 91 Prozent der Halte pünktlich.");
+    expect(s.titel).toBe("An allen Wochentagen waren Bus und Bahn ähnlich pünktlich");
+    expect(s.satz).toBe("Vom 18. Oktober bis 16. Dezember waren an jedem Wochentag im Schnitt 90 bis 91 Prozent der Halte pünktlich.");
     const ganzGleich = TAGE.map((t, i) => ({ ...t, puenktlichkeit: 90 + (i % 7) * 0.05 }));
-    expect(satzWochentage(wochentage(ganzGleich, jetzt), jetzt).satz).toMatch(/im Mittel 90,0 bis 90,3 Prozent/);
+    expect(satzWochentage(wochentage(ganzGleich, jetzt), jetzt).satz).toMatch(/im Schnitt 90,0 bis 90,3 Prozent/);
   });
 });

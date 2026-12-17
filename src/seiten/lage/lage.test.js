@@ -25,8 +25,8 @@ describe("Lage", () => {
     ] } };
     const z = zusammen(antwort);
     expect(z).toMatchObject({ ankuenfte: 45, ausfaelle: 3, mittel: 2 });
-    expect(text(lageSatz(z, 8 * 60, 30).kopf)).toBe("Um 08:00 Uhr kamen Züge und S-Bahnen im Mittel 2,0 Minuten zu spät.");
-    expect(text(lageSatz(z, 8 * 60, 30).satz)).toBe("Zwischen 7:45 und 8:15 Uhr kamen 45 an, 3 Halte fielen aus.");
+    expect(text(lageSatz(z, 8 * 60, 30).kopf)).toBe("Um 08:00 Uhr kamen Züge und S-Bahnen im Schnitt 2,0 Minuten zu spät.");
+    expect(text(lageSatz(z, 8 * 60, 30).satz)).toBe("Zwischen 7:45 und 8:15 Uhr kamen 45 Züge und S-Bahnen an, 3 Halte fielen aus.");
     expect(lageSatz(zusammen({ halte: { features: [] } }), 0)).toBeNull();
   });
 
@@ -37,7 +37,7 @@ describe("Lage", () => {
     const ohneEchtzeit = zusammen({ summe: { ankuenfte: 3, ausfaelle: 0, mit_echtzeit: 0, mittel_min: null, halte: 2 } });
     expect(ohneEchtzeit.mittel).toBeNull();
     expect(text(lageSatz(ohneEchtzeit, 8 * 60).kopf)).toBe("Um 08:00 Uhr fuhren 3 Züge und S-Bahnen an ihre Halte.");
-    expect(text(lageSatz(ohneEchtzeit, 8 * 60).satz)).toBe("Zwischen 7:45 und 8:15 Uhr kamen 3 an.");
+    expect(text(lageSatz(ohneEchtzeit, 8 * 60).satz)).toBe("Zwischen 7:45 und 8:15 Uhr kamen 3 Züge und S-Bahnen an.");
   });
 
   it("nennt den häufigsten Grund des Tages", () => {

@@ -29,13 +29,13 @@ describe("wetter", () => {
 describe("satzWetter", () => {
   it("sagt, ab welcher Stufe es deutlich unpünktlicher wurde", () => {
     expect(satzWetter(wetter(ZUSAMMENHANG), jetzt)).toEqual({
-      titel: "Erst bei Unwetterwarnungen wurde es deutlich unpünktlicher",
-      satz: "Vom 18. Oktober bis 16. Dezember waren ohne Warnung des Wetterdienstes 92 Prozent der Halte pünktlich, bei Unwetterwarnungen 87. Am tiefsten lag die Warnung „Ergiebiger Dauerregen“ mit 86,4 Prozent.",
+      titel: "Erst bei Unwetterwarnungen kamen Bus und Bahn deutlich öfter zu spät",
+      satz: "Vom 18. Oktober bis 16. Dezember waren ohne Warnung des Wetterdienstes 92 Prozent der Halte pünktlich, bei Unwetterwarnungen 87. Am unpünktlichsten war es bei der Warnung „Ergiebiger Dauerregen“: 86,4 Prozent.",
     });
   });
 
   it("sagt „schon“, wenn es bei der ersten Stufe kippt, und „wenig“, wenn nie", () => {
-    expect(satzWetter(wetter(mitSchwere([91.5, 89, 88, 85])), jetzt).titel).toBe("Schon bei einfachen Warnungen wurde es unpünktlicher");
+    expect(satzWetter(wetter(mitSchwere([91.5, 89, 88, 85])), jetzt).titel).toBe("Schon bei einfachen Warnungen kamen Bus und Bahn öfter zu spät");
     const wenig = satzWetter(wetter(mitSchwere([91.5, 91.2, 90.8, 90.1])), jetzt);
     expect(wenig.titel).toBe("Wetterwarnungen änderten an der Pünktlichkeit wenig");
     expect(wenig.satz).toMatch(/ohne Warnung des Wetterdienstes 92 Prozent der Halte pünktlich, bei Unwetterwarnungen 90\./);

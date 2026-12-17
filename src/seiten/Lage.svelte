@@ -14,7 +14,7 @@
    * Stunde für Stunde (ein Klick auf eine Stunde wählt sie), warum es hakte und wo Verspätung dazukam.
    * Tag und Uhrzeit stehen in der Adresse; der Regler schreibt die Uhrzeit erst beim Loslassen hinein.
    */
-  const WISSEN = [{ wert: "ist", name: "Was geschah" }, { wert: "stand", name: "Wie damals bekannt" }];
+  const WISSEN = [{ wert: "ist", name: "Was geschah" }, { wert: "stand", name: "Was angezeigt wurde" }];
 
   const tag = $derived(gewaehlterTag(weg.frage));
   const heute = $derived(tag === tagVon(0));
@@ -24,7 +24,7 @@
   let gezogen = $state(null);
   const angezeigt = $derived(gezogen ?? minute);
 
-  $effect(() => { document.title = "Lage | oepnv.net"; });
+  $effect(() => { document.title = "Lage zu jeder Uhrzeit | oepnv.net"; });
 
   const frageLage = $derived.by(() => {
     const t = tag, m = minute, w = wissen, lies = heute ? hole : holeEinmal;
@@ -70,8 +70,8 @@
         <h1>{#each d.satz.kopf as [t, fett]}{#if fett}<span class="zahl">{t}</span>{:else}{t}{/if}{/each}</h1>
         <p class="lesen">{#each d.satz.satz as [t, fett]}{#if fett}<b>{t}</b>{:else}{t}{/if}{/each}</p>
       {:else}
-        <h1>Um {uhrzeit(d.m)} Uhr kam laut Aufzeichnung kein Zug und keine S-Bahn an.</h1>
-        <p class="lesen">Eine andere Uhrzeit oder einen anderen Tag wählen.</p>
+        <h1>Um {uhrzeit(d.m)} Uhr kam kein Zug und keine S-Bahn an.</h1>
+        <p class="lesen">Wähl eine andere Uhrzeit oder einen anderen Tag.</p>
       {/if}
     {/snippet}
   </Laden></div>
@@ -92,8 +92,8 @@
         {/if}
       </div>
       <SoGerechnet>
-        <p>Der Satz oben zählt Züge und S-Bahnen, die um die gewählte Uhrzeit ankamen. „Wie damals bekannt“ zeigt die Verspätungen so, wie die Anzeigen sie zu der Zeit kannten, „Was geschah“ so, wie es am Ende kam.</p>
-        <p>Pünktlich heißt höchstens 5 Minuten später als im Fahrplan; Stunden mit wenig Fahrten stehen blass.</p>
+        <p>Der Satz oben zählt Züge und S-Bahnen, die um die gewählte Uhrzeit ankamen. „Was angezeigt wurde“ zeigt die Verspätungen so, wie die Anzeigen sie damals kannten, „Was geschah“ so, wie es am Ende kam.</p>
+        <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Stunden mit wenigen Fahrten sind blass, weil sie wenig aussagen.</p>
         {#if d.hinweis}<p>Gründe: {d.hinweis}</p>{/if}
         <p>Verspätung, die dazukam: die Minuten, um die Züge zwischen zwei Halten später wurden, über alle Fahrten des Tages zusammengezählt.</p>
       </SoGerechnet>

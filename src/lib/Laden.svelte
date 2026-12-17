@@ -7,7 +7,7 @@
    * Zeigt Daten, sobald sie da sind. `frage`: eine Funktion, die ein Versprechen liefert; liest sie Zustand,
    * lädt der Baustein bei jeder Änderung neu. Solange es lädt, bleibt das Bisherige stehen; ein Gerüst kommt
    * erst, wenn es länger als 300 ms dauert und noch nichts da ist. `zeilen`: Höhe des Gerüsts.
-   * Inhalt: {#snippet children(daten)}. Ein Fehler steht als Satz mit „Erneut versuchen“.
+   * Inhalt: {#snippet children(daten)}. Ein Fehler steht als Satz mit „Noch einmal versuchen“.
    */
   let { frage, zeilen = 3, children } = $props();
 
@@ -46,7 +46,7 @@
 
 {#if fehler}
   <Leer titel={fehler.message} fehler>
-    {#snippet aktion()}<Knopf art="zweit" onclick={() => versuch++}>Erneut versuchen</Knopf>{/snippet}
+    {#snippet aktion()}<Knopf art="zweit" onclick={() => versuch++}>Noch einmal versuchen</Knopf>{/snippet}
   </Leer>
 {:else if daten !== undefined}
   {@render children?.(daten)}

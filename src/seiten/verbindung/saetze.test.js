@@ -38,7 +38,7 @@ describe("antwortSatz", () => {
 
   it("nennt bei zu wenigen Tagen keine beste Abfahrt", () => {
     const s = antwortSatz(abfahrten(SONNTAG), SONNTAG, { vonH: 9, bisH: 12 });
-    expect(s).toEqual({ art: "wenige", beste: "", teile: [["Bisher sind erst 3 Sonntage aufgezeichnet. Das reicht noch nicht, um die beste Abfahrt zu nennen.", ""]] });
+    expect(s).toEqual({ art: "wenige", beste: "", teile: [["Bisher gibt es erst Daten von 3 Sonntagen. Das reicht noch nicht, um die beste Abfahrt zu nennen.", ""]] });
   });
 
   it("sagt, wenn es keine Verbindung gibt oder keine ankam", () => {

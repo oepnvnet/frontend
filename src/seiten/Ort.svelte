@@ -60,12 +60,12 @@
     {#if k.leer}
       <div class="leer">
         {#if bekannt}
-          <Leer titel="Für {ort} gibt es {rollend ? 'in den letzten 24 Stunden' : tagMitten(t)}{t === tagVon(0) && !rollend ? ' noch' : ''} keine Halte mit Echtzeit.">
-            Oben einen anderen Tag wählen.
+          <Leer titel="Für {ort} wurden {rollend ? 'in den letzten 24 Stunden' : tagMitten(t)}{t === tagVon(0) && !rollend ? ' noch' : ''} keine tatsächlichen Zeiten gemeldet.">
+            Wähl oben einen anderen Tag.
           </Leer>
         {:else}
-          <Leer titel="Einen Ort namens „{ort}“ kennt oepnv.net nicht.">
-            Den Namen über die Suche oben wählen, so wie er dort steht.
+          <Leer titel="Einen Ort namens „{ort}“ gibt es hier nicht.">
+            Such den Ort oben und wähl ihn aus der Liste.
             {#snippet aktion()}<Knopf href={zurueck}>Zum Überblick</Knopf>{/snippet}
           </Leer>
         {/if}
@@ -109,8 +109,8 @@
         {/if}
       </div>
       <SoGerechnet>
-        <p>{k.grundlage} Pünktlich heißt höchstens 5 Minuten später als im Fahrplan; Ausfälle zählen als unpünktlich.</p>
-        <p>Die Tafel zeigt Plan und Echtzeit so, wie die Quellen sie gemeldet haben; ohne Meldung steht „ohne Echtzeit“ da.</p>
+        <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Fällt ein Halt aus, zählt er als unpünktlich. {k.grundlage}</p>
+        <p>Die Tafel zeigt Plan und tatsächliche Zeit so, wie die Verkehrsunternehmen sie gemeldet haben. Fehlt eine Meldung, steht dort „ohne Echtzeit“.</p>
       </SoGerechnet>
     {/if}
   {/snippet}
@@ -122,6 +122,8 @@
   /* Ohne Bahnhof gibt es rechts nichts; dann nimmt die Tafel die ganze Breite */
   .ort.allein { grid-template-columns: minmax(0, 1fr); }
   h1 { max-width: 17em; }
+  /* Drei Zeilen stehen fest: mit „gestern“ statt „heute“ bricht der Satz sonst um, und alles darunter springt */
+  .ort h1 { min-height: 3lh; }
   .allein .lesen, .allein :global(.stundenwahl) { max-width: calc((100% - var(--a-8)) * 7 / 12); }
   .tafelteil { margin-top: var(--a-6); }
   .tafelteil :global(.wahlzeile) { margin: var(--a-5) 0 var(--a-3); }

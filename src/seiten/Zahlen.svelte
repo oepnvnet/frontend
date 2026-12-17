@@ -83,7 +83,7 @@
   });
 
   $effect(() => {
-    document.title = "Zahlen zur Aufzeichnung | oepnv.net";
+    document.title = "Zahlen zu Bus und Bahn | oepnv.net";
   });
 </script>
 
@@ -113,13 +113,13 @@
             <div class="bild"><Verkehrsmittel liste={d.liste} {mass} tag={d.tag === tagVon(0) ? "" : d.tag} /></div>
             {#if d.strecke}
               <SoGerechnet>
-                <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan, gezählt an jedem Halt mit Echtzeit.</p>
+                <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Gezählt ist jeder Halt, für den die tatsächliche Zeit gemeldet wurde.</p>
                 <p>Strecke je Fahrt ist die geplante Länge vom ersten bis zum letzten Halt, entlang der Gleise und Straßen, wo sie bekannt sind, sonst in Luftlinie von Halt zu Halt. Abstand der Halte ist diese Strecke geteilt durch die Abschnitte zwischen zwei Halten. Tempo ist die Strecke geteilt durch die Fahrzeit laut Fahrplan von der ersten Abfahrt bis zur letzten Ankunft, die Halte eingerechnet.</p>
-                <p>Die Überschrift nennt einen Zusammenhang, wenn die Reihenfolge der Verkehrsmittel nach dem gewählten Maß und nach der Pünktlichkeit deutlich übereinstimmt (Rangkorrelation nach Spearman von mindestens 0,6).</p>
+                <p>Die Überschrift nennt einen Zusammenhang nur, wenn die Verkehrsmittel nach dem gewählten Wert und nach ihrer Pünktlichkeit fast in derselben Reihenfolge stehen (für Fachleute: Rangkorrelation nach Spearman von mindestens 0,6).</p>
               </SoGerechnet>
             {/if}
           {:else}
-            <Leer titel="Für {fuerTag(d.tag)} liegen zu wenige Fahrten mit Echtzeit vor.">Oben einen anderen Tag wählen.</Leer>
+            <Leer titel="Für {fuerTag(d.tag)} wurden zu wenige tatsächliche Zeiten gemeldet.">Wähl oben einen anderen Tag.</Leer>
           {/if}
         {/snippet}
       </Laden>
@@ -193,7 +193,7 @@
               {/if}
             </div>
             <SoGerechnet>
-              <p>Gezählt sind alle Halte mit Echtzeit an diesem Tag; pünktlich heißt höchstens 5 Minuten später als im Fahrplan. Die Länge einer Fahrt ist ihre geplante Strecke vom ersten bis zum letzten Halt; eine Grenze wie 20 km gehört zur längeren Stufe.</p>
+              <p>Gezählt sind alle Halte des Tages, für die die tatsächliche Zeit gemeldet wurde. Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Die Länge einer Fahrt ist ihre geplante Strecke vom ersten bis zum letzten Halt; eine Fahrt von genau 20 km zählt zu „20 bis 50 km“.</p>
               <p>Die Drittel teilen jede Fahrt nach der Zahl ihrer Halte: das erste Drittel der Halte, das mittlere und das letzte.</p>
             </SoGerechnet>
           {/if}

@@ -35,14 +35,14 @@ describe("gesamt", () => {
 describe("anschlussSatz", () => {
   it("sagt, wie viele von zehn Anschlüssen hielten", () => {
     const s = anschlussSatz(KOBLENZ, "gestern");
-    expect(s.vorne + s.zahl + s.hinten).toBe("Gestern hielten 8 von 10 Anschlüssen zwischen Zügen.");
+    expect(s.vorne + s.zahl + s.hinten).toBe("Gestern klappten 8 von 10 Umstiege zwischen Zügen.");
     expect(s.stufe).toBe("zaeh");
     expect(anschlussSatz(BUSHALT, "gestern")).toBeNull();
   });
 
   it("nennt Zahl, den unsichersten Umstieg und den Puffer", () => {
     const text = anschlussText(KOBLENZ, PUFFER).map(([t]) => t).join("");
-    expect(text).toBe("1.318 Umstiege mit 4 bis 30 Minuten laut Plan. Am seltensten klappte RB26 → RB23 aus Köln Messe/Deutz Bf: 0 von 4. Wer hier umsteigt, plant besser 11 Minuten ein: so spät kamen 8 von 10 Zügen höchstens an.");
+    expect(text).toBe("Gezählt sind 1.318 Umstiege, für die der Fahrplan 4 bis 30 Minuten Zeit lässt. Am seltensten klappte RB26 → RB23 aus Köln Messe/Deutz Bf: 0 von 4 Mal. Plan hier 11 Minuten zum Umsteigen ein: so viel Verspätung hatten 8 von 10 Zügen höchstens.");
     expect(anschlussText(KOBLENZ, null).map(([t]) => t).join("")).not.toContain("Hier kamen");
   });
 });
@@ -53,7 +53,7 @@ describe("punkte", () => {
     expect(p.map((x) => x.name)).toEqual(["RB26 → RB10", "RB26 → RB27", "RB23 → RE5", "RB26 → RB23"]);
     expect(p[1]).toMatchObject({ minuten: 13, n: 15, stufe: "schlecht" });
     expect(p[1].wert).toBeCloseTo(8 / 15 * 10);
-    expect(p[0].titel).toBe("RB26 aus Mainz, Hauptbahnhof → RB10 nach Neuwied Bahnhof: 17 von 18 Umstiegen hielten, 12 Minuten laut Plan");
+    expect(p[0].titel).toBe("RB26 aus Mainz, Hauptbahnhof → RB10 nach Neuwied Bahnhof: 17 von 18 Umstiegen klappten, 12 Minuten Zeit laut Plan");
     expect(punkte(BUSHALT)).toEqual([]);
   });
 

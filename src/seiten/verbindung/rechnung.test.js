@@ -21,7 +21,7 @@ function server(...antworten) {
   return { holen, gefragt };
 }
 const keinePause = async () => {};
-const netzfehler = () => Object.assign(new Error("Der Server ist gerade nicht erreichbar. Verbindung prüfen und neu laden."), { nochmal: true });
+const netzfehler = () => Object.assign(new Error("oepnv.net ist gerade nicht erreichbar. Prüf deine Internetverbindung und lade die Seite neu."), { nochmal: true });
 
 describe("holeReisezeiten", () => {
   it("fragt mit ab und auftrag weiter, bis das Ergebnis kommt, und meldet jeden Schritt", async () => {
@@ -62,7 +62,7 @@ describe("holeReisezeiten", () => {
 
   it("sagt, wenn ein Abschnitt ohne Ergebnis und ohne Weiter endet oder kaputt ankommt", async () => {
     await expect(holeReisezeiten(PARAM, { holen: server(START).holen, pause: keinePause })).rejects.toThrow("Die Rechnung endete ohne Ergebnis.");
-    await expect(holeReisezeiten(PARAM, { holen: server(START + '\n{"schritt":"Echtz').holen, pause: keinePause })).rejects.toThrow("unvollständig");
+    await expect(holeReisezeiten(PARAM, { holen: server(START + '\n{"schritt":"Echtz').holen, pause: keinePause })).rejects.toThrow("nicht vollständig");
   });
 
   it("hört auf, wenn die Frage abgebrochen wird", async () => {

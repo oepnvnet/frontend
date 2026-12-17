@@ -85,10 +85,10 @@ export function teile({ mit, puenktlich, gefahren, ausgefallen, bis15 = null }) 
   const anteil = (n) => (100 * n) / mit;
   const liste = [{ name: "pünktlich", anteil: anteil(puenktlich), stufe: "gut" }];
   if (bis15 != null) {
-    liste.push({ name: "6 bis 15 Minuten", anteil: anteil(bis15 - puenktlich), stufe: "zaeh" });
-    liste.push({ name: "mehr als 15", anteil: anteil(gefahren - bis15), stufe: "schlecht" });
+    liste.push({ name: "6 bis 15 Minuten zu spät", anteil: anteil(bis15 - puenktlich), stufe: "zaeh" });
+    liste.push({ name: "mehr als 15 Minuten zu spät", anteil: anteil(gefahren - bis15), stufe: "schlecht" });
   } else {
-    liste.push({ name: "mehr als 5 Minuten", anteil: anteil(gefahren - puenktlich), stufe: "zaeh" });
+    liste.push({ name: "mehr als 5 Minuten zu spät", anteil: anteil(gefahren - puenktlich), stufe: "zaeh" });
   }
   liste.push({ name: "ausgefallen", anteil: anteil(ausgefallen) });
   return liste.filter((t) => t.anteil > 0);

@@ -38,7 +38,7 @@ export const lageAdresse = (t, minute, wissen) =>
   "/karte/lage?" + new URLSearchParams({ zeit: zeitpunkt(t, minute), wissen, verkehr: "zug,sbahn", zoom: "5" });
 
 /**
- * Was die Halte zum Zeitpunkt sagen: { ankuenfte, ausfaelle, mittel, halte }. mittel: Verspätung im Mittel über die
+ * Was die Halte zum Zeitpunkt sagen: { ankuenfte, ausfaelle, mittel, halte }. mittel: Verspätung im Schnitt über die
  * Ankünfte mit Echtzeit; null ohne Echtzeit. Der Server nennt die Summe in `summe` (seit 0.3.24, ohne Rahmen nur sie);
  * ältere Server schicken nur die Halte, dann zählt die Seite sie zusammen, gewogen mit den Ankünften.
  */
@@ -65,7 +65,7 @@ export function fensterText(minute, fensterMin) {
 }
 
 /**
- * Was zum Zeitpunkt los war: { kopf, satz } in Stücken [Text, fett]. kopf: die Verspätung im Mittel um diese Uhrzeit,
+ * Was zum Zeitpunkt los war: { kopf, satz } in Stücken [Text, fett]. kopf: die Verspätung im Schnitt um diese Uhrzeit,
  * satz: wie viele ankamen und ausfielen, im Fenster drumherum. null ohne Ankünfte. fensterMin: wie breit /karte/lage zählt.
  */
 export function lageSatz(z, minute, fensterMin = 30) {
@@ -73,8 +73,8 @@ export function lageSatz(z, minute, fensterMin = 30) {
   const um = `Um ${uhrzeit(minute)} Uhr`;
   const kopf = z.mittel == null
     ? [[`${um} fuhren `], [`${gross(z.ankuenfte)} Züge und S-Bahnen`, true], [" an ihre Halte."]]
-    : [[`${um} kamen Züge und S-Bahnen im Mittel `], [`${zahl(Math.max(0, z.mittel), 1)} Minuten`, true], [" zu spät."]];
-  const satz = [[`${fensterText(minute, fensterMin)} kamen `], [gross(z.ankuenfte), true], [" an"]];
+    : [[`${um} kamen Züge und S-Bahnen im Schnitt `], [`${zahl(Math.max(0, z.mittel), 1)} Minuten`, true], [" zu spät."]];
+  const satz = [[`${fensterText(minute, fensterMin)} kamen `], [gross(z.ankuenfte), true], [" Züge und S-Bahnen an"]];
   if (z.ausfaelle) satz.push([", "], [gross(z.ausfaelle), true], [z.ausfaelle === 1 ? " Halt fiel aus" : " Halte fielen aus"]);
   satz.push(["."]);
   return { kopf, satz };

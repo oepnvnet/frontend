@@ -48,20 +48,20 @@ describe("Heute im Überblick", () => {
   it("zeigt den laufenden Kalendertag, solange der Server das Fenster nicht kennt", async () => {
     const fragen = server({ stundenMax: 0 });
     render(Ueberblick);
-    expect(await screen.findByText(/Heute waren in Deutschland bisher/)).toBeTruthy();
+    expect(await screen.findByText(/Heute waren Bus und Bahn in Deutschland bisher/)).toBeTruthy();
     const p = pivots(fragen)[0];
     expect(p.stunden).toBeUndefined();
     expect(p.von).toBe(p.bis);
     expect(p.dimensionen).toEqual(["stunde"]);
   });
 
-  it("nennt die Echtzeit nur unter „So wurde gerechnet“, nicht in der Aussage", async () => {
+  it("nennt die gemeldeten Zeiten nur unter „So wurde gerechnet“, nicht in der Aussage", async () => {
     server({ stundenMax: 0 });
     const { container } = render(Ueberblick);
-    await screen.findByText(/Heute waren in Deutschland bisher/);
+    await screen.findByText(/Heute waren Bus und Bahn in Deutschland bisher/);
     const details = container.querySelector("details");
-    expect(details?.textContent).toMatch(/Echtzeit/);
+    expect(details?.textContent).toMatch(/tatsächliche Zeit gemeldet/);
     const draussen = [...container.querySelectorAll(".links > *")].filter((e) => !e.contains(details) && e !== details);
-    expect(draussen.map((e) => e.textContent).join(" ")).not.toMatch(/Echtzeit/);
+    expect(draussen.map((e) => e.textContent).join(" ")).not.toMatch(/Echtzeit|gemeldet/);
   });
 });

@@ -27,8 +27,8 @@ describe("Aufzüge und Rolltreppen", () => {
     };
     const u = uebersicht(d);
     expect(u.kopf).toBe("Gerade stehen 124 von 2.807 Aufzügen und 72 von 994 Rolltreppen still.");
-    expect(u.satz).toBe("Ein Ausfall dauerte im Mittel 1,6 Stunden, jeder vierte länger als 4,1 Stunden. In den letzten 24 Stunden fielen 424 aus, 421 liefen wieder.");
-    expect(u.dauer.map((x) => [x.name, x.text])).toEqual([["unter einer Stunde", "28 Anlagen"], ["1 bis 3 Tage", "1 Anlage"], ["länger", "60 Anlagen"]]);
+    expect(u.satz).toBe("Die Hälfte der Ausfälle war nach 1,6 Stunden vorbei, jeder vierte dauerte länger als 4,1 Stunden. In den letzten 24 Stunden fielen 424 aus, 421 liefen wieder.");
+    expect(u.dauer.map((x) => [x.name, x.text])).toEqual([["unter einer Stunde", "28"], ["1 bis 3 Tage", "1"], ["länger", "60"]]);
     expect(u.jetzt.map((x) => [x.name, x.wert])).toEqual([["Göttingen", 2], ["Berlin Alexanderplatz", 1]]);
     expect(u.jetzt[0].href).toBe("/ort/G%C3%B6ttingen");
     expect(u.bahnhoefe[0]).toMatchObject({ text: "1.324 Ausfälle", href: "/ort/Berlin%20Hauptbahnhof" });

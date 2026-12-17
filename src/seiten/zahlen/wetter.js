@@ -50,11 +50,11 @@ export function satzWetter(w, jetzt = new Date()) {
     titel = "Wetterwarnungen änderten an der Pünktlichkeit wenig";
     vergleich = stufen.reduce((a, b) => (b.anteil < a.anteil ? b : a));
   } else {
-    titel = erste === stufen[0] ? `Schon bei ${erste.bei} wurde es unpünktlicher` : `Erst bei ${erste.bei} wurde es deutlich unpünktlicher`;
+    titel = erste === stufen[0] ? `Schon bei ${erste.bei} kamen Bus und Bahn öfter zu spät` : `Erst bei ${erste.bei} kamen Bus und Bahn deutlich öfter zu spät`;
     vergleich = erste;
   }
   const [a, b] = paar(w.basis, vergleich.anteil);
   let satz = `${zeitraum(w.von, w.bis, jetzt)} waren ohne Warnung des Wetterdienstes ${a} Prozent der Halte pünktlich, bei ${vergleich.bei} ${b}.`;
-  if (w.schlimmstes) satz += ` Am tiefsten lag die Warnung „${w.schlimmstes.name}“ mit ${zahl(w.schlimmstes.anteil, 1)} Prozent.`;
+  if (w.schlimmstes) satz += ` Am unpünktlichsten war es bei der Warnung „${w.schlimmstes.name}“: ${zahl(w.schlimmstes.anteil, 1)} Prozent.`;
   return { titel, satz };
 }

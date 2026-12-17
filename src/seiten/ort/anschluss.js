@@ -38,7 +38,7 @@ export function punkte(d) {
       const a = anteil(p.gehalten, n);
       return {
         name: kurz(p),
-        titel: `${p.von} aus ${p.herkunft} → ${p.nach} nach ${p.ziel}: ${zahl(p.gehalten)} von ${zahl(n)} Umstiegen hielten, ${zahl(p.puffer_min)} Minuten laut Plan`,
+        titel: `${p.von} aus ${p.herkunft} → ${p.nach} nach ${p.ziel}: ${zahl(p.gehalten)} von ${zahl(n)} Umstiegen klappten, ${zahl(p.puffer_min)} Minuten Zeit laut Plan`,
         minuten: p.puffer_min,
         wert: a / 10,
         n,
@@ -79,12 +79,12 @@ export function beschrifte(liste, x, y, breite, { zeichen = 7, hoehe = 16, hoech
   return lage;
 }
 
-/** Die Überschrift: wie viele von zehn Anschlüssen hielten. null, wenn es keine gab. */
+/** Die Überschrift: wie viele von zehn Umstiegen klappten. null, wenn es keine gab. */
 export function anschlussSatz(d, tagWort) {
   const { n, anteil: a } = gesamt(d);
   if (!n || a == null) return null;
   const Tag = tagWort.charAt(0).toUpperCase() + tagWort.slice(1);
-  return { vorne: `${Tag} hielten `, zahl: `${vonZehn(a)} von 10`, hinten: " Anschlüssen zwischen Zügen.", stufe: stufeVonZehn(vonZehn(a)) };
+  return { vorne: `${Tag} klappten `, zahl: `${vonZehn(a)} von 10`, hinten: " Umstiege zwischen Zügen.", stufe: stufeVonZehn(vonZehn(a)) };
 }
 
 /**
@@ -93,14 +93,14 @@ export function anschlussSatz(d, tagWort) {
  */
 export function anschlussText(d, puffer) {
   const { n } = gesamt(d);
-  const teile = [[zahl(n), true], [` Umstiege mit ${d.umstieg_min} bis ${d.fenster_min} Minuten laut Plan.`]];
+  const teile = [["Gezählt sind "], [zahl(n), true], [` Umstiege, für die der Fahrplan ${d.umstieg_min} bis ${d.fenster_min} Minuten Zeit lässt.`]];
   const w = (d.wacklig ?? []).find((p) => p.geplant + p.ausfall >= MINDESTENS);
   if (w) {
     const m = w.geplant + w.ausfall;
-    teile.push([" Am seltensten klappte "], [kurz(w), true], [` aus ${w.herkunft}: ${zahl(w.gehalten)} von ${zahl(m)}.`]);
+    teile.push([" Am seltensten klappte "], [kurz(w), true], [` aus ${w.herkunft}: ${zahl(w.gehalten)} von ${zahl(m)} Mal.`]);
   }
   if (puffer?.faelle) {
-    teile.push([" Wer hier umsteigt, plant besser "], [`${zahl(puffer.puffer)} Minuten`, true], [` ein: so spät kamen ${vonZehn(puffer.prozent)} von 10 Zügen höchstens an.`]);
+    teile.push([" Plan hier "], [`${zahl(puffer.puffer)} Minuten`, true], [` zum Umsteigen ein: so viel Verspätung hatten ${vonZehn(puffer.prozent)} von 10 Zügen höchstens.`]);
   }
   return teile;
 }

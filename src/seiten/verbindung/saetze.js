@@ -42,7 +42,7 @@ const waehlbar = (zeilen, tage) => {
  */
 export function antwortSatz(zeilen, antwort, f) {
   const tagesart = antwort.tagesart;
-  const [eins, , genitiv] = wort(tagesart);
+  const [eins, viele] = wort(tagesart);
   const nach = antwort.nach?.name ?? "";
   const tage = antwort.tage?.length ?? 0;
   if (!zeilen.length || !zeilen.some((z) => z.meist != null)) {
@@ -52,7 +52,7 @@ export function antwortSatz(zeilen, antwort, f) {
     return { art: "keine", teile: [[satz, ""]], beste: "" };
   }
   if (tage < WENIGE_TAGE) {
-    const erst = tage === 1 ? `Bisher ist erst ein ${eins} aufgezeichnet.` : `Bisher sind erst ${tage} ${genitiv} aufgezeichnet.`;
+    const erst = tage === 1 ? `Bisher gibt es erst Daten von einem ${eins}.` : `Bisher gibt es erst Daten von ${tage} ${viele}.`;
     return { art: "wenige", teile: [[`${erst} Das reicht noch nicht, um die beste Abfahrt zu nennen.`, ""]], beste: "" };
   }
   const kandidaten = waehlbar(zeilen, tage);

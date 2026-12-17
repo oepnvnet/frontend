@@ -24,7 +24,7 @@ function schreib(liste, speicher) {
     speicher.setItem(SCHLUESSEL, JSON.stringify(liste));
     return "";
   } catch {
-    return "Der Browser erlaubt hier kein Speichern, etwa im privaten Fenster.";
+    return "Dein Browser erlaubt hier kein Speichern, etwa in einem privaten Fenster.";
   }
 }
 
@@ -34,7 +34,7 @@ export const gemerkt = (f, speicher = globalThis.localStorage) => lies(speicher)
 export function merke(f, speicher = globalThis.localStorage) {
   const l = lies(speicher);
   if (l.some((s) => gleich(s, f))) return "";
-  if (l.length >= HOECHSTENS) return `Höchstens ${HOECHSTENS} Strecken lassen sich merken. Erst eine entfernen.`;
+  if (l.length >= HOECHSTENS) return `Du kannst dir höchstens ${HOECHSTENS} Strecken merken. Entfern erst eine.`;
   const { von, nach, tage, vonH, bisH } = f;
   return schreib([{ von, nach, tage, vonH, bisH }, ...l], speicher);
 }

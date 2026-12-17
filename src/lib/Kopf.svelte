@@ -7,7 +7,7 @@
   import { tag } from "./zeit.js";
 
   /**
-   * Der Kopf jeder Seite aus @oepnvnet/style: die Seiten, „Mehr“ mit den Ansichten für Fachleute und dem Quellcode, die
+   * Der Kopf jeder Seite aus @oepnvnet/style: die Seiten, „Mehr“ mit den Ansichten für Fachleute und dem Code, die
    * Suche nach Halt, Ort, Linie oder Zug, Teilen und hell oder dunkel. Die Karte steht darin, sobald ihre Seite da ist.
    */
   const gesetzt = typeof document === "undefined" ? "" : document.querySelector('meta[name="quellcode"]')?.content ?? "";
@@ -21,10 +21,10 @@
   ].filter((e) => e.bereit !== false);
   const MEHR = [
     { wert: "erkunden", name: "Erkunden", href: "/erkunden" },
-    { wert: "abfrage", name: "Abfrage", href: "/abfrage" },
+    { wert: "abfrage", name: "Eigene Frage", href: "/abfrage" },
     { wert: "lage", name: "Lage", href: "/lage" },
     { wert: "aufzuege", name: "Aufzüge", href: "/aufzuege" },
-    { wert: "quellcode", name: "Quellcode", href: quellcode, extern: true },
+    { wert: "quellcode", name: "Code ansehen", href: quellcode, extern: true },
   ];
   // Ein Ort gehört zum Überblick
   const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
@@ -45,7 +45,7 @@
       gruppen = gruppenAus(antworten.map((a) => (a.status === "fulfilled" ? a.value : null)));
       if (!gruppen.length) {
         const fehler = antworten.find((a) => a.status === "rejected");
-        hinweis = fehler ? fehler.reason.message : `Nichts gefunden zu „${text.trim()}“. Anders schreiben oder weniger Buchstaben eingeben.`;
+        hinweis = fehler ? fehler.reason.message : `Nichts gefunden zu „${text.trim()}“. Schreib es anders oder gib weniger Buchstaben ein.`;
       }
     }, 250);
   }

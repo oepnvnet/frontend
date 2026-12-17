@@ -26,14 +26,14 @@ export function linienAmHalt(v, z) {
   const genug = (l) => l.puenktlichkeit != null && (echt.get(l.linie)?.mit_echtzeit ?? (z ? 0 : MIN_ECHTZEIT)) >= MIN_ECHTZEIT;
   const zeilen = mit.map((l, i) => ({
     name: doppelt.has(kurz[i].kurz) && kurz[i].betreiber ? `${kurz[i].kurz} (${kurz[i].betreiber})` : kurz[i].kurz,
-    ...(genug(l) ? { wert: l.puenktlichkeit, text: prozent(l.puenktlichkeit), stufe: stufe(l.puenktlichkeit) } : { wert: 0, text: "kaum Echtzeit" }),
+    ...(genug(l) ? { wert: l.puenktlichkeit, text: prozent(l.puenktlichkeit), stufe: stufe(l.puenktlichkeit) } : { wert: 0, text: "zu wenig Daten" }),
     href: pfad("linie", l.linie),
   }));
   // Linien mit genug Echtzeit zuerst, in der Folge des Servers; die übrigen danach
   zeilen.sort((a, b) => (a.stufe ? 0 : 1) - (b.stufe ? 0 : 1));
   if (!zeilen.length) return { zeilen, satz: "" };
   const schlecht = mit.filter(genug).sort((a, b) => a.puenktlichkeit - b.puenktlichkeit)[0];
-  const satz = `${zeilen.length === 1 ? "Eine Linie hielt" : `${zahl(zeilen.length)} Linien hielten`} hier, Züge zuerst.` +
+  const satz = `${zeilen.length === 1 ? "Eine Linie hielt" : `${zahl(zeilen.length)} Linien hielten`} hier.` +
     (schlecht && zeilen.length > 2 && schlecht.puenktlichkeit < 90 ? ` Am wenigsten pünktlich war ${linienName(schlecht.linie).kurz} mit ${prozent(schlecht.puenktlichkeit)}.` : "");
   return { zeilen, satz };
 }

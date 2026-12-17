@@ -30,14 +30,14 @@ describe("tiefste", () => {
 describe("satzStunden", () => {
   it("nennt die schlechteste Stunde werktags und den früheren Freitag", () => {
     expect(satzStunden(linien(WOCHE), "2026-10-18", "2026-12-16", jetzt)).toEqual({
-      titel: "Werktags lief es um 16 Uhr am schlechtesten, freitags schon um 13 Uhr",
+      titel: "Werktags waren Bus und Bahn um 16 Uhr am unpünktlichsten, freitags schon um 13 Uhr",
       satz: "Vom 18. Oktober bis 16. Dezember waren montags bis donnerstags zwischen 16 und 17 Uhr nur 83 Prozent der Halte pünktlich, am Wochenende zur selben Zeit 93.",
     });
   });
 
   it("lässt den Freitag weg, wenn er nicht früher schlecht lief", () => {
     const ohne = WOCHE.map((z) => (z.wochentag === 5 && z.stunde >= 12 && z.stunde <= 15 ? { ...z, puenktlich: 95 } : z));
-    expect(satzStunden(linien(ohne), "2026-10-18", "2026-12-16", jetzt).titel).toBe("Werktags lief es um 16 Uhr am schlechtesten");
+    expect(satzStunden(linien(ohne), "2026-10-18", "2026-12-16", jetzt).titel).toBe("Werktags waren Bus und Bahn um 16 Uhr am unpünktlichsten");
   });
 
   it("schweigt, wenn eine Linie fehlt", () => {

@@ -21,21 +21,21 @@ describe("reihen", () => {
 describe("satzPrognosen", () => {
   it("nennt den kurzen und den langen Vorlauf und die Richtung der Abweichung", () => {
     expect(satzPrognosen(PROGNOSEN, "Gestern")).toEqual({
-      titel: "Fünf Minuten vorher lag die Anzeige bei 9 von 10 Halten höchstens 3 Minuten daneben",
-      satz: "Gestern, eine halbe Stunde vor der Ankunft, waren es 8 von 10. Im Mittel kamen Bus und Bahn 1 bis 2 Minuten später als angezeigt.",
+      titel: "Fünf Minuten vorher stimmte die Anzeige bei 9 von 10 Halten auf 3 Minuten genau",
+      satz: "Gestern, eine halbe Stunde vor der Ankunft, waren es 8 von 10. Im Schnitt kamen Bus und Bahn 1 bis 2 Minuten später als angezeigt.",
     });
   });
 
   it("sagt „früher“, wenn die Anzeige zu vorsichtig war, und nichts, wenn sie mal so, mal so lag", () => {
     const vorsichtig = { gesamt: PROGNOSEN.gesamt.map((s) => ({ ...s, neigung: 1.2 })) };
-    expect(satzPrognosen(vorsichtig, "Gestern").satz).toMatch(/Im Mittel kamen Bus und Bahn früher als angezeigt\.$/);
+    expect(satzPrognosen(vorsichtig, "Gestern").satz).toMatch(/Im Schnitt kamen Bus und Bahn früher als angezeigt\.$/);
     const gemischt = { gesamt: PROGNOSEN.gesamt.map((s, i) => ({ ...s, neigung: [-1, 0.2, -0.8][i] })) };
     expect(satzPrognosen(gemischt, "Gestern").satz).toBe("Gestern, eine halbe Stunde vor der Ankunft, waren es 8 von 10.");
   });
 
   it("kommt mit einem einzigen Vorlauf aus", () => {
     const eins = { gesamt: [{ ...PROGNOSEN.gesamt[2], neigung: -1 }] };
-    expect(satzPrognosen(eins, "Gestern").satz).toBe("Im Mittel kamen Bus und Bahn 1 Minute später als angezeigt.");
+    expect(satzPrognosen(eins, "Gestern").satz).toBe("Im Schnitt kamen Bus und Bahn 1 Minute später als angezeigt.");
   });
 
   it("schreibt den Vorlauf in Worten", () => {

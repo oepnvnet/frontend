@@ -70,7 +70,7 @@ describe("abfahrten", () => {
     };
     const [z] = abfahrten(d);
     expect(z).toMatchObject({ ab: "00:05", n: 2, nie: 1, puenktlich: 1, plan: 20, meist: 24, laengste: 24 });
-    expect(z.tage[0]).toMatchObject({ ist: null, mehr: null, grund: "Ein Anschluss riss." });
+    expect(z.tage[0]).toMatchObject({ ist: null, mehr: null, grund: "Ein Anschluss wurde verpasst." });
     expect(abfahrten({ abfahrten: [{ ab: "03:00", fahrten: [{ tag: "2026-12-16", soll_min: null, ist_min: null }] }] })).toEqual([]);
     expect(abfahrten(undefined)).toEqual([]);
   });

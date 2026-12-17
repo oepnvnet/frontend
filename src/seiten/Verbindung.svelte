@@ -99,7 +99,7 @@
   // Den Hinweis auf zu wenige Tage sagt die Überschrift schon
   const hinweise = (d) => (d.satz.art === "wenige" ? [] : d.antwort.hinweise ?? []);
   // Was Vorleser hören: dass gerechnet wird und dann die Antwort, nicht jede Zeile des Bildes
-  const ansage = $derived(unterwegs ? "Die Auskunft fährt die Abfahrten nach." : lauf.zustand === "fertig" ? lauf.satz.teile.map(([t]) => t).join("") : "");
+  const ansage = $derived(unterwegs ? "oepnv.net fährt die Abfahrten nach." : lauf.zustand === "fertig" ? lauf.satz.teile.map(([t]) => t).join("") : "");
 
   $effect(() => {
     document.title = gestellt(frage) ? `${frage.von} nach ${frage.nach}: wann am besten losfahren | oepnv.net` : "Wann fahre ich am besten los? | oepnv.net";
@@ -114,24 +114,24 @@
   <p class="ansage" aria-live="polite">{ansage}</p>
   <div class="antwort">
     {#if beispiel}
-      <p class="beispiel">Zum Beispiel <b>{BEISPIEL.von} → {BEISPIEL.nach}</b>, werktags von 6 bis 9 Uhr. Oben eine eigene Strecke eintragen.</p>
+      <p class="beispiel">Zum Beispiel <b>{BEISPIEL.von} → {BEISPIEL.nach}</b>, werktags von 6 bis 9 Uhr. Trag oben deine eigene Strecke ein.</p>
     {/if}
     {#if unterwegs}
       {@const t = tageStand(lauf.stand)}
       <div class="lauf-anzeige">
-        <Strecke gesamt={t.alle} fertig={t.fertig} name="Die Auskunft fährt die Abfahrten nach" onziel={() => (angekommen = true)}>
+        <Strecke gesamt={t.alle} fertig={t.fertig} name="oepnv.net fährt die Abfahrten nach" onziel={() => (angekommen = true)}>
           {#if t.alle}{t.fertig} von {t.alle} {tageWort(aktiv.tage)} nachgefahren{:else}Start und Ziel werden gesucht{/if}
         </Strecke>
       </div>
     {:else if lauf.zustand === "fehler"}
       <Leer titel={lauf.fehler.message} fehler>
-        {#snippet aktion()}<Knopf art="zweit" onclick={() => versuch++}>Erneut versuchen</Knopf>{/snippet}
+        {#snippet aktion()}<Knopf art="zweit" onclick={() => versuch++}>Noch einmal versuchen</Knopf>{/snippet}
       </Leer>
     {:else if lauf.zustand === "fertig"}
       {@const d = lauf}
       <h2>{#each d.satz.teile as [text, stufe]}{#if stufe}<span class={stufe}>{text}</span>{:else}{text}{/if}{/each}</h2>
       {#if d.satz.art === "keine"}
-        <p class="lesen">Oben eine andere Uhrzeit, andere Tage oder andere Orte wählen.</p>
+        <p class="lesen">Wähl oben eine andere Uhrzeit, andere Tage oder andere Orte.</p>
       {:else}
         {#if !beispiel}
           <div class="merken">
@@ -145,7 +145,7 @@
         </div>
         <SoGerechnet>
           <p>{grundlage(d.antwort)}</p>
-          <p>Der Server fährt jede Abfahrt im gewählten Zeitfenster an jedem dieser Tage nach, mit den echten Zeiten aller Züge und Umstiege. Pünktlich heißt höchstens 5 Minuten später am Ziel als im Fahrplan.</p>
+          <p>oepnv.net fährt jede Abfahrt in der gewählten Zeit an jedem dieser Tage nach, mit den tatsächlichen Zeiten aller Züge und Umstiege. Pünktlich heißt: höchstens 5 Minuten später am Ziel als im Fahrplan.</p>
         </SoGerechnet>
       {/if}
     {/if}

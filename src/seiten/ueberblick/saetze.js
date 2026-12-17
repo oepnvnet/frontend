@@ -11,12 +11,12 @@ export function tagLang(t, { jetzt = new Date(), mitJahr = false } = {}) {
 
 /**
  * Die Aussage über den Tag in drei Teilen, damit die Zahl ihre Farbe bekommt:
- * „Gestern waren in Deutschland | 9 von 10 | Halten pünktlich.“ `von` ist die Zahl für die zehn Punkte.
+ * „Gestern waren Bus und Bahn in Deutschland bei | 9 von 10 | Halten pünktlich.“ `von` ist die Zahl für die zehn Punkte.
  */
 export function satzTag(anteil, tagImSatz, { heute = false } = {}) {
   const von = vonZehn(anteil);
-  const vor = `${tagImSatz} waren in Deutschland${heute ? " bisher" : ""}`;
-  if (von >= 10) return { vor, zahl: "fast alle", nach: "Halte pünktlich.", stufe: "gut", von: 10 };
+  const vor = `${tagImSatz} waren Bus und Bahn in Deutschland${heute ? " bisher" : ""} bei`;
+  if (von >= 10) return { vor, zahl: "fast allen", nach: "Halten pünktlich.", stufe: "gut", von: 10 };
   if (von <= 0) return { vor, zahl: "weniger als 1 von 10", nach: "Halten pünktlich.", stufe: "schlecht", von: 0 };
   return { vor, zahl: `${von} von 10`, nach: "Halten pünktlich.", stufe: stufeVonZehn(von), von };
 }
@@ -29,9 +29,9 @@ export function satzEchtzeit(mit, halte) {
 /** Die mittlere Verspätung im Satz: { vor, fett, nach }; null, wenn sie fehlt. */
 export function satzMittel(mittel) {
   if (mittel == null || !Number.isFinite(mittel)) return null;
-  const vor = "Im Mittel kamen Bus und Bahn";
+  const vor = "Im Schnitt kamen sie";
   if (Math.abs(mittel) < 0.05) return { vor, fett: "pünktlich", nach: "an." };
-  return { vor, fett: `${zahl(Math.abs(mittel), 1)} Minuten`, nach: mittel > 0 ? "später an." : "früher an." };
+  return { vor, fett: `${zahl(Math.abs(mittel), 1)} Minuten`, nach: mittel > 0 ? "später als geplant." : "früher als geplant." };
 }
 
 // Stunden mit weniger Halten als dieser Anteil der vollsten Stunde zählen nicht für die Aussage (meist die Nacht)
@@ -55,13 +55,13 @@ export function satzVerlauf(werte, tagAnteil, { heute = false, fenster = false }
   const voll = Math.max(...werte.map((w) => w.halte));
   const zaehlt = (w) => w && w.halte >= VOLL_GENUG * voll;
   const viele = werte.filter(zaehlt);
-  if (viele.length < 3) return `${heute ? "Bisher" : "Es"} liegen Daten bis ${werte.at(-1).stunde + 1} Uhr vor`;
+  if (viele.length < 3) return `${heute ? "Bisher gibt es" : "Es gibt"} Daten bis ${werte.at(-1).stunde + 1} Uhr`;
 
   const schlechteste = viele.reduce((a, b) => (b.anteil < a.anteil ? b : a));
   const beste = viele.reduce((a, b) => (b.anteil > a.anteil ? b : a));
   if (beste.anteil - schlechteste.anteil < GLEICHMAESSIG) {
-    const wie = { gut: "gleichmäßig", zaeh: "gleichmäßig zäh", schlecht: "gleichmäßig schlecht" }[stufe(tagAnteil)];
-    return heute ? `Bisher lief es ${wie}` : fenster ? `Die letzten 24 Stunden lief es ${wie}` : `Den ganzen Tag lief es ${wie}`;
+    const wann = heute ? "Bisher" : fenster ? "In den letzten 24 Stunden" : "Den ganzen Tag";
+    return `${wann} waren Bus und Bahn jede Stunde etwa gleich pünktlich`;
   }
 
   const grenze = (tagAnteil + schlechteste.anteil) / 2;
@@ -78,9 +78,9 @@ export function satzVerlauf(werte, tagAnteil, { heute = false, fenster = false }
   const zeit = zaehler.get(eigene) === meiste ? eigene : [...zaehler].find(([, n]) => n === meiste)[0];
 
   const h = schlechteste.stunde;
-  if (stufe(schlechteste.anteil) === "gut") return `${zeit} ließ es etwas nach, um ${h} Uhr am meisten`;
-  if (stufe(schlechteste.anteil) === "zaeh") return `${zeit} wurde es zäh, um ${h} Uhr am meisten`;
-  return `${zeit} lief es schlecht, um ${h} Uhr am schlechtesten`;
+  if (stufe(schlechteste.anteil) === "gut") return `${zeit} waren Bus und Bahn etwas weniger pünktlich, um ${h} Uhr am wenigsten`;
+  if (stufe(schlechteste.anteil) === "zaeh") return `${zeit} kamen Bus und Bahn öfter zu spät, um ${h} Uhr am häufigsten`;
+  return `${zeit} kamen viele Busse und Bahnen zu spät, um ${h} Uhr die meisten`;
 }
 
 // So viele Prozentpunkte unter der Mitte der Orte muss der schlechteste liegen, damit die Aussage ihn nennt
@@ -92,25 +92,25 @@ const AUSREISSER = 5;
  */
 export function satzOrte(orte, { heute = false } = {}) {
   if (orte.length < 3) return "";
-  const verb = heute ? "liegen bisher" : "lagen";
+  const verb = heute ? "waren bisher" : "waren";
   const mehrAlsHalb = (n) => n > orte.length / 2;
   const schwelle = [95, 90, 85, 80].find((t) => mehrAlsHalb(orte.filter((o) => o.anteil > t).length));
 
   let satz;
-  if (schwelle) satz = `Die meisten großen Orte ${verb} über ${schwelle} Prozent`;
-  else if (mehrAlsHalb(orte.filter((o) => o.anteil < 80).length)) satz = `Die meisten großen Orte ${verb} unter 80 Prozent`;
-  else satz = `Die großen Orte ${verb} um 80 Prozent`;
+  if (schwelle) satz = `In den meisten großen Orten ${verb} über ${schwelle} Prozent pünktlich`;
+  else if (mehrAlsHalb(orte.filter((o) => o.anteil < 80).length)) satz = `In den meisten großen Orten ${verb} unter 80 Prozent pünktlich`;
+  else satz = `In den großen Orten ${verb} um 80 Prozent pünktlich`;
 
   const sortiert = orte.map((o) => o.anteil).sort((a, b) => a - b);
   const mitte = sortiert.length % 2 ? sortiert[(sortiert.length - 1) / 2] : (sortiert[sortiert.length / 2 - 1] + sortiert[sortiert.length / 2]) / 2;
   const schlechtester = orte.reduce((a, b) => (b.anteil < a.anteil ? b : a));
-  if (schlechtester.anteil < mitte - AUSREISSER) satz += `, ${schlechtester.name} nur bei ${zahl(schlechtester.anteil)} Prozent`;
+  if (schlechtester.anteil < mitte - AUSREISSER) satz += `, in ${schlechtester.name} nur ${zahl(schlechtester.anteil)} Prozent`;
   return satz;
 }
 
 /** Wenn der Tag keine Halte mit Echtzeit hat: { titel, text }. `beginn`: erster Tag der Aufzeichnung, wenn bekannt. */
 export function satzLeer(t, { jetzt = new Date(), beginn = null } = {}) {
-  if (t === tag(0, jetzt)) return { titel: "Für heute liegen noch keine Daten vor.", text: "" };
-  const text = beginn && t < beginn ? `Die Aufzeichnung beginnt am ${tagLang(beginn, { jetzt, mitJahr: true })}.` : "";
-  return { titel: `Für den ${tagLang(t, { jetzt })} liegen keine Daten vor.`, text };
+  if (t === tag(0, jetzt)) return { titel: "Für heute gibt es noch keine Daten.", text: "" };
+  const text = beginn && t < beginn ? `oepnv.net sammelt erst seit dem ${tagLang(beginn, { jetzt, mitJahr: true })}.` : "";
+  return { titel: `Für den ${tagLang(t, { jetzt })} gibt es keine Daten.`, text };
 }

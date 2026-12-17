@@ -24,7 +24,7 @@ it("zeigt das Vorschaubild der Ansicht und kopiert ihre saubere Adresse", async 
   verzeichnis({ teilen_text_max: 140 });
   geh("/ort/K%C3%B6ln?tag=2026-12-01&stunde=8");
   render(Teilen);
-  await fireEvent.click(screen.getByRole("button", { name: "Ansicht teilen" }));
+  await fireEvent.click(screen.getByRole("button", { name: "Seite teilen" }));
   expect(screen.getByRole("img").getAttribute("src")).toBe("/vorschau/ort/K%C3%B6ln.png?tag=2026-12-01");
   // Ohne vorschau_text vom Server gibt es kein Feld für eigenen Text
   expect(screen.queryByLabelText("Eigener Text im Bild")).toBeNull();
@@ -40,7 +40,7 @@ it("nimmt eigenen Text in Adresse und Bild, wenn der Server ihn kennt", async ()
   verzeichnis({ teilen_text_max: 140, vorschau_text: true });
   geh("/");
   render(Teilen);
-  await fireEvent.click(screen.getByRole("button", { name: "Ansicht teilen" }));
+  await fireEvent.click(screen.getByRole("button", { name: "Seite teilen" }));
   await vi.runAllTimersAsync();
   const feld = await screen.findByLabelText("Eigener Text im Bild");
   await fireEvent.input(feld, { target: { value: "Schon wieder" } });
@@ -56,7 +56,7 @@ it("zeigt die Adresse zum Kopieren, wenn der Browser die Zwischenablage sperrt",
   verzeichnis({});
   geh("/zahlen?tag=2026-12-01");
   render(Teilen);
-  await fireEvent.click(screen.getByRole("button", { name: "Ansicht teilen" }));
+  await fireEvent.click(screen.getByRole("button", { name: "Seite teilen" }));
   await fireEvent.click(screen.getByRole("button", { name: "Link kopieren" }));
   expect(screen.getByLabelText("Adresse").value).toBe(location.origin + "/zahlen?tag=2026-12-01");
 });

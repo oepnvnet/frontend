@@ -112,10 +112,10 @@ export function verkehrAus(auswahl) {
 /** Die Kennzahlen in Worten, die ein Mensch ohne Fachsprache versteht. */
 export const KENNZAHL_NAMEN = {
   puenktlichkeit: "Pünktlichkeit",
-  mittel: "Verspätung im Mittel",
-  p90: "Verspätung bei 9 von 10",
+  mittel: "Verspätung im Schnitt",
+  p90: "Höchste Verspätung bei 9 von 10",
   ausfall: "Ausfälle",
-  echtzeitanteil: "Anteil mit Echtzeit",
+  echtzeitanteil: "Anteil mit gemeldeter Zeit",
   halte: "Zahl der Halte",
 };
 

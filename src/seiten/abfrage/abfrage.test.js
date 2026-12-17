@@ -18,7 +18,7 @@ describe("Abfrage", () => {
 
   it("schreibt die Antwort als CSV für Tabellenprogramme", () => {
     const zeilen = alsCsv(ANTWORT).split("\r\n");
-    expect(zeilen[0]).toBe('﻿"Gattung";"Pünktlichkeit (%)";"Halte";"mit Echtzeit";"wenig Daten"');
+    expect(zeilen[0]).toBe('﻿"Gattung";"Pünktlichkeit (%)";"Halte";"mit gemeldeter Zeit";"wenige Halte"');
     expect(zeilen[1]).toBe('"Bus";91,6;13820765;10962158;nein');
     expect(zeilen[2]).toBe('"IC ""Rhein""";63,3;120;110;ja');
     expect(alsCsv({ ...ANTWORT, dimensionen: [], zellen: [] }).split("\r\n")[1]).toBe("91,4;16440237;13451542;nein");

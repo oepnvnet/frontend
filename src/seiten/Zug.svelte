@@ -20,7 +20,7 @@
   <Laden {frage} zeilen={4}>
     {#snippet children(z)}
       {#if z.leer}
-        <Leer titel="Für {name} gibt es in den letzten vier Wochen keine Halte mit Echtzeit.">Den Zug über die Suche oben wählen, so wie er dort steht.</Leer>
+        <Leer titel="Für {name} wurden in den letzten vier Wochen keine tatsächlichen Zeiten gemeldet.">Such den Zug oben und wähl ihn aus der Liste.</Leer>
       {:else}
         <div class="lauf">
           <h1>{z.kopf.vorne}<span class={z.kopf.stufe}>{z.kopf.zahl}</span>{z.kopf.hinten}</h1>

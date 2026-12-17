@@ -29,14 +29,14 @@ export function zugAuswerten(d, name) {
   if (!d?.halte || anteil == null) return { leer: true };
   const n = vonZehn(anteil);
   const tage = (d.verlauf ?? []).filter((v) => v.kennzahl != null && v.mit_echtzeit > 0);
-  const satz = [[`An ${zahl(tage.length)} Tagen gefahren`]];
+  const satz = [[`Er fuhr an ${zahl(tage.length)} Tagen`]];
   const mittel = kachel(d, "mittel"), ausfall = kachel(d, "ausfall");
-  if (mittel != null) satz.push([", im Mittel "], [`${zahl(mittel, 1)} Minuten`, true], [" später"]);
+  if (mittel != null) satz.push([" und kam im Schnitt "], [`${zahl(mittel, 1)} Minuten`, true], [" später als geplant"]);
   satz.push(["."]);
-  if (ausfall >= 0.5) satz.push([" "], [prozent(ausfall, 1), true], [" der Halte fielen aus."]);
+  if (ausfall >= 0.5) satz.push([" Bei "], [prozent(ausfall, 1), true], [" der Halte fiel er aus."]);
   const schlechtester = tage.length > 1 ? tage.reduce((a, b) => (b.kennzahl < a.kennzahl ? b : a)) : null;
   if (schlechtester && schlechtester.kennzahl < anteil - 10) {
-    satz.push([" Am schlechtesten am "], [kurz(schlechtester.wert.slice(0, 10)), true], [` mit ${prozent(schlechtester.kennzahl)} pünktlich.`]);
+    satz.push([" Am unpünktlichsten war er am "], [kurz(schlechtester.wert.slice(0, 10)), true], [`: nur ${prozent(schlechtester.kennzahl)} der Halte pünktlich.`]);
   }
   const halte = (d.listen?.find((l) => l.dimension === "bahnhof")?.eintraege ?? [])
     // Ein einzelner Zug hält an einem Halt höchstens einmal am Tag: „wenig Daten“ (unter 200 Halten) gilt hier immer
@@ -55,7 +55,7 @@ export function zugAuswerten(d, name) {
   }
   return {
     leer: false,
-    kopf: { vorne: `${name}: in den letzten vier Wochen waren `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
+    kopf: { vorne: `${name} war in den letzten vier Wochen bei `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
     satz, halte, richtung, tage: tage.length, reihe,
   };
 }
