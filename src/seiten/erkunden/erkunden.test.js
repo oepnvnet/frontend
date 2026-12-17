@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gleisPasst, gleisSatz, kartenOrte, kopfsatz, nebensatz } from "./erkunden.js";
+import { gleisPasst, gleisSatz, kartenLegende, kartenOrte, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertZiel } from "./erkunden.js";
 
 // Aus POST /erkunden/abfrage, ICE vom 10. bis 16.12.2026, gekürzt
 const ICE = { halte: 44150, kacheln: [{ kennzahl: "puenktlichkeit", wert: 66.7 }, { kennzahl: "mittel", wert: 8.5 }, { kennzahl: "ausfall", wert: 2.2 }, { kennzahl: "halte", wert: 44150 }, { kennzahl: "echtzeitanteil", wert: 98.7 }] };
@@ -38,5 +38,54 @@ describe("Erkunden", () => {
     expect(gleisSatz(g)).toBe("3,0 % der Züge hielten an einem anderen Gleis als geplant, am häufigsten in Mühldorf (Oberbay) mit 81 %.");
     expect(gleisSatz(g, "Köln Hbf")).toBe("3,0 % der Züge in Köln Hbf hielten an einem anderen Gleis als geplant.");
     expect(gleisSatz({ gefunden: false })).toBe("");
+  });
+});
+
+describe("Erkunden: Verlauf, Listen, Karte", () => {
+  const P = String.fromCharCode(160) + "%";
+
+  it("zeichnet ab zwei Tagen je Tag eine Säule, Tage mit wenig Daten blass", () => {
+    const d = { verlauf_stufe: "tag", verlauf: [{ wert: "2026-12-14", kennzahl: 91, halte: 10, wenig_daten: false }, { wert: "2026-12-15", kennzahl: 4.25, halte: 3, wenig_daten: true }] };
+    expect(tageVerlauf(d, "mittel")).toEqual([
+      { zeit: "2026-12-14", wert: 91, text: "91,0 min", blass: false },
+      { zeit: "2026-12-15", wert: 4.25, text: "4,3 min", blass: true },
+    ]);
+    expect(tageVerlauf(d, "halte").map((t) => t.wert)).toEqual([10, 3]);
+    expect(tageVerlauf({ verlauf_stufe: "stunde", verlauf: d.verlauf }, "mittel")).toEqual([]);
+  });
+
+  it("führt jeden Wert einer Liste weiter: Orte, Linien, Züge auf ihre Seite, anderes nach Erkunden", () => {
+    expect(wertZiel("bahnhof", "Köln Hbf")).toBe("/ort/K%C3%B6ln%20Hbf");
+    expect(wertZiel("linie", "RE5 · National Express")).toBe("/linie/RE5%20%C2%B7%20National%20Express");
+    expect(wertZiel("gattung", "ICE", { von: "2026-12-10", bis: "2026-12-16", bundesland: "Hessen" })).toBe("/erkunden?von=2026-12-10&bis=2026-12-16&bundesland=Hessen&gattung=ICE");
+  });
+
+  it("ordnet feste Stufen in ihrer Folge und lässt sonst Werte mit wenig Daten weg", () => {
+    const wochentag = { schluessel: "wochentag", werte: "stufen", stufen: ["Montag", "Dienstag", "Mittwoch"] };
+    const l = { eintraege: [{ wert: "Mittwoch", kennzahl: 80, halte: 9 }, { wert: "Montag", kennzahl: 95, halte: 9, wenig_daten: true }] };
+    const a = listenZeilen(l, wochentag, "puenktlichkeit");
+    expect(a.zeilen.map((z) => [z.name, z.text, z.stufe])).toEqual([["Montag", `95,0${P}`, "gut"], ["Mittwoch", `80,0${P}`, "schlecht"]]);
+    expect(a.bis).toBe(100);
+    const linie = { schluessel: "linie", werte: "liste" };
+    const b = listenZeilen({ eintraege: [{ wert: "RE1", kennzahl: 6.1, halte: 900 }, { wert: "RE2", kennzahl: 9, halte: 4, wenig_daten: true }] }, linie, "mittel");
+    expect(b.zeilen.map((z) => [z.name, z.text, z.stufe])).toEqual([["RE1", "6,1 min", undefined]]);
+    expect(b.ohne).toBe(1);
+    expect(listenFrage(linie, { liste_max: 200 })).toEqual({ dimension: "linie", anzahl: 200, reihenfolge: "schlechteste", suche: "" });
+    expect(listenFrage(wochentag, {}).reihenfolge).toBe("meiste");
+  });
+
+  it("schreibt eine Liste als CSV mit Kopf, Semikolon und deutschem Komma", () => {
+    const csv = listenCsv({ eintraege: [{ wert: 'Bus "A"', kennzahl: 91.5, halte: 10, mit_echtzeit: 9 }] }, "Linie", "Pünktlichkeit (%)");
+    expect(csv).toBe('﻿"Linie";"Pünktlichkeit (%)";"Halte";"Halte mit Echtzeit"\r\n"Bus ""A""";"91,5";"10";"9"');
+  });
+
+  it("färbt die Karte bei anderen Kennzahlen nach Vierteln, kleine Verspätung ist gut", () => {
+    const b = (name, kennzahl, lon) => ({ name, kennzahl, halte: 100, lat: 51, lon });
+    const antwort = { bahnhoefe: [b("A", 1, 7), b("B", 2, 8), b("C", 3, 9), b("D", 4, 10), b("E", 9, 11)] };
+    const orte = kartenOrte(antwort, 80, "mittel");
+    expect(orte.map((o) => [o.name, o.stufe, o.text])).toEqual([["A", "gut", "1,0 min"], ["B", "gut", "2,0 min"], ["C", "zaeh", "3,0 min"], ["D", "schlecht", "4,0 min"], ["E", "schlecht", "9,0 min"]]);
+    expect(kartenOrte(antwort, 80, "puenktlichkeit")[0].stufe).toBeUndefined();
+    expect(kartenLegende("mittel", { kennzahlen: [{ schluessel: "mittel", name: "Mittlere Verspätung" }] })[0].text).toBe("Mittlere Verspätung: bestes Viertel");
+    expect(kartenLegende("puenktlichkeit")).toBeNull();
   });
 });

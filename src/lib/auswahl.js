@@ -19,7 +19,7 @@ export const JE_HOECHSTENS = 3;
 const TAG = /^\d{4}-\d{2}-\d{2}$/;
 const SCHLUESSEL = /^[a-z][a-z0-9_]*$/;
 // Parameter, die keine Bedingung sind
-const EIGENE = new Set(["von", "bis", "tag", "kennzahl", "toleranz", "je", "zeit", "verkehr", "wissen", "stunde", "halt", "nach", "tage", "ab"]);
+const EIGENE = new Set(["von", "bis", "tag", "kennzahl", "toleranz", "je", "liste", "zeit", "verkehr", "wissen", "stunde", "halt", "nach", "tage", "ab"]);
 
 /**
  * Liest die Auswahl aus der Frage der Adresse. dimensionen: die Schlüssel, die der Server kennt (Verzeichnis);

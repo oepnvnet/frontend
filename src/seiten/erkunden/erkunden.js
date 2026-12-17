@@ -1,6 +1,8 @@
 // Erkunden: was die Seite aus den Antworten von /erkunden/abfrage, /erkunden/karte und /muster/gleiswechsel sagt.
 
 import { prozent, stufe } from "@oepnvnet/style";
+import { mitWert } from "../../lib/auswahl.js";
+import { pfad } from "../../lib/weg.svelte.js";
 import { gross, zahl } from "../../lib/zeit.js";
 
 const wert = (d, k) => d?.kacheln?.find((x) => x.kennzahl === k)?.wert ?? null;
@@ -46,18 +48,104 @@ const IN_DEUTSCHLAND = (b) => b.lon >= 5.8 && b.lon <= 15.1 && b.lat >= 47.2 && 
 /** So viele Bahnhöfe zeigt die Karte, die mit den meisten Halten zuerst. */
 export const KARTE_ANZAHL = 80;
 
+/** Ein Wert der Kennzahl, wie er dasteht: „91,2 %“, „4,3 min“, „12.345“. */
+export function wertText(kennzahl, w) {
+  if (w == null) return "–";
+  if (kennzahl === "halte") return gross(w);
+  if (kennzahl === "mittel" || kennzahl === "p90") return `${zahl(w, 1)} min`;
+  return prozent(w, 1);
+}
+
+/** Ob höhere Werte besser sind; aus dem Verzeichnis, sonst nach dem Schlüssel. */
+const hoeherBesser = (k, vz) => vz?.kennzahlen?.find((x) => x.schluessel === k)?.hoeher_besser ?? !["mittel", "p90", "ausfall"].includes(k);
+
 /**
  * Die Bahnhöfe von /erkunden/karte für die Deutschlandkarte; die zehn größten tragen ihren Namen. Trägt ein Name
  * mehrere Stationen (etwa zweimal „Pasing“), bleibt die mit den meisten Halten; ein Klick wählt ohnehin den Namen.
+ * Für eine andere Kennzahl als die Pünktlichkeit trägt jeder Ort seine Stufe nach Vierteln: das beste Viertel gut,
+ * das schlechteste schlecht, die Mitte dazwischen; `legende` sagt das unter der Karte. Ohne Kennzahl: wie bisher.
  */
-export function kartenOrte(antwort, anzahl = KARTE_ANZAHL) {
+export function kartenOrte(antwort, anzahl = KARTE_ANZAHL, kennzahl = "puenktlichkeit", vz = null) {
   const gesehen = new Set();
-  return (antwort?.bahnhoefe ?? [])
+  const orte = (antwort?.bahnhoefe ?? [])
     .filter((b) => b.kennzahl != null && Number.isFinite(b.lat) && Number.isFinite(b.lon) && IN_DEUTSCHLAND(b))
     .sort((a, b) => b.halte - a.halte)
     .filter((b) => !gesehen.has(b.name) && gesehen.add(b.name))
     .slice(0, anzahl)
     .map((b, i) => ({ name: b.name, lon: b.lon, lat: b.lat, anteil: b.kennzahl, gewicht: i < 10 ? 3 : i < 25 ? 2 : 1, rang: b.halte }));
+  if (kennzahl === "puenktlichkeit") return orte;
+  const besser = hoeherBesser(kennzahl, vz);
+  const werte = orte.map((o) => o.anteil).sort((a, b) => a - b);
+  const viertel = (q) => werte[Math.min(werte.length - 1, Math.floor(q * (werte.length - 1)))];
+  const [unten, oben] = [viertel(0.25), viertel(0.75)];
+  return orte.map((o) => {
+    const gut = besser ? o.anteil >= oben : o.anteil <= unten;
+    const schlecht = besser ? o.anteil <= unten : o.anteil >= oben;
+    return { ...o, stufe: gut && !schlecht ? "gut" : schlecht && !gut ? "schlecht" : "zaeh", text: wertText(kennzahl, o.anteil) };
+  });
+}
+
+/** Was die Farben der Karte bei einer anderen Kennzahl heißen; null für die Pünktlichkeit (die Karte sagt es selbst). */
+export function kartenLegende(kennzahl, vz = null) {
+  if (kennzahl === "puenktlichkeit") return null;
+  const name = vz?.kennzahlen?.find((x) => x.schluessel === kennzahl)?.name ?? kennzahl;
+  return [{ stufe: "gut", text: `${name}: bestes Viertel` }, { stufe: "zaeh", text: "Mitte" }, { stufe: "schlecht", text: "schlechtestes Viertel" }];
+}
+
+/**
+ * Die Tage des Verlaufs für den Baustein Verlauf: [{ zeit, wert, text, blass }]; leer bei weniger als zwei Tagen.
+ * Pünktlichkeit als Anteil (gefärbt), andere Kennzahlen als Wert. Tage mit wenig Daten sind blass.
+ */
+export function tageVerlauf(d, kennzahl) {
+  if (d?.verlauf_stufe !== "tag") return [];
+  const tage = (d.verlauf ?? []).map((v) => ({
+    zeit: String(v.wert).slice(0, 10),
+    wert: kennzahl === "halte" ? v.halte : v.kennzahl,
+    text: wertText(kennzahl, kennzahl === "halte" ? v.halte : v.kennzahl),
+    blass: !!v.wenig_daten,
+  }));
+  return tage.length >= 2 ? tage : [];
+}
+
+/** Die Seite, zu der ein Wert einer Dimension führt: Halt und Ort, Linie, Zug auf ihre Seite, sonst Erkunden mit ihm. */
+export function wertZiel(dimension, wert, frage = {}) {
+  if (dimension === "bahnhof" || dimension === "gemeinde") return pfad("ort", wert);
+  if (dimension === "linie") return pfad("linie", wert);
+  if (dimension === "zugnummer") return pfad("zug", wert);
+  return pfad("erkunden", { ...frage, ...mitWert(frage, dimension, "ist", wert) });
+}
+
+/** Die Frage nach einer Liste: Dimensionen mit festen Stufen ganz und in ihrer Folge, andere die schlechtesten. */
+export function listenFrage(dim, vz) {
+  const stufen = dim?.werte === "stufen";
+  return { dimension: dim.schluessel, anzahl: vz?.liste_max ?? 200, reihenfolge: stufen ? "meiste" : "schlechteste", suche: "" };
+}
+
+/**
+ * Die Zeilen einer Liste aus /erkunden/abfrage für die Balkenliste: { zeilen, ordnung, ohne }. Dimensionen mit festen
+ * Stufen (Wochentag, Gattung) stehen in ihrer Folge, andere vom schlechtesten Wert an. Werte mit wenig Daten fehlen
+ * (ohne: wie viele), außer bei festen Stufen. Jede Zeile führt weiter (wertZiel).
+ */
+export function listenZeilen(liste, dim, kennzahl, frage = {}) {
+  const stufen = dim?.werte === "stufen" ? dim.stufen ?? [] : null;
+  let eintraege = liste?.eintraege ?? [];
+  const ohne = stufen ? 0 : eintraege.filter((e) => e.wenig_daten || e.kennzahl == null).length;
+  if (!stufen) eintraege = eintraege.filter((e) => !e.wenig_daten && e.kennzahl != null);
+  else eintraege = [...eintraege].sort((a, b) => stufen.indexOf(a.wert) - stufen.indexOf(b.wert));
+  const zeilen = eintraege.map((e) => {
+    const w = kennzahl === "halte" ? e.halte : e.kennzahl;
+    return { name: e.wert, wert: w ?? 0, text: wertText(kennzahl, w), stufe: kennzahl === "puenktlichkeit" && w != null ? stufe(w) : undefined, href: wertZiel(dim.schluessel, e.wert, frage) };
+  });
+  return { zeilen, ordnung: "gegeben", ohne, bis: ["puenktlichkeit", "ausfall", "echtzeitanteil"].includes(kennzahl) ? 100 : null };
+}
+
+/** Eine Liste als CSV (Semikolon, für Tabellenprogramme mit deutscher Einstellung), mit Kopfzeile. */
+export function listenCsv(liste, dimName, kennzahlName) {
+  const feld = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const zeilen = [[dimName, kennzahlName, "Halte", "Halte mit Echtzeit"],
+    ...(liste?.eintraege ?? []).map((e) => [e.wert, e.kennzahl == null ? "" : String(e.kennzahl).replace(".", ","), e.halte, e.mit_echtzeit])];
+  // Die Markierung vorn (BOM) lässt Tabellenprogramme Umlaute richtig lesen
+  return "\ufeff" + zeilen.map((z) => z.map(feld).join(";")).join("\r\n");
 }
 
 /**

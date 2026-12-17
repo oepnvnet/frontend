@@ -1,5 +1,5 @@
 <script>
-  import { Deutschlandkarte, Hinweis, Tagesverlauf } from "@oepnvnet/style";
+  import { Balkenliste, Deutschlandkarte, Hinweis, Knopf, Liste, Tagesverlauf, Verlauf } from "@oepnvnet/style";
   import Auswahl from "../../lib/Auswahl.svelte";
   import Laden from "../../lib/Laden.svelte";
   import { einTag, leseAuswahl, mitWert, serverAuswahl } from "../../lib/auswahl.js";
@@ -7,7 +7,7 @@
   import { setze, weg } from "../../lib/weg.svelte.js";
   import { fenster } from "../../lib/zeit.js";
   import { stunden } from "../ort/kopf.js";
-  import { gleisPasst, gleisSatz, kartenOrte, kopfsatz, nebensatz } from "./erkunden.js";
+  import { gleisPasst, gleisSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.js";
 
   /**
    * Erkunden mit geladenem Verzeichnis (vz): zuerst die Antwort, darunter die Auswahl in einer Zeile, dann der Verlauf,
@@ -26,10 +26,35 @@
     const bahnhof = a.bedingungen.find((b) => b.dimension === "bahnhof" && b.operator === "ist" && b.werte.length === 1)?.werte[0] ?? "";
     const [d, karte, gleis] = await Promise.all([
       lies("/erkunden/abfrage", { ...basis, kennzahl: a.kennzahl, verlauf: true, kacheln: KACHELN, listen: [] }),
-      a.kennzahl === "puenktlichkeit" ? lies("/erkunden/karte", { ...basis, kennzahl: a.kennzahl }).catch(() => null) : null,
+      a.kennzahl !== "halte" ? lies("/erkunden/karte", { ...basis, kennzahl: a.kennzahl }).catch(() => null) : null,
       gleisPasst(a.bedingungen) ? lies("/muster/gleiswechsel", { von: basis.von, bis: basis.bis, bahnhof }).catch(() => null) : null,
     ]);
-    return { a, d, orte: kartenOrte(karte), gleis: gleisSatz(gleis, bahnhof) };
+    return { a, d, orte: kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz), gleis: gleisSatz(gleis, bahnhof) };
+  }
+
+  // Die Liste je Wert einer Dimension, in der Adresse als liste= (Vorgabe Gattung); eine eigene Frage, damit der
+  // Wechsel der Dimension nur sie neu lädt
+  const listenDim = $derived(vz.dimensionen.find((d) => d.schluessel === (vz.listen.includes(weg.frage.liste) ? weg.frage.liste : "gattung")) ?? vz.dimensionen[0]);
+  const kennzahlName = (k) => vz.kennzahlen.find((x) => x.schluessel === k)?.name ?? k;
+  const frageListe = $derived.by(() => {
+    const a = auswahl, dim = listenDim, f = weg.frage;
+    return async () => {
+      const mitFenster = !a.von && (await fenster({}, holeEinmal));
+      const lies = a.von ? holeEinmal : hole;
+      const d = await lies("/erkunden/abfrage", { ...serverAuswahl(a, mitFenster), kennzahl: a.kennzahl, verlauf: false, kacheln: [], listen: [listenFrage(dim, vz)] });
+      const liste = d.listen?.find((l) => l.dimension === dim.schluessel);
+      return { dim, liste, ...listenZeilen(liste, dim, a.kennzahl, f) };
+    };
+  });
+
+  function ladeCsv(l) {
+    const datei = `oepnv-${l.dim.schluessel}-${auswahl.von || "heute"}${auswahl.bis && auswahl.bis !== auswahl.von ? "-" + auswahl.bis : ""}.csv`;
+    const k = vz.kennzahlen.find((x) => x.schluessel === auswahl.kennzahl);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([listenCsv(l.liste, l.dim.name, k?.einheit ? `${k.name} (${k.einheit})` : kennzahlName(auswahl.kennzahl))], { type: "text/csv;charset=utf-8" }));
+    a.download = datei;
+    a.click();
+    URL.revokeObjectURL(a.href);
   }
 
   // Eine Frage je Auswahl; beide Teile der Seite bekommen dieselbe Antwort
@@ -75,14 +100,44 @@
           <Tagesverlauf werte={werte.map((w) => (w.leer ? null : { anteil: w.anteil }))} />
         {/if}
 
+        {#if kopf && tageVerlauf(d, a.kennzahl).length}
+          <h2>Tag für Tag</h2>
+          <Verlauf werte={tageVerlauf(d, a.kennzahl)} art={a.kennzahl === "puenktlichkeit" ? "anteil" : "wert"}
+            format={a.kennzahl === "puenktlichkeit" ? undefined : (w) => wertText(a.kennzahl, w)}
+            onwahl={(t) => setze({ von: t.zeit, bis: t.zeit })} />
+        {/if}
+
         {#if gleis}
           <h2>Gleiswechsel</h2>
           <p class="lesen">{gleis}</p>
         {/if}
+
+        {#if kopf}
+          <div class="liste">
+            <h2>Je {listenDim.name}</h2>
+            <div class="listenwahl">
+              <Liste name="Aufteilen nach" optionen={vz.listen.map((k) => ({ wert: k, name: vz.dimensionen.find((x) => x.schluessel === k)?.name ?? k }))}
+                wert={listenDim.schluessel} onwahl={(w) => setze({ liste: w })} />
+            </div>
+            <Laden frage={frageListe} zeilen={6}>
+              {#snippet children(l)}
+                {#if l.zeilen.length}
+                  <Balkenliste zeilen={l.zeilen} ordnung={l.ordnung} bis={l.bis} menge="Werte" anzahl={10} />
+                {:else}
+                  <p class="lesen">Keine Werte mit genug Halten in dieser Auswahl.</p>
+                {/if}
+                <p class="klein">
+                  {#if l.ohne}Ohne {l.ohne} mit weniger als {vz.mindestfahrten} Halten mit Echtzeit.{" "}{/if}
+                  <Knopf art="text" onclick={() => ladeCsv(l)}>Als CSV laden</Knopf>
+                </p>
+              {/snippet}
+            </Laden>
+          </div>
+        {/if}
       </div>
       {#if karte}
         <div class="karte">
-          <Deutschlandkarte {orte} onwahl={(o) => setze(mitWert(weg.frage, "bahnhof", "ist", o.name))} />
+          <Deutschlandkarte {orte} legende={kartenLegende(a.kennzahl, vz)} onwahl={(o) => setze(mitWert(weg.frage, "bahnhof", "ist", o.name))} />
         </div>
       {/if}
     </div>
@@ -96,6 +151,9 @@
   .erkunden { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--a-8); align-items: start; }
   .erkunden.ohneKarte { grid-template-columns: minmax(0, 1fr); }
   .lauf :global(h2) { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+  .liste { display: grid; gap: var(--a-4); }
+  .listenwahl { max-width: 320px; }
+  .klein { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a-3); margin-left: -6px; font-size: var(--t-klein); color: var(--tinte-2); }
   @media (max-width: 860px) {
     .erkunden { grid-template-columns: minmax(0, 1fr); gap: var(--a-7); }
   }

@@ -9,7 +9,7 @@
 //   /linie/RE5 · National Express   eine Linie, wie der Server sie nennt (Dimension linie)
 //   /aufzuege         Aufzüge und Rolltreppen in ganz Deutschland, gerade jetzt
 //   /lage             Lage zu einer Zeit     ?tag= &zeit= &verkehr= &wissen=
-//   /erkunden         Erkunden               ?von= &bis= &kennzahl= &toleranz= &<dimension>= &nicht_<dimension>=
+//   /erkunden         Erkunden               ?von= &bis= &kennzahl= &toleranz= &liste= &<dimension>= &nicht_<dimension>=
 //   /abfrage          Abfrage                wie Erkunden, dazu &je=
 //
 // Werte stehen als lesbare Wörter hinter dem Fragezeichen. Vorgaben fallen heraus, damit die schlichte Seite eine
@@ -27,12 +27,12 @@ const SEITEN = {
 export const VORGABEN = {
   verbindung: { tage: "werktag", ab: "6", bis: "9" },
   lage: { verkehr: "zug,sbahn,stadtbahn,bus", wissen: "ist" },
-  erkunden: { kennzahl: "puenktlichkeit", toleranz: "5" },
+  erkunden: { kennzahl: "puenktlichkeit", toleranz: "5", liste: "gattung" },
   abfrage: { kennzahl: "puenktlichkeit", toleranz: "5" },
 };
 
 // Feste Reihenfolge; Bedingungen (Dimensionen) folgen danach nach dem Alphabet, ihre Ausschlüsse zuletzt
-const ORDNUNG = ["von", "nach", "tag", "bis", "ab", "zeit", "tage", "stunde", "halt", "kennzahl", "toleranz", "je", "verkehr", "wissen"];
+const ORDNUNG = ["von", "nach", "tag", "bis", "ab", "zeit", "tage", "stunde", "halt", "kennzahl", "toleranz", "je", "liste", "verkehr", "wissen"];
 const rang = (k) => {
   const i = ORDNUNG.indexOf(k);
   return i >= 0 ? [0, i, k] : [k.startsWith("nicht_") ? 2 : 1, 0, k];
