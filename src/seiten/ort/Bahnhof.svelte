@@ -24,7 +24,8 @@
       {#if z.satz}
         <h2>{z.satz}</h2>
         <Bahnsteige zeilen={z.zeilen} />
-        <p class="feed"><Verweis href={feedAdresse(halt)} target="_blank" rel="noopener">Störungen abonnieren (Feed)</Verweis>{" "}<Verweis href="/aufzuege">Aufzüge in ganz Deutschland</Verweis></p>
+        <!-- Den Feed finden Feedreader über den Verweis im Kopf der Seite; sichtbar steht nur, was jeder brauchen kann -->
+        <p class="feed"><Verweis href="/aufzuege">Aufzüge in ganz Deutschland</Verweis></p>
       {/if}
     {/snippet}
   </Laden>
