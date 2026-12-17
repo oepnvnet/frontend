@@ -12,6 +12,5 @@
 </script>
 
 <div class="stundenwahl">
-  <!-- ab: Tagesverlauf beschriftet bisher immer ab 0 Uhr (style needs in oepnvnet/agents) -->
   <Tagesverlauf werte={saeulen} wahlbar {gewaehlt} {onwahl} ab={werte[0]?.stunde ?? 0} />
 </div>

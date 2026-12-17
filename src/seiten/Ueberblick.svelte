@@ -89,7 +89,6 @@
 
           {#if d.verlauf.length}
             {#if verlauf}<h2>{verlauf}</h2>{/if}
-            <!-- ab: die Stunde der ersten Säule; Tagesverlauf beschriftet bisher immer ab 0 Uhr (style needs in oepnvnet/agents) -->
             <Tagesverlauf werte={d.verlauf} ab={d.fenster ? d.verlauf[0].stunde : 0} />
           {/if}
 

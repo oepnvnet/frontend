@@ -1,7 +1,7 @@
 <script>
   import { Datumswahl, Wahl } from "@oepnvnet/style";
   import { setze, weg } from "./weg.svelte.js";
-  import { gewaehlterTag, tag, tagGewaehlt } from "./zeit.js";
+  import { BEGINN, gewaehlterTag, tag, tagGewaehlt } from "./zeit.js";
 
   /**
    * Wählt den Tag, um den es auf der Seite geht: gestern, heute (die letzten 24 Stunden) oder ein Datum aus dem
@@ -24,7 +24,7 @@
 <div class="wahlzeile tagwahl">
   <Wahl optionen={OPTIONEN} wert={art} name="Tag" onwahl={waehle} />
   <div class="datum">
-    <Datumswahl name="" wert={art === "datum" ? gewaehlt : ""} max={tag(0)} platzhalter="Anderer Tag" onwahl={nimmDatum} />
+    <Datumswahl name="" wert={art === "datum" ? gewaehlt : ""} min={BEGINN} max={tag(0)} platzhalter="Anderer Tag" onwahl={nimmDatum} />
   </div>
 </div>
 

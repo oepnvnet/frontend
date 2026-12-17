@@ -10,6 +10,9 @@ export function tag(versatz = 0, jetzt = new Date()) {
 
 const istTag = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "") && !Number.isNaN(Date.parse(s));
 
+/** Der erste Tag der Aufzeichnung: früher gibt es keine Daten. */
+export const BEGINN = "2026-10-06";
+
 /** So viele Stunden umfasst „Heute“, wenn der Server sie kennt. */
 export const FENSTER = 24;
 

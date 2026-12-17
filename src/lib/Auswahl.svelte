@@ -1,9 +1,9 @@
 <script>
-  import { Datumswahl, Fenster, Hinweis, Knopf, Liste, Schalter, Suche, Wahl } from "@oepnvnet/style";
+  import { Datumswahl, Fenster, Knopf, Liste, Schalter, Suche, Wahl } from "@oepnvnet/style";
   import { gewaehltText, KENNZAHL_NAMEN, verkehrAus, mitWert, ohneWert, parameter, TOLERANZEN, zeitraeume, zeitraumArt, zeitraumName } from "./auswahl.js";
   import { hole } from "./daten.js";
   import { setze, weg } from "./weg.svelte.js";
-  import { tag } from "./zeit.js";
+  import { BEGINN, tag } from "./zeit.js";
 
   /**
    * Die Auswahl über Erkunden und Abfrage in einer Zeile: eine Suche nach Halt, Ort oder Linie, der Zeitraum und
@@ -84,7 +84,7 @@
 
 <div class="auswahl">
   <div class="zeile">
-    <div class="suche"><Suche bind:wert={text} platzhalter="Ort, Linie oder Halt" name="Ort, Linie oder Halt suchen" {gruppen} onsuche={suche} onwahl={nimm} /></div>
+    <div class="suche"><Suche bind:wert={text} platzhalter="Ort, Linie oder Halt" name="Ort, Linie oder Halt suchen" {gruppen} hinweis={hinweis?.text ?? ""} onsuche={suche} onwahl={nimm} /></div>
     <div class="zeit"><Liste name="" aria-label="Zeitraum" optionen={ZEITEN} wert={zeitArt} onwahl={waehleZeit} /></div>
     {#if je}
       <div class="je"><Liste name="" aria-label="Aufteilen nach" optionen={[KEINE, ...aufteilbar]} wert={auswahl.je[0] ?? ""}
@@ -92,7 +92,6 @@
     {/if}
     <Knopf art="zweit" symbol="filter" aria-haspopup="dialog" onclick={() => (filterOffen = true)}>Filter</Knopf>
   </div>
-  {#if hinweis}<div class="hinweis"><Hinweis art={hinweis.art}>{hinweis.text}</Hinweis></div>{/if}
 
   <div class="gewaehlt" aria-label="Gewählt">
     {#each gewaehlt as g (g.schluessel)}
@@ -110,7 +109,7 @@
     <span class="name">Verkehr</span>
     <Wahl optionen={VERKEHR} wert={verkehr} name="Verkehr" onwahl={(w) => setze({ bereich: w, nicht_bereich: "" })} />
   </div>
-  <Datumswahl name="Eigener Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} max={tag(0)} onwahl={({ von, bis }) => von && bis && setze({ von, bis })} />
+  <Datumswahl name="Eigener Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} min={BEGINN} max={tag(0)} onwahl={({ von, bis }) => von && bis && setze({ von, bis })} />
   {#if je}
     {#each [1, 2] as i (i)}
       {#if auswahl.je.length >= i}
@@ -138,7 +137,6 @@
   .suche { flex: 1 1 320px; min-width: 0; max-width: 480px; }
   .zeit { flex: 0 1 200px; min-width: 0; }
   .je { flex: 0 1 220px; min-width: 0; }
-  .hinweis { margin-top: var(--a-2); }
   /* Die Zeile mit der Wahl hat immer ihre Höhe, auch leer: Erscheint etwas darin, springt darunter nichts */
   .gewaehlt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a-3); min-height: var(--h); margin: var(--a-2) 0 0 -6px; }
   .gewaehlt :global(.knopf) { color: var(--tinte-2); text-decoration: none; }
