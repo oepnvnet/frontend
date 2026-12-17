@@ -29,7 +29,6 @@ function meta(inhalt) {
   document.head.append(m);
 }
 
-const halt = (c) => c.querySelector(".halte").style.getPropertyValue("--halt").trim();
 
 it("zeigt den Hinweis aus der Lizenz mit Verweis auf den Server", () => {
   render(Fuss);
@@ -49,25 +48,22 @@ it("nimmt ohne brauchbare Angabe den Quellcode des Servers", () => {
   expect(screen.getByRole("link", { name: "Quellcode" }).getAttribute("href")).toBe("https://github.com/oepnvnet/server");
 });
 
-it("stellt die Scheibe an den Halt der aktuellen Seite, ein Ort zählt zum Überblick", () => {
+it("zeigt die aktuelle Seite auf der Linie, ein Ort zählt zum Überblick", () => {
   geh("/zahlen");
-  const { container } = render(Fuss);
-  expect(halt(container)).toBe("2");
+  render(Fuss);
   expect(screen.getByRole("link", { name: "Zahlen" }).getAttribute("aria-current")).toBe("page");
   geh("/ort/Bonn%20Hbf"); flushSync();
-  expect(halt(container)).toBe("0");
+  expect(screen.getByRole("link", { name: "Überblick" }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("link", { name: "Zahlen" }).getAttribute("aria-current")).toBeNull();
 });
 
-it("fährt die Scheibe zu dem Halt, auf den man zeigt, und danach zurück", async () => {
-  geh("/");
-  const { container } = render(Fuss);
-  await fireEvent.pointerEnter(screen.getByRole("link", { name: "Reise" }));
-  expect(halt(container)).toBe("1");
-  await fireEvent.pointerLeave(container.querySelector(".halte"));
-  expect(halt(container)).toBe("0");
-  await fireEvent.focus(screen.getByRole("link", { name: "Zahlen" }));
-  expect(halt(container)).toBe("2");
+it("führt zu oepnv.net auf Bluesky und Instagram", () => {
+  render(Fuss);
+  const bluesky = screen.getByRole("link", { name: "oepnv.net auf Bluesky" });
+  const instagram = screen.getByRole("link", { name: "oepnv.net auf Instagram" });
+  expect(bluesky.getAttribute("href")).toBe("https://bsky.app/profile/oepnv.net");
+  expect(instagram.getAttribute("href")).toBe("https://www.instagram.com/oepnvnet");
+  expect(bluesky.getAttribute("rel")).toBe("me noopener");
 });
 
 it("stellt die Zeiger wie eine Bahnhofsuhr, in deutscher Zeit", () => {
