@@ -1,7 +1,8 @@
 <script>
   import { Suche } from "@oepnvnet/style";
   import { hole } from "./daten.js";
-  import { tag, zahl } from "./zeit.js";
+  import { ortZusatz } from "./ortssuche.js";
+  import { tag } from "./zeit.js";
 
   /**
    * Sucht einen Ort beim Server und schlägt bis zu acht vor. onwahl(name) kommt mit dem gewählten Ort.
@@ -22,10 +23,7 @@
         const gestern = tag(-1);
         const d = await hole("/editor/werte", { dimension: "bahnhof", suche: text.trim(), frage: { von: gestern, bis: gestern } });
         if (meiner !== lauf) return;
-        const eintraege = (d.werte ?? []).slice(0, 8).map((w) => ({
-          wert: w.wert, name: w.wert,
-          zusatz: w.zusatz ? w.zusatz.split(" · ")[0] : w.halte ? zahl(w.halte) + " Halte" : "",
-        }));
+        const eintraege = (d.werte ?? []).slice(0, 8).map((w) => ({ wert: w.wert, name: w.wert, zusatz: ortZusatz(w) }));
         gruppen = eintraege.length ? [{ name: "Orte", eintraege }] : [];
       } catch {
         if (meiner === lauf) gruppen = []; // die Suche bleibt still; der nächste Buchstabe versucht es erneut
