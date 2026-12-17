@@ -19,3 +19,11 @@ it("hält den Platz einer leeren Stunde, wenn andere Stunden Fahrten haben, dami
   await findByText("In dieser Stunde fuhr hier nichts ab.");
   expect([...container.querySelectorAll(".inhalt")].map((e) => e.classList.contains("leer"))).toEqual([false, false]);
 });
+
+it("ist so hoch wie ihre Fahrten, nicht wie acht", async () => {
+  const z = (m) => ({ soll: `2026-12-16T09:${m}:00+01:00`, linie: "S19", richtung: "Düren", nummer: m, gleis: "11", verspaetung_min: 0 });
+  const lies = async () => ({ zeilen: [z("00"), z("05"), { ...z("10"), soll: "2026-12-16T10:10:00+01:00" }] });
+  const { container, findAllByText } = render(Tafel, { ort: "Köln Hbf", stunden: [{ tag: "2026-12-16", stunde: 9 }], art: "ab", verkehr: "zuege", lies });
+  await findAllByText("Düren");
+  expect(container.querySelector(".inhalt").style.getPropertyValue("--reihen")).toBe("2");
+});

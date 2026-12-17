@@ -14,6 +14,15 @@
   const wahl = $derived({ ort, art, verkehr });
   // Ob die Tafel schon einmal Fahrten zeigte; dann behalten leere Stunden ihren Platz
   let schonVoll = $state(false);
+  // Je Stelle der drei Stunden die meisten Zeilen, die sie bisher zeigte: so hoch bleibt sie. Eine Stunde nimmt so
+  // nur den Platz, den sie gebraucht hat, und schrumpft nicht, wenn jemand Ankunft oder Bus und Tram wählt
+  // Kein Zustand: die Höhe folgt dem, was gerade gezeichnet wird, und löst selbst nichts aus
+  const hoch = [], mehrHoch = [];
+  function merkeHoehe(i, n, mehr) {
+    hoch[i] = Math.max(hoch[i] ?? 0, n);
+    mehrHoch[i] = Math.max(mehrHoch[i] ?? 0, mehr ? 1 : 0);
+    return { reihen: hoch[i], mehr: mehrHoch[i] };
+  }
   const marke = (tag, s) => `${ort}|${tag}|${art}|${verkehr}|${s}`;
 
   // Stunden, die jemand ganz sehen will, und was dafür nachgeladen wurde
@@ -69,13 +78,14 @@
          danach Bus und Tram gewählt), bleibt ihr Platz, damit die Seite beim Wechsel nicht springt -->
     {@const alleLeer = !schonVoll && geladen.every(({ t, s, stand }) => !(voll[marke(t, s)] ?? stand).zeilen.length)}
     <div class="tafel" class:alleLeer>
-      {#each geladen as { t, s, stand, art: a } (t + s)}
+      {#each geladen as { t, s, stand, art: a }, i (t + s)}
         {@const k = marke(t, s)}
         {@const ganz = voll[k] ?? stand}
         {@const zeilen = offen[k] ? ganz.zeilen : ganz.zeilen.slice(0, ZUERST)}
+        {@const platz = merkeHoehe(i, Math.min(zeilen.length, ZUERST), hatMehr(ganz))}
         <section class="stunde" aria-label="{s} Uhr">
           <Stunde stunde={s} klein={schmal} />
-          <div class="inhalt" class:leer={alleLeer}>
+          <div class="inhalt" class:leer={alleLeer} style:--reihen={platz.reihen} style:--mehr={platz.mehr}>
             {#if ganz.zeilen.length}
               <div class="fahrten">
                 {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}
@@ -107,9 +117,10 @@
 
 <style>
   .stunde { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 0 var(--a-5); align-items: start; padding: var(--a-3) 0; }
-  /* Jede Stunde ist so hoch wie ihre ersten acht Fahrten (ZUERST) und der Verweis auf alle: Wechselt die Wahl
+  /* Jede Stunde ist so hoch wie die meisten Fahrten, die sie bisher zeigte (höchstens acht, ZUERST), und der Verweis
+     auf alle, wenn es ihn gab: Wechselt die Wahl
      (Ankunft, Bus und Tram), bleiben die Stunden an ihrem Platz */
-  .inhalt { min-height: calc(8 * (var(--h) + 2px) + var(--h)); display: grid; align-content: start; }
+  .inhalt { min-height: calc(var(--reihen, 8) * (var(--h) + 2px) + var(--mehr, 1) * var(--h)); display: grid; align-content: start; }
   /* Fährt in keiner Stunde etwas, ist jede Stunde eine Zeile hoch: sonst stünden unter den Sätzen leere Flächen */
   .inhalt.leer { min-height: 0; padding-top: var(--a-3); }
   /* Eine Spalte, von oben nach unten in der Reihenfolge der Abfahrt; jede Fahrt führt zu ihrem Zug */
@@ -121,6 +132,6 @@
   .fehler { color: var(--schlecht); font-size: var(--t-klein); margin-left: 6px; }
   @media (max-width: 640px) {
     .stunde { grid-template-columns: 48px minmax(0, 1fr); gap: 0 var(--a-4); }
-    .inhalt { min-height: calc(8 * 50px + var(--h)); }
+    .inhalt { min-height: calc(var(--reihen, 8) * 50px + var(--mehr, 1) * var(--h)); }
   }
 </style>
