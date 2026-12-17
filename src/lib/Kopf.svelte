@@ -10,9 +10,11 @@
     { wert: "ueberblick", name: "Überblick", href: "/" },
     { wert: "verbindung", name: "Reise", href: "/verbindung" },
     { wert: "zahlen", name: "Zahlen", href: "/zahlen" },
+    { wert: "auswerten", name: "Auswerten", href: "/erkunden" },
   ];
-  // Ein Ort gehört zum Überblick
-  const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
+  // Ein Ort gehört zum Überblick, Erkunden, Abfrage und Lage zu Auswerten
+  const GEHOERT = { ort: "ueberblick", erkunden: "auswerten", abfrage: "auswerten", lage: "auswerten" };
+  const aktuell = $derived(GEHOERT[weg.seite] ?? weg.seite);
 
   const geraetDunkel = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
   let dunkel = $state((document.documentElement.dataset.modus ?? (geraetDunkel ? "dunkel" : "hell")) === "dunkel");

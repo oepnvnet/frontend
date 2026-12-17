@@ -19,20 +19,25 @@ OEPNV_SERVER=http://localhost:8080 npm run dev
 
 | Ordner | Inhalt |
 |---|---|
-| `src/seiten` | je Seite ein Baustein: Überblick, Ort, Reise, Zahlen |
-| `src/lib` | was die Seiten teilen: Daten holen, Adresse, Tage und Zahlen, Kopfleiste |
+| `src/seiten` | je Seite ein Baustein: Überblick, Ort, Reise, Zahlen, Erkunden, Abfrage, Lage |
+| `src/lib` | was die Seiten teilen: Daten holen, Adresse, Auswahl, Tage und Zahlen, Kopfleiste |
 | `public` | Dateien, die unverändert ausgeliefert werden |
 
 ## Adressen
 
+Die Seite ist der Pfad, die Wahl steht als lesbare Parameter dahinter. Vorgaben fehlen in der Adresse; ohne `tag` gilt „Heute“. Lesen und Schreiben übernimmt `src/lib/weg.svelte.js`.
+
 | Adresse | Seite |
 |---|---|
-| `/` | Überblick über einen Tag in Deutschland |
-| `/ort/<Name>` | ein Ort |
-| `/verbindung` | Reise: wann fahre ich am besten los |
-| `/zahlen` | Zahlen zur Aufzeichnung |
+| `/?tag=2026-12-16` | Überblick über einen Tag in Deutschland |
+| `/ort/Kassel?tag=&stunde=&halt=` | eine Stadt oder ein Bahnhof |
+| `/verbindung?von=Kassel+Hbf&nach=Göttingen&tage=&ab=&bis=` | Reise: wann fahre ich am besten los |
+| `/zahlen?tag=` | Zahlen zur Aufzeichnung |
+| `/erkunden?von=&bis=&kennzahl=&toleranz=&gattung=ICE&nicht_bundesland=Bayern` | eine Kennzahl für einen frei gewählten Ausschnitt |
+| `/abfrage?…&je=linie,stunde` | wie Erkunden, aufgeteilt nach bis zu drei Dimensionen |
+| `/lage?tag=&zeit=08:30&wissen=stand` | das Netz zu einem Zeitpunkt |
 
-Was gewählt ist, steht hinter dem Fragezeichen, etwa `?tag=2026-12-16`. Der Server liefert für jede dieser Adressen `index.html` aus und setzt dabei die Platzhalter `%%TITEL%%`, `%%BESCHREIBUNG%%`, `%%NAME%%`, `%%ADRESSE%%`, `%%QUELLCODE%%` und `%%STRUKTUR%%`.
+Der Server liefert für jede dieser Adressen `index.html` aus und setzt dabei die Platzhalter `%%TITEL%%`, `%%BESCHREIBUNG%%`, `%%NAME%%`, `%%ADRESSE%%`, `%%QUELLCODE%%` und `%%STRUKTUR%%`. Verweise der früheren Oberfläche (`#{…}` im Anker, `?sicht=`) übersetzt die Seite einmal in die neue Adresse.
 
 ## Lizenz
 

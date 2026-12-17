@@ -3,7 +3,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 // Beim Entwickeln beantwortet ein laufender Server die Daten: OEPNV_SERVER, sonst oepnv.net.
 const SERVER = process.env.OEPNV_SERVER || "https://oepnv.net";
-const DATEN = ["/start", "/erkunden", "/muster", "/karte/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png"];
+const DATEN = ["/start", "/erkunden/", "/muster", "/karte/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png"];
 
 // Der Server setzt die Platzhalter %%…%% beim Ausliefern. Beim Entwickeln stehen hier feste Werte.
 const PLATZHALTER = {
