@@ -12,6 +12,8 @@
   let { ort, stunden, art, verkehr, lies } = $props();
 
   const wahl = $derived({ ort, art, verkehr });
+  // Ob die Tafel schon einmal Fahrten zeigte; dann behalten leere Stunden ihren Platz
+  let schonVoll = $state(false);
   const marke = (tag, s) => `${ort}|${tag}|${art}|${verkehr}|${s}`;
 
   // Stunden, die jemand ganz sehen will, und was dafür nachgeladen wurde
@@ -32,7 +34,8 @@
   // Laden ruft die Frage erst nach einem Takt; deshalb liest sie ihre Werte hier, und jede Änderung ergibt eine neue Frage
   const frage = $derived.by(() => {
     const w = wahl, drei = stunden, l = lies;
-    return () => Promise.all(drei.map(({ tag: t, stunde: s }) => ladeStunde(l, w, t, s).then((stand) => ({ t, s, stand, art: w.art }))));
+    return () => Promise.all(drei.map(({ tag: t, stunde: s }) => ladeStunde(l, w, t, s).then((stand) => ({ t, s, stand, art: w.art }))))
+      .then((g) => { if (g.some((x) => x.stand.zeilen.length)) schonVoll = true; return g; });
   });
 
   async function umschalten(t, s, stand, knoten) {
@@ -62,14 +65,17 @@
 
 <Laden {frage} zeilen={8}>
   {#snippet children(geladen)}
-    <div class="tafel">
+    <!-- Fährt in keiner der Stunden etwas, ist jede nur eine Zeile hoch. Hatte die Tafel schon Fahrten (jemand hat
+         danach Bus und Tram gewählt), bleibt ihr Platz, damit die Seite beim Wechsel nicht springt -->
+    {@const alleLeer = !schonVoll && geladen.every(({ t, s, stand }) => !(voll[marke(t, s)] ?? stand).zeilen.length)}
+    <div class="tafel" class:alleLeer>
       {#each geladen as { t, s, stand, art: a } (t + s)}
         {@const k = marke(t, s)}
         {@const ganz = voll[k] ?? stand}
         {@const zeilen = offen[k] ? ganz.zeilen : ganz.zeilen.slice(0, ZUERST)}
         <section class="stunde" aria-label="{s} Uhr">
           <Stunde stunde={s} klein={schmal} />
-          <div class="inhalt" class:leer={!ganz.zeilen.length} class:kurz={ganz.fertig && ganz.zeilen.length < ZUERST}>
+          <div class="inhalt" class:leer={alleLeer}>
             {#if ganz.zeilen.length}
               <div class="fahrten">
                 {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}
@@ -104,10 +110,8 @@
   /* Jede Stunde ist so hoch wie ihre ersten acht Fahrten (ZUERST) und der Verweis auf alle: Wechselt die Wahl
      (Ankunft, Bus und Tram), bleiben die Stunden an ihrem Platz */
   .inhalt { min-height: calc(8 * (var(--h) + 2px) + var(--h)); display: grid; align-content: start; }
-  /* Eine Stunde ohne Fahrt ist eine Zeile hoch: sonst stünde unter dem Satz eine leere Fläche */
+  /* Fährt in keiner Stunde etwas, ist jede Stunde eine Zeile hoch: sonst stünden unter den Sätzen leere Flächen */
   .inhalt.leer { min-height: 0; padding-top: var(--a-3); }
-  /* Steht fest, dass die Stunde weniger Fahrten hat, ist sie so hoch wie sie */
-  .inhalt.kurz { min-height: 0; }
   /* Eine Spalte, von oben nach unten in der Reihenfolge der Abfahrt; jede Fahrt führt zu ihrem Zug */
   .fahrten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .zug { display: block; min-height: var(--h); padding: 6px var(--a-2); margin: 0 calc(-1 * var(--a-2)); border-radius: 10px; color: inherit; text-decoration: none; }
