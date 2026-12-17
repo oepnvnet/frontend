@@ -1,1 +1,118 @@
-<h1>Ueberblick</h1>
+<script>
+  import { Band, Deutschlandkarte, Knopf, Leer, Punktverteilung, Tagesverlauf, ZehnPunkte } from "@oepnvnet/style";
+  import Laden from "../lib/Laden.svelte";
+  import Tagwahl from "../lib/Tagwahl.svelte";
+  import { hole, holeEinmal } from "../lib/daten.js";
+  import { geh, pfad, setze, weg } from "../lib/weg.svelte.js";
+  import { gewaehlterTag, tag, tagImSatz } from "../lib/zeit.js";
+  import { achse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
+  import { satzEchtzeit, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf } from "./ueberblick/saetze.js";
+
+  /**
+   * Überblick über einen Tag in Deutschland: wie viele Halte pünktlich waren, woraus sich der Tag zusammensetzt,
+   * wie er verlief und wie es in den großen Orten aussah. Der Tag steht in der Adresse.
+   */
+
+  const gewaehlt = $derived(gewaehlterTag(weg.frage));
+  // Zählt hoch, wenn die Orte nach einem Fehler neu geladen werden sollen
+  let nochmal = $state(0);
+
+  // Laden ruft die Frage erst einen Takt später auf und bemerkt dabei nicht, welchen Tag sie liest.
+  // Deshalb gibt es je Tag (und je neuem Versuch) eine eigene Frage; mit ihr lädt Laden neu.
+  const frage = $derived(frageFuer(gewaehlt, nochmal));
+
+  function frageFuer(t) {
+    // Ein abgeschlossener Tag ändert sich nicht mehr und wird für die Sitzung gemerkt, der laufende nicht
+    const heute = t === tag(0);
+    const holen = heute ? hole : holeEinmal;
+    const ausschnitt = { von: t, bis: t, filter: [] };
+    const pivot = (toleranz) => holen("/erkunden/pivot", { ...ausschnitt, toleranz_min: toleranz, dimensionen: ["stunde"] });
+    return async () => {
+      const [p5, p15, orte] = await Promise.all([
+        pivot(TOLERANZ),
+        pivot(SPAET).catch(() => null), // ohne ihn zeigt das Band die Verspätungen in einem Teil
+        holen("/erkunden/orte", { ...ausschnitt, toleranz_min: TOLERANZ }).then(orteAuswerten, (e) => ({ fehler: e.message })),
+      ]);
+      const d = { tag: t, heute, ...tagAuswerten(p5, p15), orte };
+      if (d.leer && !heute) {
+        const verzeichnis = await holeEinmal("/erkunden/verzeichnis").catch(() => null);
+        d.beginn = verzeichnis?.datenstand?.von ?? null;
+      }
+      return d;
+    };
+  }
+
+  const zumOrt = (ort) => geh(pfad("ort", ort.bahnhof, { tag: weg.frage.tag }));
+</script>
+
+<div class="ueberblick">
+  <div class="wahl"><Tagwahl /></div>
+
+  <Laden {frage} zeilen={6}>
+    {#snippet children(d)}
+      {#if d.leer}
+        {@const leer = satzLeer(d.tag, { beginn: d.beginn })}
+        <div class="links">
+          {#if d.heute}
+            <Leer titel={leer.titel}>
+              {#snippet aktion()}<Knopf art="zweit" onclick={() => setze({ tag: "" })}>Gestern ansehen</Knopf>{/snippet}
+            </Leer>
+          {:else if leer.text}
+            <Leer titel={leer.titel}>{leer.text}</Leer>
+          {:else}
+            <Leer titel={leer.titel} />
+          {/if}
+        </div>
+      {:else}
+        {@const satz = satzTag(d.anteil, tagImSatz(d.tag), { heute: d.heute })}
+        {@const echtzeit = satzEchtzeit(d.mit, d.halte)}
+        {@const mittel = satzMittel(d.mittel)}
+        {@const verlauf = satzVerlauf(d.verlauf, d.anteil, { heute: d.heute })}
+        {@const orte = d.orte.fehler ? [] : d.orte}
+        <div class="links lauf">
+          <h1>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</h1>
+          <ZehnPunkte von={satz.von} />
+          <p class="lesen">
+            {#if echtzeit.alle}Für <b>{echtzeit.mit}</b> der {echtzeit.alle} Halte gab es Echtzeit.{:else}Alle <b>{echtzeit.mit}</b> Halte hatten Echtzeit.{/if}
+            {#if mittel}{mittel.vor} <b>{mittel.fett}</b> {mittel.nach}{/if}
+          </p>
+          <Band teile={d.teile} />
+
+          {#if d.verlauf.length}
+            {#if verlauf}<h2>{verlauf}</h2>{/if}
+            <Tagesverlauf werte={d.verlauf} />
+          {/if}
+
+          {#if d.orte.fehler}
+            <Leer titel={d.orte.fehler} fehler>
+              {#snippet aktion()}<Knopf art="zweit" onclick={() => nochmal++}>Erneut versuchen</Knopf>{/snippet}
+            </Leer>
+          {:else if orte.length}
+            {@const satzO = satzOrte(orte, { heute: d.heute })}
+            {#if satzO}<h2>{satzO}</h2>{/if}
+            <Punktverteilung {orte} {...achse(orte)} onwahl={zumOrt} />
+          {/if}
+        </div>
+        {#if orte.length}
+          <div class="karte"><Deutschlandkarte {orte} onwahl={zumOrt} /></div>
+        {/if}
+      {/if}
+    {/snippet}
+  </Laden>
+</div>
+
+<style>
+  /* Links die Aussagen, rechts die Karte. Laden legt Gerüst und Fehler direkt in das Raster, dorthin, wo der Inhalt steht. */
+  .ueberblick { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--a-8); align-items: start; }
+  .ueberblick > :global(*) { grid-column: 1; }
+  .ueberblick > .karte { grid-column: 2; grid-row: 1 / span 2; }
+  .wahl { margin-bottom: var(--a-5); }
+
+  .links > h1 + :global(.zehn) { margin-top: var(--a-4); }
+  .links h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+
+  @media (max-width: 860px) {
+    .ueberblick { grid-template-columns: minmax(0, 1fr); }
+    .ueberblick > .karte { grid-column: 1; grid-row: auto; margin-top: var(--a-7); }
+  }
+</style>
