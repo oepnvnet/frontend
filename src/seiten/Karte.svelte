@@ -136,9 +136,11 @@
     const meiner = ++detailLauf;
     try {
       const zoom = Math.round(bild?.karte.getZoom() ?? 10);
+      // schon beim Fragen merken: Jeder Schritt des Mausrads endet eine Bewegung, sonst fragte jeder noch einmal
+      detailZoom = zoom;
       const d = await hole(`/karte/fahrzeug?${new URLSearchParams({ id, zoom })}`);
       if (meiner !== detailLauf || (!erstes && gewaehlt?.id !== id)) return null;
-      detail = d; detailFehler = ""; detailZoom = zoom;
+      detail = d; detailFehler = "";
       bild?.zeigeFahrt(d, Date.now() / 1000);
       return d;
     } catch (e) {
