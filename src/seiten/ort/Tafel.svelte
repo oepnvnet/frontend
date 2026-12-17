@@ -69,7 +69,7 @@
         {@const zeilen = offen[k] ? ganz.zeilen : ganz.zeilen.slice(0, ZUERST)}
         <section class="stunde" aria-label="{s} Uhr">
           <Stunde stunde={s} klein={schmal} />
-          <div class="inhalt">
+          <div class="inhalt" class:leer={!ganz.zeilen.length} class:kurz={ganz.fertig && ganz.zeilen.length < ZUERST}>
             {#if ganz.zeilen.length}
               <div class="fahrten">
                 {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}
@@ -104,6 +104,10 @@
   /* Jede Stunde ist so hoch wie ihre ersten acht Fahrten (ZUERST) und der Verweis auf alle: Wechselt die Wahl
      (Ankunft, Bus und Tram), bleiben die Stunden an ihrem Platz */
   .inhalt { min-height: calc(8 * (var(--h) + 2px) + var(--h)); display: grid; align-content: start; }
+  /* Eine Stunde ohne Fahrt ist eine Zeile hoch: sonst stünde unter dem Satz eine leere Fläche */
+  .inhalt.leer { min-height: 0; padding-top: var(--a-3); }
+  /* Steht fest, dass die Stunde weniger Fahrten hat, ist sie so hoch wie sie */
+  .inhalt.kurz { min-height: 0; }
   /* Eine Spalte, von oben nach unten in der Reihenfolge der Abfahrt; jede Fahrt führt zu ihrem Zug */
   .fahrten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .zug { display: block; min-height: var(--h); padding: 6px var(--a-2); margin: 0 calc(-1 * var(--a-2)); border-radius: 10px; color: inherit; text-decoration: none; }
