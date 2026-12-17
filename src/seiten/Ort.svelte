@@ -1,5 +1,5 @@
 <script>
-  import { Knopf, Leer, Liste, Wahl, ZehnPunkte, Zurueck } from "@oepnvnet/style";
+  import { Knopf, Leer, Liste, Rundknopf, Wahl, ZehnPunkte, Zurueck } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
   import { hole, holeEinmal } from "../lib/daten.js";
@@ -89,7 +89,8 @@
             <div class="wahlzeile">
               <Wahl optionen={ARTEN} bind:wert={art} name="Abfahrt oder Ankunft" />
               {#if k.bahn && k.strasse}<Wahl optionen={VERKEHRE} bind:wert={verkehr} name="Verkehrsmittel" />{/if}
-              {#if t === tagVon(0) && halt}<Knopf art="zweit" symbol="vollbild" onclick={() => (vollbild = true)}>Vollbild</Knopf>{/if}
+              <!-- Nur heute; an anderen Tagen bleibt sein Platz leer, damit die Zeile beim Wechsel des Tags nicht umbricht -->
+              {#if halt}<span class="vollbild" class:weg={t !== tagVon(0)}><Rundknopf symbol="vollbild" titel="Tafel im Vollbild" onclick={() => (vollbild = true)} /></span>{/if}
             </div>
             {#if vollbild && halt}<Anzeige ort={halt} {art} verkehr={k.bahn && k.strasse ? verkehr : "alle"} onzu={() => (vollbild = false)} />{/if}
             {#if halt}
@@ -122,6 +123,8 @@
   .halt { max-width: 360px; margin-top: var(--a-5); }
   .leer { margin-top: var(--a-6); }
   .rechts { display: grid; gap: var(--a-7); }
+  .vollbild { margin-left: auto; }
+  .vollbild.weg { visibility: hidden; }
   .unten { margin-top: var(--a-7); }
   @media (max-width: 860px) {
     .ort { grid-template-columns: minmax(0, 1fr); gap: var(--a-7); }
