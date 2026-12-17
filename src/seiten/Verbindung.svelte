@@ -5,8 +5,6 @@
   import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.js";
   import { gemerkt, merke, vergiss } from "./verbindung/strecken.js";
   import { holeEinmal } from "../lib/daten.js";
-  import { ladend } from "../lib/ladend.svelte.js";
-  import { untrack } from "svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Beispiele from "./verbindung/Beispiele.svelte";
@@ -78,13 +76,6 @@
     return () => clearTimeout(uhr);
   });
 
-  // Solange die Auskunft rechnet, bleibt der Fuß unter dem Bildschirm wie bei jedem anderen Laden
-  $effect(() => {
-    if (!unterwegs) return;
-    untrack(() => ladend.n++);
-    return () => untrack(() => ladend.n--);
-  });
-
   function stelle(neu) {
     if (JSON.stringify(leseFrage(adresse(neu))) === schluessel) versuch++;
     else geh(pfad("verbindung", adresse(neu)));
@@ -115,7 +106,8 @@
   });
 </script>
 
-<div class="reise">
+<!-- Solange die Strecke fährt, ist die Seite einen Bildschirm hoch: der Fuß steht nicht im Bild und springt nicht, wenn die Antwort kommt -->
+<div class="reise" class:unterwegs>
   <h1>Wann fahre ich am besten los?</h1>
   <Frage {frage} onfrage={stelle} />
 
@@ -180,6 +172,7 @@
   .merken { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-2) var(--a-4); margin-left: -6px; }
   .merken .leise { font-size: var(--t-klein); color: var(--tinte-2); }
   .lauf-anzeige { max-width: 640px; }
+  .reise.unterwegs { min-height: 100dvh; }
   @media (max-width: 860px) {
     .antwort { margin-top: var(--a-6); }
   }
