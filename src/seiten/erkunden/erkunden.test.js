@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gleisPasst, gleisSatz, kartenLegende, kartenOrte, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertZiel } from "./erkunden.js";
+import { gleisBild, gleisPasst, gleisSatz, kartenLegende, kartenOrte, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertZiel } from "./erkunden.js";
 
 // Aus POST /erkunden/abfrage, ICE vom 10. bis 16.12.2026, gekürzt
 const ICE = { halte: 44150, kacheln: [{ kennzahl: "puenktlichkeit", wert: 66.7 }, { kennzahl: "mittel", wert: 8.5 }, { kennzahl: "ausfall", wert: 2.2 }, { kennzahl: "halte", wert: 44150 }, { kennzahl: "echtzeitanteil", wert: 98.7 }] };
@@ -87,5 +87,17 @@ describe("Erkunden: Verlauf, Listen, Karte", () => {
     expect(kartenOrte(antwort, 80, "puenktlichkeit")[0].stufe).toBeUndefined();
     expect(kartenLegende("mittel", { kennzahlen: [{ schluessel: "mittel", name: "Mittlere Verspätung" }] })[0].text).toBe("Mittlere Verspätung: bestes Viertel");
     expect(kartenLegende("puenktlichkeit")).toBeNull();
+  });
+});
+
+describe("Gleiswechsel als Bild", () => {
+  it("zeigt je Stunde den Anteil, dünne Stunden blass, und die Bahnhöfe mit ihrer Seite", () => {
+    const g = { gefunden: true, halte: 1000, min_halte: 200, stunden: [{ stunde: 2, halte: 668, prozent: 9.13 }, { stunde: 3, halte: 92, prozent: 7.2 }],
+      bahnhoefe: [{ bahnhof: "Mühldorf (Oberbay)", halte: 232, prozent: 81.47 }] };
+    const b = gleisBild(g);
+    expect(b.stunden).toHaveLength(24);
+    expect(b.stunden.slice(1, 4).map((s) => [s.zeit, s.wert, s.blass])).toEqual([["01", null, false], ["02", 9.13, false], ["03", 7.2, true]]);
+    expect(b.bahnhoefe[0]).toMatchObject({ name: "Mühldorf (Oberbay)", text: "81\u00a0%", href: "/ort/M%C3%BChldorf%20(Oberbay)" });
+    expect(gleisBild({ gefunden: false })).toEqual({ stunden: [], bahnhoefe: [] });
   });
 });

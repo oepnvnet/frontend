@@ -7,7 +7,7 @@
   import { setze, weg } from "../../lib/weg.svelte.js";
   import { fenster } from "../../lib/zeit.js";
   import { stunden } from "../ort/kopf.js";
-  import { gleisPasst, gleisSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.js";
+  import { gleisBild, gleisPasst, gleisSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.js";
 
   /**
    * Erkunden mit geladenem Verzeichnis (vz): zuerst die Antwort, darunter die Auswahl in einer Zeile, dann der Verlauf,
@@ -29,7 +29,7 @@
       a.kennzahl !== "halte" ? lies("/erkunden/karte", { ...basis, kennzahl: a.kennzahl }).catch(() => null) : null,
       gleisPasst(a.bedingungen) ? lies("/muster/gleiswechsel", { von: basis.von, bis: basis.bis, bahnhof }).catch(() => null) : null,
     ]);
-    return { a, d, orte: kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz), gleis: gleisSatz(gleis, bahnhof) };
+    return { a, d, orte: kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz), gleis: gleisSatz(gleis, bahnhof), gleisBild: gleisBild(gleis) };
   }
 
   // Die Liste je Wert einer Dimension, in der Adresse als liste= (Vorgabe Gattung); eine eigene Frage, damit der
@@ -46,6 +46,8 @@
       return { dim, liste, ...listenZeilen(liste, dim, a.kennzahl, f) };
     };
   });
+
+  let gleisMehr = $state(false);
 
   function ladeCsv(l) {
     const datei = `oepnv-${l.dim.schluessel}-${auswahl.von || "heute"}${auswahl.bis && auswahl.bis !== auswahl.von ? "-" + auswahl.bis : ""}.csv`;
@@ -81,7 +83,7 @@
 <Auswahl verzeichnis={vz} {auswahl} />
 
 <Laden {frage} zeilen={6}>
-  {#snippet children({ a, d, orte, gleis })}
+  {#snippet children({ a, d, orte, gleis, gleisBild: gb })}
     {@const kopf = kopfsatz(d, a.kennzahl, a.toleranz)}
     <!-- Eine Karte mit wenigen Punkten sagt nichts: sie kommt ab zehn Bahnhöfen -->
     {@const karte = orte.length >= 10}
@@ -110,6 +112,12 @@
         {#if gleis}
           <h2>Gleiswechsel</h2>
           <p class="lesen">{gleis}</p>
+          {#if gleisMehr}
+            {#if gb.stunden.length}<Verlauf werte={gb.stunden} art="wert" format={(w) => wertText("ausfall", w)} />{/if}
+            {#if gb.bahnhoefe.length > 1}<Balkenliste zeilen={gb.bahnhoefe} bis={100} menge="Bahnhöfe" anzahl={5} />{/if}
+          {:else if gb.stunden.length || gb.bahnhoefe.length > 1}
+            <div class="mehr"><Knopf art="text" onclick={() => (gleisMehr = true)}>Je Stunde und Bahnhof</Knopf></div>
+          {/if}
         {/if}
 
         {#if kopf}
@@ -152,6 +160,7 @@
   .erkunden.ohneKarte { grid-template-columns: minmax(0, 1fr); }
   .lauf :global(h2) { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
   .liste { display: grid; gap: var(--a-4); }
+  .mehr { margin-left: -6px; }
   .listenwahl { max-width: 320px; }
   .klein { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--a-3); margin-left: -6px; font-size: var(--t-klein); color: var(--tinte-2); }
   @media (max-width: 860px) {

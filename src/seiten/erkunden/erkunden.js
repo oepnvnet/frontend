@@ -163,3 +163,19 @@ export function gleisSatz(g, bahnhof = "") {
   return `${prozent(g.prozent, 1)} der Züge${wo} hielten an einem anderen Gleis als geplant` +
     (schlimmster ? `, am häufigsten in ${schlimmster.bahnhof} mit ${prozent(schlimmster.prozent, 0)}` : "") + ".";
 }
+
+/**
+ * Die Gleiswechsel als Bild: { stunden (je Stunde der Anteil, für Verlauf; Stunden mit weniger als min_halte Halten
+ * blass), bahnhoefe (die mit dem größten Anteil, für Balkenliste; jeder führt zu seiner Seite) }. Leer ohne Daten.
+ */
+export function gleisBild(g) {
+  if (!g?.gefunden || !g.halte) return { stunden: [], bahnhoefe: [] };
+  const min = g.min_halte ?? 0;
+  const je = new Map((g.stunden ?? []).map((s) => [s.stunde, s]));
+  const stunden = Array.from({ length: 24 }, (_, h) => {
+    const s = je.get(h);
+    return { zeit: String(h).padStart(2, "0"), wert: s?.halte ? s.prozent : null, text: s?.halte ? prozent(s.prozent, 1) : undefined, blass: !!s && s.halte < min };
+  });
+  const bahnhoefe = (g.bahnhoefe ?? []).map((b) => ({ name: b.bahnhof, wert: b.prozent, text: prozent(b.prozent, 0), href: pfad("ort", b.bahnhof) }));
+  return { stunden: stunden.some((s) => s.wert != null) ? stunden : [], bahnhoefe };
+}
