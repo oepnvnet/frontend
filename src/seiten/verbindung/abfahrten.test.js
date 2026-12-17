@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abfahrten, achse, dauer, lage, stufeMehr, tagKurz } from "./abfahrten.js";
+import { abfahrten, achse, dauer, lage, schritte, stufeMehr, tagKurz } from "./abfahrten.js";
 import { KOELN, SONNTAG } from "./beispiel.js";
 
 const zeile = (zeilen, ab) => zeilen.find((z) => z.ab === ab);
@@ -85,5 +85,35 @@ describe("Kleinigkeiten", () => {
     expect(tagKurz("2026-12-14")).toBe("Mo 14.12.");
     expect([72, 119, 120, 150, 300].map(dauer)).toEqual(["72 min", "119 min", "2 h", "2 h 30", "5 h"]);
     expect([2, 5, 6, 15, 16, null].map(stufeMehr)).toEqual(["gut", "gut", "zaeh", "zaeh", "schlecht", "schlecht"]);
+  });
+});
+
+// Wie der Server die Abschnitte nennen soll (Vertrag in oepnvnet/agents, „server needs for the frontend“)
+const abschnitt = (linie, von, nach, soll_ab, soll_an, ist_an, mehr = {}) => ({ linie, von, nach, soll_ab, soll_an, ist_ab: soll_ab, ist_an, ausfall: false, ...mehr });
+function fahrt(tag, { spaet = 0, riss = false } = {}) {
+  return {
+    tag, zug_ab: "06:51", linie: "RB79", soll_min: 70, ist_min: riss ? 100 : 70 + spaet, umstiege: 1, gerissen: riss, riss: riss ? "Hildesheim Hbf" : undefined,
+    abschnitte: [
+      abschnitt("RB79", "Bad Salzdetfurth Ortberg", "Hildesheim Hbf", "06:51", "07:20", `07:${String(20 + spaet).padStart(2, "0")}`),
+      abschnitt("S4", "Hildesheim Hbf", "Hannover Hbf", "07:26", "08:01", "08:01"),
+    ],
+  };
+}
+
+describe("schritte", () => {
+  const antwort = { abfahrten: [{ ab: "06:45", fahrten: [fahrt("2026-12-14"), fahrt("2026-12-15", { spaet: 8, riss: true }), fahrt("2026-12-16", { spaet: 7 })] }] };
+
+  it("nennt eine Verbindung mit Umstieg nach der Kette ihrer Linien", () => {
+    expect(abfahrten(antwort)[0].linie).toBe("RB79 → S4");
+    expect(abfahrten(KOELN).every((z) => !z.linie.includes("→"))).toBe(true); // ohne Abschnitte wie bisher
+  });
+
+  it("sagt je Abschnitt und Umstieg, wie oft er hakte", () => {
+    expect(schritte(abfahrten(antwort)[0])).toEqual([
+      { art: "fahrt", linie: "RB79", von: "Bad Salzdetfurth Ortberg", nach: "Hildesheim Hbf", n: 3, spaet: 2 },
+      { art: "umstieg", bei: "Hildesheim Hbf", plan: 6, n: 3, riss: 1 },
+      { art: "fahrt", linie: "S4", von: "Hildesheim Hbf", nach: "Hannover Hbf", n: 3, spaet: 0 },
+    ]);
+    expect(schritte(abfahrten(KOELN)[0])).toEqual([]);
   });
 });

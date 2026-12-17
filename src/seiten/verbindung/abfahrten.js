@@ -2,6 +2,9 @@
 // Der Server rechnet je Abfahrtszeit im Raster (alle 15 Minuten) und je Tag, welche Verbindung der Plan nimmt und wie
 // lange die Reise in Wirklichkeit dauerte. Die Seite fasst das je Zug zusammen: welcher Zug zuerst fährt (zug_ab, linie),
 // steht in jeder Fahrt. Fahrzeiten zählen ab der Abfahrt dieses Zuges, nicht ab der Abfahrtszeit im Raster.
+// Nennt eine Fahrt ihre Abschnitte (abschnitte: [{ linie, von, nach, soll_ab, soll_an, ist_ab, ist_an, ausfall }],
+// riss: der Halt, an dem ein Anschluss riss), heißt die Zeile nach der Kette der Linien („RB79 → S4“) und
+// schritte() sagt je Abschnitt und Umstieg, wie oft er hakte. Ohne Abschnitte bleibt es bei der ersten Linie.
 
 /** Höchstens so viele Minuten später am Ziel als geplant gilt als pünktlich, wie überall auf oepnv.net. */
 export const TOLERANZ = 5;
@@ -39,7 +42,8 @@ export function abfahrten(antwort) {
       if (f.soll_min == null || !f.zug_ab) continue; // keine Verbindung im Plan
       let ab = minuten(f.zug_ab);
       if (ab < raster - 60) ab += 24 * 60; // nach Mitternacht
-      const linie = f.linie ?? "";
+      const kette = (f.abschnitte ?? []).map((a) => a.linie).filter(Boolean);
+      const linie = kette.length > 1 ? kette.join(" → ") : f.linie ?? "";
       let g = gruppen.find((x) => x.linie === linie && Math.abs(x.erstes - ab) <= NAEHE);
       if (!g) gruppen.push((g = { linie, erstes: ab, tage: new Map() }));
       // Führen zwei Abfahrtszeiten an einem Tag zum selben Zug, zählt die mit der kürzesten Wartezeit
@@ -47,7 +51,9 @@ export function abfahrten(antwort) {
       if (alt && alt.warten <= ab - raster) continue;
       const plan = raster + f.soll_min - ab;
       const ist = f.ist_min == null ? null : raster + f.ist_min - ab;
-      g.tage.set(f.tag, { tag: f.tag, ab, warten: ab - raster, plan, ist, mehr: ist == null ? null : ist - plan, grund: f.gerissen ? f.grund || "Ein Anschluss riss." : "" });
+      g.tage.set(f.tag, { tag: f.tag, ab, warten: ab - raster, plan, ist, mehr: ist == null ? null : ist - plan,
+        grund: f.gerissen ? f.grund || (f.riss ? `Der Anschluss in ${f.riss} riss.` : "Ein Anschluss riss.") : "",
+        abschnitte: f.abschnitte?.length > 1 ? f.abschnitte : null, riss: f.gerissen ? f.riss ?? "" : "" });
     }
   }
   return gruppen.map(({ linie, tage: m }) => {
@@ -67,7 +73,7 @@ export function abfahrten(antwort) {
       meist: mitte(ist),
       laengste: ist.length ? Math.max(...ist) : null,
       nie: tage.length - ist.length,
-      tage: tage.map(({ tag, plan, ist: i, mehr, grund }) => ({ tag, plan, ist: i, mehr, grund })),
+      tage: tage.map(({ tag, plan, ist: i, mehr, grund, abschnitte, riss }) => ({ tag, plan, ist: i, mehr, grund, abschnitte, riss })),
     };
   }).sort((a, b) => a.minute - b.minute || a.linie.localeCompare(b.linie));
 }
@@ -110,3 +116,30 @@ export function tagKurz(t) {
 
 /** Wo eine Fahrzeit auf der Achse liegt, in Prozent der Breite; was über den Rand ginge, steht am Rand. */
 export const lage = ({ unten, oben }, m) => Math.max(0, Math.min(100, ((m - unten) / (oben - unten)) * 100));
+
+// Minuten zwischen zwei Uhrzeiten „HH:MM“, über Mitternacht weiter
+const spanne = (von, bis) => { const d = minuten(bis) - minuten(von); return d < -720 ? d + 1440 : d; };
+
+/**
+ * Wo eine Verbindung mit Umstieg hakt, je Schritt: { art: "fahrt", linie, von, nach, n, spaet } für jeden Abschnitt
+ * (spaet: Tage, an denen er mehr als TOLERANZ Minuten später ankam oder ausfiel) und { art: "umstieg", bei, plan, n,
+ * riss } für jeden Umstieg (plan: Minuten zum Umsteigen laut Plan, riss: Tage, an denen der Anschluss dort riss).
+ * Leer, wenn die Tage keine Abschnitte nennen oder die Verbindung ohne Umstieg fährt.
+ */
+export function schritte(zeile) {
+  const tage = (zeile?.tage ?? []).filter((t) => t.abschnitte?.length > 1);
+  if (!tage.length) return [];
+  const muster = tage[0].abschnitte;
+  const aus = [];
+  muster.forEach((a, i) => {
+    const hier = tage.map((t) => t.abschnitte[i]).filter(Boolean);
+    const spaet = hier.filter((x) => x.ausfall || (x.ist_an && x.soll_an && spanne(x.soll_an, x.ist_an) > TOLERANZ)).length;
+    aus.push({ art: "fahrt", linie: a.linie, von: a.von, nach: a.nach, n: hier.length, spaet });
+    if (i < muster.length - 1) {
+      const plaene = tage.map((t) => t.abschnitte[i + 1] && t.abschnitte[i] ? spanne(t.abschnitte[i].soll_an, t.abschnitte[i + 1].soll_ab) : null).filter((m) => m != null);
+      aus.push({ art: "umstieg", bei: a.nach, plan: mitte(plaene), n: tage.length, riss: tage.filter((t) => t.riss === a.nach).length });
+    }
+  });
+  return aus;
+}
+
