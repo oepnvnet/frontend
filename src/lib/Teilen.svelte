@@ -1,47 +1,86 @@
 <script>
   import { Feld, Fenster, Knopf, Kurzmeldung, Rundknopf } from "@oepnvnet/style";
-  import { adresseZumTeilen } from "./weg.svelte.js";
+  import { holeEinmal } from "./daten.js";
+  import { teilAdresse, vorschauAdresse } from "./teilbild.js";
+  import { weg } from "./weg.svelte.js";
 
   /**
-   * Teilt die Ansicht mit ihrer sauberen Adresse. Auf Telefonen öffnet sich das Teilen-Menü des Geräts, sonst kommt
-   * die Adresse in die Zwischenablage. Geht beides nicht, steht sie in einem Fenster zum Kopieren.
+   * Teilt die Ansicht: ein Fenster zeigt das Bild, das Messenger und Netzwerke zum Link zeigen, darunter „Link kopieren“
+   * und auf Geräten mit eigenem Teilen-Menü „Teilen“. Kennt der Server eigene Texte im Bild (ansicht.vorschau_text im
+   * Verzeichnis), steht darüber ein Feld dafür. Lässt der Browser das Kopieren nicht zu, steht die Adresse zum Markieren da.
    */
-  let kopiert = $state(false);
   let offen = $state(false);
-  let adresse = $state("");
-  let uhr;
+  let kopiert = $state(false);
+  let ohneAblage = $state(false);
+  let text = $state("");
+  let bildText = $state("");
+  let textMax = $state(0);
+  let uhr, tipp;
 
-  async function teile() {
-    adresse = adresseZumTeilen();
-    const telefon = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-    if (telefon && navigator.share) {
-      try {
-        await navigator.share({ title: document.title, url: adresse });
-        return;
-      } catch (e) {
-        if (e.name === "AbortError") return; // abgebrochen: nichts weiter
-      }
-    }
+  const kannTeilen = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const adresse = $derived(teilAdresse(weg, text, typeof location === "undefined" ? "" : location.origin));
+
+  function oeffne() {
+    text = bildText = "";
+    ohneAblage = false;
+    offen = true;
+    holeEinmal("/erkunden/verzeichnis").then((v) => (textMax = v?.ansicht?.vorschau_text ? v.ansicht.teilen_text_max ?? 140 : 0), () => {});
+  }
+
+  // Das Bild folgt dem Text erst, wenn eine halbe Sekunde nichts getippt wurde
+  function tippe(e) {
+    text = e.currentTarget.value;
+    clearTimeout(tipp);
+    tipp = setTimeout(() => (bildText = text), 500);
+  }
+
+  async function kopiere() {
     try {
       await navigator.clipboard.writeText(adresse);
+      offen = false;
       kopiert = true;
       clearTimeout(uhr);
       uhr = setTimeout(() => (kopiert = false), 2400);
     } catch {
-      offen = true;
+      ohneAblage = true;
+    }
+  }
+
+  async function teile() {
+    try {
+      await navigator.share({ title: document.title, url: adresse });
+      offen = false;
+    } catch (e) {
+      if (e.name !== "AbortError") ohneAblage = true;
     }
   }
 </script>
 
-<Rundknopf symbol="teilen" titel="Ansicht teilen" onclick={teile} />
+<Rundknopf symbol="teilen" titel="Ansicht teilen" onclick={oeffne} />
 <div class="meldung"><Kurzmeldung sichtbar={kopiert}>Link kopiert</Kurzmeldung></div>
 
 <Fenster bind:offen titel="Ansicht teilen">
-  <p class="lesen">Der Browser lässt das Kopieren hier nicht zu. Die Adresse markieren und kopieren:</p>
-  <Feld name="Adresse" wert={adresse} readonly onfocus={(e) => e.currentTarget.select()} />
-  {#snippet knoepfe()}<Knopf onclick={() => (offen = false)}>Fertig</Knopf>{/snippet}
+  <div class="teilen">
+    <!-- Kennt der Server das Bild der Ansicht noch nicht (vor 0.3.25), steht das der Startseite da -->
+    <img class="bild" src={vorschauAdresse(weg, bildText)} alt="So erscheint der Link in Messengern und Netzwerken" width="1200" height="630"
+      onerror={(e) => { if (!e.currentTarget.src.endsWith("/vorschau.png")) e.currentTarget.src = "/vorschau.png"; }} />
+    {#if textMax}
+      <Feld name="Eigener Text im Bild" wert={text} platzhalter="Was du dazu sagen willst" maxlength={textMax} oninput={tippe} />
+    {/if}
+    {#if ohneAblage}
+      <p class="lesen">Der Browser lässt das Kopieren hier nicht zu. Die Adresse markieren und kopieren:</p>
+      <Feld name="Adresse" wert={adresse} readonly onfocus={(e) => e.currentTarget.select()} />
+    {/if}
+  </div>
+  {#snippet knoepfe()}
+    {#if kannTeilen}<Knopf art="zweit" onclick={teile}>Teilen</Knopf>{/if}
+    <Knopf onclick={kopiere}>Link kopieren</Knopf>
+  {/snippet}
 </Fenster>
 
 <style>
   .meldung { position: fixed; left: 50%; bottom: var(--a-5); translate: -50% 0; z-index: 10; pointer-events: none; }
+  .teilen { display: grid; gap: var(--a-4); width: min(560px, 100%); }
+  /* Das Bild hat seine Höhe, bevor es geladen ist */
+  .bild { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: var(--a-2); background: var(--flaeche); }
 </style>
