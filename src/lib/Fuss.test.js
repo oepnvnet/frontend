@@ -1,18 +1,35 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
+import { flushSync } from "svelte";
+import { aufzeichnung } from "./aufzeichnung.js";
+import Fuss from "./Fuss.svelte";
 import { zeiger } from "./uhr.js";
 import { geh } from "./weg.svelte.js";
-import { flushSync } from "svelte";
-import { fireEvent } from "@testing-library/svelte";
-import { afterEach, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/svelte";
-import Fuss from "./Fuss.svelte";
 
-afterEach(() => { cleanup(); document.head.querySelector('meta[name="quellcode"]')?.remove(); });
+const ZAHLEN = {
+  aufzeichnung_ab: "2026-10-06T02:09:03.831+02:00", zeilen_gesamt: 4232714226, zeilen_je_s: 176.2, alter_s: 10,
+  fahrplan: { fahrten: 3637513, halte: 548970 },
+  echtzeit: [{ quelle: "a", aenderungen: 5 }, { quelle: "b", aenderungen: 0 }, { quelle: "c", aenderungen: 9 }],
+};
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => ({ ok: true, status: 200, text: async () => JSON.stringify(ZAHLEN) }));
+  vi.stubGlobal("scrollTo", () => {});
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  document.head.querySelector('meta[name="quellcode"]')?.remove();
+});
 
 function meta(inhalt) {
   const m = document.createElement("meta");
   m.name = "quellcode"; m.content = inhalt;
   document.head.append(m);
 }
+
+const halt = (c) => c.querySelector(".halte").style.getPropertyValue("--halt").trim();
 
 it("zeigt den Hinweis aus der Lizenz mit Verweis auf den Server", () => {
   render(Fuss);
@@ -32,11 +49,7 @@ it("nimmt ohne brauchbare Angabe den Quellcode des Servers", () => {
   expect(screen.getByRole("link", { name: "Quellcode" }).getAttribute("href")).toBe("https://github.com/oepnvnet/server");
 });
 
-
-const halt = (c) => c.querySelector(".halte").style.getPropertyValue("--halt").trim();
-
 it("stellt die Scheibe an den Halt der aktuellen Seite, ein Ort zählt zum Überblick", () => {
-  globalThis.scrollTo = () => {};
   geh("/zahlen");
   const { container } = render(Fuss);
   expect(halt(container)).toBe("2");
@@ -70,4 +83,28 @@ it("stellt die Zeiger wie eine Bahnhofsuhr, in deutscher Zeit", () => {
 it("sagt Vorlesern die Uhrzeit", () => {
   const { container } = render(Fuss);
   expect(container.querySelector("svg.uhr").getAttribute("aria-label")).toMatch(/^Es ist \d\d:\d\d Uhr in Deutschland$/);
+});
+
+it("zählt die Einträge ab dem Stand des Servers mit seiner Rate weiter", () => {
+  expect(aufzeichnung(ZAHLEN, 0)).toEqual({ seit: "6. Oktober 2026", eintraege: 4232715988, jeSekunde: 176, fahrten: 3637513, halte: 548970, quellen: 2 });
+  expect(aufzeichnung(ZAHLEN, 100).eintraege).toBe(4232733608);
+  expect(aufzeichnung({}, 0)).toBeNull();
+  expect(aufzeichnung({ zeilen_gesamt: 5 }, 3)).toMatchObject({ seit: "", eintraege: 5, jeSekunde: 0, quellen: 0 });
+});
+
+it("zeigt den Stand der Aufzeichnung, die Quellen der Daten und die drei Projekte", async () => {
+  render(Fuss);
+  expect(await screen.findByText(/Einträge seit dem 6\. Oktober 2026/)).toBeTruthy();
+  expect(screen.getByText(/3\.637\.513 Fahrten an 548\.970 Halten, Echtzeit kommt gerade aus 2 Quellen/)).toBeTruthy();
+  expect(screen.getByText(/DELFI \(CC BY 4\.0\)/)).toBeTruthy();
+  for (const [name, ziel] of [["Server", "server"], ["Oberfläche", "frontend"], ["Bausteine", "style"]]) {
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe("https://github.com/oepnvnet/" + ziel);
+  }
+});
+
+it("sagt es, wenn der Stand nicht abrufbar ist, und zeigt den Rest trotzdem", async () => {
+  vi.stubGlobal("fetch", async () => ({ ok: false, status: 503, text: async () => "" }));
+  render(Fuss);
+  expect(await screen.findByText("Der Stand der Aufzeichnung ist gerade nicht abrufbar.")).toBeTruthy();
+  expect(screen.getByText(/Betrieben mit/)).toBeTruthy();
 });
