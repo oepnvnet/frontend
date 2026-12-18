@@ -30,9 +30,93 @@ export function wegAnteil(u) {
   return v * (u - a / 2);
 }
 
+/** Anfahren und Bremsen je Klasse in m/s² */
+export const BESCHLEUNIGUNG = { zug: 0.45, sbahn: 0.9, stadtbahn: 1.2, bus: 1.0, faehre: 0.15, sonst: 1.0 };
+/** Stützstellen der Tabelle Zeitanteil → Weganteil */
+export const STUETZEN = 256;
+
+/**
+ * Wie ein Fahrzeug einen Abschnitt fährt, wenn der Server das Tempo des Wegs nennt (tempo: Meter und km/h im
+ * Wechsel, in Fahrtrichtung). Schrittweise entlang des Wegs (alle max(10 m, Länge/500)): vorwärts so schnell, wie
+ * Anfahren mit a (m/s²) und das Tempo erlauben, rückwärts so, dass es vor langsameren Stücken und am Halt mit a
+ * bremst. Die Zeiten der Schritte ergeben die Fahrzeit; die Tabelle nennt für gleich verteilte Anteile der Fahrzeit
+ * den Anteil des Wegs. Fährt das Fahrzeug laut Fahrplan länger oder kürzer, gilt dieselbe Tabelle: Es fährt überall
+ * im selben Verhältnis langsamer oder schneller.
+ * Gibt { tabelle: Float32Array(STUETZEN + 1), sekunden, meter } zurück, null ohne brauchbares Tempo.
+ */
+export function fahrprofil(tempo, a = 1) {
+  if (!tempo || tempo.length < 2 || tempo.length % 2 || !(a > 0)) return null;
+  let meter = 0;
+  for (let i = 0; i < tempo.length; i += 2) {
+    if (!(tempo[i] >= 0) || !(tempo[i + 1] > 0)) return null;
+    meter += tempo[i];
+  }
+  if (!(meter > 0)) return null;
+  const n = Math.max(1, Math.ceil(meter / Math.max(10, meter / 500)));
+  const dx = meter / n;
+  if (puffer.length < 3 * n + 2) puffer = new Float64Array(3 * n + 2);
+  const v = puffer.subarray(0, n + 1), zeit = puffer.subarray(n + 1, 2 * n + 2), grenze = puffer.subarray(2 * n + 2, 3 * n + 2);
+  // Höchstgeschwindigkeit je Schritt (m/s): das langsamste Stück, das in den Schritt reicht
+  let lauf = 0, ende = tempo[0];
+  for (let j = 0; j < n; j++) {
+    const von = j * dx, bis = von + dx;
+    while (ende <= von && lauf + 2 < tempo.length) { lauf += 2; ende += tempo[lauf]; }
+    let v = tempo[lauf + 1], k = lauf, e = ende;
+    while (e < bis && k + 2 < tempo.length) { k += 2; e += tempo[k]; v = Math.min(v, tempo[k + 1]); }
+    grenze[j] = v / 3.6;
+  }
+  v[0] = 0; v[n] = 0;
+  for (let i = 1; i < n; i++) v[i] = Math.min(grenze[i - 1], grenze[i], Math.sqrt(v[i - 1] ** 2 + 2 * a * dx));
+  for (let i = n - 1; i > 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * a * dx));
+  // Zeit bis zu jedem Punkt; im Schritt gleichmäßig beschleunigt
+  zeit[0] = 0;
+  for (let i = 0; i < n; i++) {
+    const summe = v[i] + v[i + 1];
+    zeit[i + 1] = zeit[i] + (summe > 1e-9 ? (2 * dx) / summe : 2 * Math.sqrt(dx / a));
+  }
+  const sekunden = zeit[n];
+  const tabelle = new Float32Array(STUETZEN + 1);
+  let i = 0;
+  for (let k = 1; k < STUETZEN; k++) {
+    const t = (k / STUETZEN) * sekunden;
+    while (i < n - 1 && zeit[i + 1] < t) i++;
+    const d = zeit[i + 1] - zeit[i];
+    tabelle[k] = (i + (d > 0 ? (t - zeit[i]) / d : 0)) / n;
+  }
+  tabelle[STUETZEN] = 1;
+  return { tabelle, sekunden, meter };
+}
+
+// Zwischenspeicher für fahrprofil: Geschwindigkeit, Zeit und Grenze je Schritt (wächst bei Bedarf)
+let puffer = new Float64Array(3 * 500 + 2);
+
+/**
+ * Die Tabelle, nach der ein Fahrzeug der Klasse den Weg w fährt (w.tempo: Meter und km/h im Wechsel), einmal je Weg
+ * und Klasse gerechnet und in w.profile gemerkt; null ohne Tempo.
+ */
+export function profilFuer(w, klasse) {
+  if (!w?.tempo) return null;
+  w.profile ??= new Map();
+  let p = w.profile.get(klasse);
+  if (p === undefined) {
+    p = fahrprofil(w.tempo, BESCHLEUNIGUNG[klasse] ?? BESCHLEUNIGUNG.sonst)?.tabelle ?? null;
+    w.profile.set(klasse, p);
+  }
+  return p;
+}
+
+/** Anteil des Wegs nach dem Anteil u der Fahrzeit laut Tabelle (fahrprofil). */
+export function profilAnteil(tabelle, u) {
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  const f = u * STUETZEN, k = Math.floor(f);
+  return tabelle[k] + (tabelle[k + 1] - tabelle[k]) * (f - k);
+}
+
 /**
  * Der Fortschritt nach Fahrplan und Echtzeit zur Zeit t (Millisekunden).
- * abschnitte: nach nr sortiert, je { nr, ab, an } (ab und an in Millisekunden). Ohne Abschnitte: null.
+ * abschnitte: nach nr sortiert, je { nr, ab, an } (ab und an in Millisekunden), dazu profil (Tabelle aus fahrprofil,
+ * null ohne Tempo) oder wegDaten und klasse, aus denen profilFuer sie beim ersten Gebrauch holt. Ohne Abschnitte: null.
  */
 export function sollFortschritt(abschnitte, t) {
   if (!abschnitte.length) return null;
@@ -41,7 +125,13 @@ export function sollFortschritt(abschnitte, t) {
   for (let i = 0; i < abschnitte.length; i++) {
     const a = abschnitte[i];
     if (t < a.ab) return a.nr; // wartet am Halt, an dem dieser Abschnitt beginnt
-    if (t < a.an) return a.nr + wegAnteil((t - a.ab) / (a.an - a.ab));
+    if (t < a.an) {
+      // Die Tabelle entsteht erst, wenn das Fahrzeug den Abschnitt fährt: beim Eintreffen eines Stands wären es sonst
+      // Tausende in einem Bild
+      if (a.profil === undefined) a.profil = profilFuer(a.wegDaten, a.klasse);
+      const u = (t - a.ab) / (a.an - a.ab);
+      return a.nr + (a.profil ? profilAnteil(a.profil, u) : wegAnteil(u));
+    }
     const folgender = abschnitte[i + 1];
     if (!folgender || folgender.nr !== a.nr + 1) return a.nr + 1; // am Ziel des Abschnitts, mehr ist nicht bekannt
   }

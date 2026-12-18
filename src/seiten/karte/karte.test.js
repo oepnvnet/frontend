@@ -83,6 +83,26 @@ describe("Flotte", () => {
     expect(Number.isFinite(fl.lage[0]) && Number.isFinite(fl.lage[1])).toBe(true);
   });
 
+  it("fährt einen Weg mit Tempo nach seiner Tabelle und einen ohne wie bisher", () => {
+    const mit = KACHEL();
+    mit.wege["s28es.28vp"].tempo = [120, 30, 300, 50];
+    const fl = new Flotte();
+    const bein = () => fl.fahrzeuge.get("20261217-2t9q0qptci2fc").beine[0];
+    fl.uebernehme([{ kachel: "k", daten: mit }], T * 1000);
+    // Die Tabelle entsteht erst, wenn das Fahrzeug den Abschnitt fährt
+    expect(bein().profil).toBe(undefined);
+    fl.rechne(T * 1000 + 10000);
+    const tabelle = bein().profil;
+    expect(tabelle).toBeInstanceOf(Float32Array);
+    // Gleicher Weg in der nächsten Antwort: dieselbe Tabelle, nicht neu gerechnet
+    fl.uebernehme([{ kachel: "k", daten: mit }], (T + 20) * 1000);
+    fl.rechne(T * 1000 + 21000);
+    expect(bein().profil).toBe(tabelle);
+    // Der Server nennt kein Tempo mehr (ältere Streckendatei): wieder ohne Tabelle
+    fl.uebernehme([{ kachel: "k", daten: KACHEL() }], (T + 30) * 1000);
+    fl.rechne(T * 1000 + 31000);
+    expect(bein().profil).toBe(null);
+  });
   it("führt dasselbe Fahrzeug aus zwei Kacheln einmal", () => {
     const fl = new Flotte();
     fl.uebernehme([{ kachel: "10/541/329", daten: KACHEL() }, { kachel: "10/541/330", daten: KACHEL() }], T * 1000);

@@ -31,6 +31,14 @@ function zufall(saat) {
   };
 }
 const streu = (r, [a, b]) => a + r() * (b - a);
+// Tempo eines Wegs wie vom Server (Meter und km/h im Wechsel): Busse und Bahnen in der Stadt wechseln zwischen 30 und 50
+// (Bahnen bis 70), Züge fahren schnell mit langsamen Stücken an den Bahnhöfen
+const TEMPI = { zug: [80, 160, 120], sbahn: [60, 100], stadtbahn: [30, 50, 70], bus: [30, 50, 50, 70], faehre: [20], sonst: [30, 50] };
+function tempoVon(r, klasse, meter) {
+  const tempi = TEMPI[klasse], teile = 1 + Math.floor(r() * 3), aus = [];
+  for (let i = 0; i < teile; i++) aus.push(Math.round(meter / teile), tempi[Math.floor(r() * tempi.length)]);
+  return aus;
+}
 const ganz = (r, [a, b]) => Math.floor(a + r() * (b - a + 1));
 const km = ([lon1, lat1], [lon2, lat2]) => Math.hypot((lon2 - lon1) * 111.32 * Math.cos(((lat1 + lat2) / 2) * Math.PI / 180), (lat2 - lat1) * 110.57);
 const versetze = ([lon, lat], dx, dy) => [lon + dx / (111.32 * Math.cos(lat * Math.PI / 180)), lat + dy / 110.57];
@@ -85,7 +93,8 @@ export function baueWelt(orte, anzahl = 5000, saat = 7) {
         const p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
         pts.push(versetze(p, (nx / l) * quer, (ny / l) * quer));
       }
-      wege.push({ schluessel: `w${nr}-${i}`, punkte: kodiere(pts), laenge: d * (1 + Math.abs(bogen) / d / 3) });
+      const laenge = d * (1 + Math.abs(bogen) / d / 3);
+      wege.push({ schluessel: `w${nr}-${i}`, punkte: kodiere(pts), laenge, tempo: tempoVon(zufall(nr * 1009 + i), klasse, laenge * 1000) }); // eigene Folge: die Welt bleibt dieselbe
     }
     const art = arten[Math.floor(r() * arten.length)];
     const linienName = klasse === "zug" ? `${art} ${ganz(r, [1, 99])}` : klasse === "sbahn" ? `S${ganz(r, [1, 9])}` : klasse === "stadtbahn" ? `${art === "U-Bahn" ? "U" : ""}${ganz(r, [1, 19])}` : String(ganz(r, [100, 899]));
@@ -179,7 +188,7 @@ export function kachelAntwort(welt, z, x, y, jetzt, klassen) {
       if (b.an <= stand) continue;
       if (a.ab > stand + 2 * TAKT_S && beine.length) break;
       beine.push({ von: l.stopps[i].id, nach: l.stopps[i + 1].id, ab_soll: a.ab_soll, ab: a.ab, an_soll: b.an_soll, an: b.an, weg: l.wege[i].schluessel });
-      wege[l.wege[i].schluessel] = { punkte: l.wege[i].punkte, art: l.klasse === "zug" || l.klasse === "sbahn" ? "gleis" : "strasse" };
+      wege[l.wege[i].schluessel] = { punkte: l.wege[i].punkte, art: l.klasse === "zug" || l.klasse === "sbahn" ? "gleis" : "strasse", tempo: l.wege[i].tempo };
       halte[l.stopps[i].id] = welt.halte[l.stopps[i].id];
       halte[l.stopps[i + 1].id] = welt.halte[l.stopps[i + 1].id];
     }
@@ -207,7 +216,7 @@ export function fahrzeugAntwort(welt, id, jetzt) {
     id, linie: l.linie, nummer: l.klasse === "zug" ? String(1000 + ((l.nr * 7 + f.k) % 9000)) : null, art: l.art, klasse: l.klasse,
     ziel: welt.halte[l.stopps.at(-1).id].name, betreiber: l.betreiber, echtzeit: f.verspaetung != null, verspaetung: f.verspaetung,
     halte: l.stopps.map((s, i) => ({ id: s.id, ...welt.halte[s.id], an_soll: f.zeiten[i].an_soll, an: f.zeiten[i].an, ab_soll: f.zeiten[i].ab_soll, ab: f.zeiten[i].ab, status: "planmäßig" })),
-    wege: l.wege.map((w) => ({ punkte: w.punkte, art: l.klasse === "zug" || l.klasse === "sbahn" ? "gleis" : "strasse" })),
+    wege: l.wege.map((w) => ({ punkte: w.punkte, art: l.klasse === "zug" || l.klasse === "sbahn" ? "gleis" : "strasse", tempo: w.tempo })),
   };
 }
 

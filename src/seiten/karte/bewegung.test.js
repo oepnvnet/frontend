@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUSGLEICH_MS, Bewegung, ortBei, sollFortschritt, vermesse, wegAnteil } from "./bewegung.js";
+import { AUSGLEICH_MS, BESCHLEUNIGUNG, Bewegung, STUETZEN, fahrprofil, ortBei, profilAnteil, sollFortschritt, vermesse, wegAnteil } from "./bewegung.js";
 
 // Ein gerader Weg von x = 0 bis x = 1 je Abschnitt, damit der Ort direkt den Anteil zeigt
 const weg = (x0) => { const punkte = Float64Array.from([x0, 0, x0 + 0.5, 0, x0 + 1, 0]); return { weg: punkte, laengen: vermesse(punkte) }; };
@@ -119,5 +119,81 @@ describe("Bewegung", () => {
     const neu = abschnitte(-MIN);
     b.neueAntwort(neu, t);
     expect(b.zeige(neu, t + 16, false)).toBeCloseTo(sollFortschritt(neu, t + 16), 5);
+  });
+});
+
+// Zeitanteil, bei dem die Tabelle den Weganteil d erreicht
+const zeitBei = (tabelle, d) => { for (let k = 1; k <= STUETZEN; k++) if (tabelle[k] >= d) return (k - 1 + (d - tabelle[k - 1]) / (tabelle[k] - tabelle[k - 1])) / STUETZEN; return 1; };
+// Höchste Geschwindigkeit (m/s) zwischen zwei Stützstellen in einem Bereich des Wegs, bei der Fahrzeit sekunden
+const hoechst = (p, sekunden, von = 0, bis = 1) => {
+  let v = 0;
+  for (let k = 0; k < STUETZEN; k++) {
+    const d0 = p.tabelle[k], d1 = p.tabelle[k + 1];
+    if (d0 >= von && d1 <= bis) v = Math.max(v, ((d1 - d0) * p.meter) / (sekunden / STUETZEN));
+  }
+  return v;
+};
+
+describe("fahrprofil", () => {
+  it("beginnt bei 0, endet bei 1 und fällt nie", () => {
+    for (const tempo of [[1000, 50], [300, 30, 2000, 100, 150, 30], [5, 50], [80000, 160, 2000, 60]]) {
+      const p = fahrprofil(tempo, BESCHLEUNIGUNG.bus);
+      expect(p.tabelle[0]).toBe(0);
+      expect(p.tabelle[STUETZEN]).toBe(1);
+      for (let k = 1; k <= STUETZEN; k++) expect(p.tabelle[k]).toBeGreaterThanOrEqual(p.tabelle[k - 1]);
+      expect(profilAnteil(p.tabelle, 0)).toBe(0);
+      expect(profilAnteil(p.tabelle, 1)).toBe(1);
+    }
+  });
+
+  it("bleibt in der Tempo-30-Zone länger, als ihr Anteil am Weg ist", () => {
+    // 1 km Tempo 30, dann 1 km Tempo 100: ohne Tempo wäre die Hälfte der Zeit die Hälfte des Wegs
+    const p = fahrprofil([1000, 30, 1000, 100], BESCHLEUNIGUNG.bus);
+    const u = zeitBei(p.tabelle, 0.5);
+    expect(u).toBeGreaterThan(0.6);
+    // Und umgekehrt: 100 vor 30
+    expect(zeitBei(fahrprofil([1000, 100, 1000, 30], BESCHLEUNIGUNG.bus).tabelle, 0.5)).toBeLessThan(0.4);
+    // Fahrzeit: 1 km mit 30 km/h sind 120 s, 1 km mit 100 km/h 36 s, dazu Anfahren und Bremsen
+    expect(p.sekunden).toBeGreaterThan(156);
+    expect(p.sekunden).toBeLessThan(200);
+  });
+
+  it("fährt nie schneller als das Tempo, außer so viel, wie der Fahrplan es verlangt", () => {
+    const tempo = [1000, 30, 1000, 100];
+    const p = fahrprofil(tempo, BESCHLEUNIGUNG.bus);
+    // Mit der eigenen Fahrzeit: höchstens 30 bzw. 100 km/h (etwas Spiel für die Stützstellen)
+    expect(hoechst(p, p.sekunden, 0, 0.49) * 3.6).toBeLessThanOrEqual(30 * 1.02);
+    expect(hoechst(p, p.sekunden) * 3.6).toBeLessThanOrEqual(100 * 1.02);
+    // Verlangt der Fahrplan nur drei Viertel der Zeit, fährt es überall ein Drittel schneller, nicht mehr
+    const knapp = p.sekunden * 0.75;
+    expect(hoechst(p, knapp, 0, 0.49) * 3.6).toBeLessThanOrEqual((30 / 0.75) * 1.02);
+  });
+
+  it("fährt am Halt an und bremst zum nächsten, mit der Beschleunigung der Klasse", () => {
+    const p = fahrprofil([2000, 100], BESCHLEUNIGUNG.zug);
+    // Nach 20 s mit 0,45 m/s²: 90 m von 2 km
+    const u = 20 / p.sekunden;
+    expect(profilAnteil(p.tabelle, u) * 2000).toBeCloseTo(90, -1);
+    expect((1 - profilAnteil(p.tabelle, 1 - u)) * 2000).toBeCloseTo(90, -1);
+    // Ein Bus beschleunigt schneller als ein Zug und ist nach derselben Zeit weiter
+    const bus = fahrprofil([2000, 100], BESCHLEUNIGUNG.bus);
+    expect(profilAnteil(bus.tabelle, 20 / bus.sekunden)).toBeGreaterThan(profilAnteil(p.tabelle, u));
+  });
+
+  it("gibt ohne Tempo nichts zurück", () => {
+    expect(fahrprofil(null)).toBe(null);
+    expect(fahrprofil([])).toBe(null);
+    expect(fahrprofil([100])).toBe(null);
+    expect(fahrprofil([100, 0])).toBe(null);
+    expect(fahrprofil([0, 50])).toBe(null);
+  });
+
+  it("bewegt einen Abschnitt ohne Tempo wie bisher, einen mit Tempo nach der Tabelle", () => {
+    const ohne = abschnitte();
+    for (let t = T0; t <= T0 + 4 * MIN; t += 7000) expect(sollFortschritt(ohne, t)).toBeCloseTo(4 + wegAnteil((t - T0) / (4 * MIN)), 9);
+    const p = fahrprofil([1000, 30, 1000, 100], BESCHLEUNIGUNG.bus);
+    const mit = abschnitte().map((a) => ({ ...a, profil: p.tabelle }));
+    expect(sollFortschritt(mit, T0 + 2 * MIN)).toBeCloseTo(4 + profilAnteil(p.tabelle, 0.5), 9);
+    expect(sollFortschritt(mit, T0 + 2 * MIN)).toBeLessThan(4.45);
   });
 });

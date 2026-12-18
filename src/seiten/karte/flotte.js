@@ -30,7 +30,7 @@ export class Flotte {
     this.fahrzeuge = new Map();
     /** Fahrzeuge in Zeichenreihenfolge (Busse unten, Fernzüge oben) */
     this.liste = [];
-    /** Wege je Schlüssel: { punkte, laengen, art } */
+    /** Wege je Schlüssel: { punkte, laengen, art, tempo }; profilFuer (bewegung.js) merkt sich dort die Tabelle je Klasse */
     this.wege = new Map();
     this.stand = 0;
     this.naechster = 0;
@@ -67,9 +67,9 @@ export class Flotte {
       for (const [k, w] of Object.entries(daten.wege ?? {})) {
         if (neueWege.has(k)) continue;
         const alt = this.wege.get(k);
-        if (alt && alt.text === w.punkte) { neueWege.set(k, alt); continue; }
+        if (alt && alt.text === w.punkte && gleichesTempo(alt.tempo, w.tempo)) { neueWege.set(k, alt); continue; }
         const punkte = dekodiere(w.punkte);
-        if (punkte) neueWege.set(k, { text: w.punkte, punkte, laengen: vermesse(punkte), art: w.art });
+        if (punkte) neueWege.set(k, { text: w.punkte, punkte, laengen: vermesse(punkte), art: w.art, tempo: Array.isArray(w.tempo) ? w.tempo : null });
       }
       for (const [id, h] of Object.entries(daten.halte ?? {})) this.halte.set(id, h);
       for (const f of daten.fahrzeuge ?? []) {
@@ -95,7 +95,7 @@ export class Flotte {
     for (const b of roh.beine ?? []) {
       const w = wege.get(b.weg);
       if (!w || !(b.an >= b.ab)) continue;
-      beine.push({ von: b.von, nach: b.nach, ab: s(b.ab), an: s(b.an), ab_soll: s(b.ab_soll), an_soll: s(b.an_soll), schluessel: b.weg, weg: w.punkte, laengen: w.laengen, nr: 0 });
+      beine.push({ von: b.von, nach: b.nach, ab: s(b.ab), an: s(b.an), ab_soll: s(b.ab_soll), an_soll: s(b.an_soll), schluessel: b.weg, weg: w.punkte, laengen: w.laengen, wegDaten: w, klasse: roh.klasse, nr: 0 });
     }
     let f = this.fahrzeuge.get(roh.id);
     const neu = !f;
@@ -257,6 +257,11 @@ export class Flotte {
     }
     return best;
   }
+}
+
+function gleichesTempo(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return !Array.isArray(a) && !Array.isArray(b);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 function merc(grad, achse) {
