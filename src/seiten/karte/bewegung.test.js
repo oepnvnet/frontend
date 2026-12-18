@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUSGLEICH_MS, BESCHLEUNIGUNG, Bewegung, STUETZEN, fahrprofil, ortBei, profilAnteil, sollFortschritt, vermesse, wegAnteil } from "./bewegung.js";
+import { AUSGLEICH_MS, BESCHLEUNIGUNG, UEBERGANG_M, Bewegung, STUETZEN, fahrprofil, ortBei, profilAnteil, sollFortschritt, vermesse, wegAnteil } from "./bewegung.js";
 
 // Ein gerader Weg von x = 0 bis x = 1 je Abschnitt, damit der Ort direkt den Anteil zeigt
 const weg = (x0) => { const punkte = Float64Array.from([x0, 0, x0 + 0.5, 0, x0 + 1, 0]); return { weg: punkte, laengen: vermesse(punkte) }; };
@@ -195,5 +195,34 @@ describe("fahrprofil", () => {
     const mit = abschnitte().map((a) => ({ ...a, profil: p.tabelle }));
     expect(sollFortschritt(mit, T0 + 2 * MIN)).toBeCloseTo(4 + profilAnteil(p.tabelle, 0.5), 9);
     expect(sollFortschritt(mit, T0 + 2 * MIN)).toBeLessThan(4.45);
+  });
+});
+describe("Übergang am Halt", () => {
+  // Zwei Wege in Hamburg (Mercator), je rund 400 m; der zweite beginnt 8 m neben dem Ende des ersten
+  const y = 0.3205, m = 40075016.686 / Math.cosh(Math.PI * (1 - 2 * y)); // Meter je Einheit
+  const gerade = (x0, y0, meter) => { const punkte = Float64Array.from([x0, y0, x0 + meter / m, y0]); return { weg: punkte, laengen: vermesse(punkte) }; };
+  const a = { nr: 0, ab: 0, an: 60000, ...gerade(0.5, y, 400) };
+  const b = { nr: 1, ab: 90000, an: 150000, ...gerade(0.5 + 400 / m, y + 8 / m, 400) };
+  const abstandM = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) * m;
+
+  it("springt nicht: am Halt steht es am Ende des ersten Wegs und gleitet dann in den zweiten", () => {
+    const ende = [...ortBei([a, b], 1 - 1e-9)];
+    const amHalt = [...ortBei([a, b], 1)];
+    expect(abstandM(ende, amHalt)).toBeLessThan(0.01);
+    // In kleinen Schritten nie mehr als einen Meter auf einmal
+    let vor = amHalt;
+    for (let s = 1; s <= 1.2; s += 0.0025) {
+      const p = [...ortBei([a, b], s)];
+      expect(abstandM(vor, p)).toBeLessThan(1.5);
+      vor = p;
+    }
+    // Nach dem Übergang auf dem zweiten Weg
+    const spaeter = [...ortBei([a, b], 1 + (UEBERGANG_M + 5) / 400)];
+    expect(Math.abs(spaeter[1] - b.weg[1]) * m).toBeLessThan(0.01);
+  });
+
+  it("lässt Wege, die sich treffen, unverändert", () => {
+    const c = { nr: 1, ab: 90000, an: 150000, ...gerade(0.5 + 400 / m, y, 400) };
+    expect(ortBei([a, c], 1.05)[0]).toBeCloseTo(c.weg[0] + 0.05 * 400 / m, 12);
   });
 });

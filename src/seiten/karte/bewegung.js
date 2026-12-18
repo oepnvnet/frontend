@@ -224,14 +224,48 @@ export function punktAuf(punkte, laengen, f, hinweis = 0, ziel = [0, 0, 0, 0]) {
   return ziel;
 }
 
+/** Auf so vielen Metern geht ein Fahrzeug vom Ende des vorigen Wegs in den nächsten über */
+export const UEBERGANG_M = 40;
+
+// Meter je Mercator-Einheit bei y (0 bis 1)
+const meterJe = (y) => 40075016.686 / Math.cosh(Math.PI * (1 - 2 * y));
+
+/**
+ * Wie weit der Anfang des Abschnitts a vom Ende seines Vorgängers v liegt, und auf welchem Anteil von a der Übergang
+ * liegt: { dx, dy, anteil } oder null, wenn beide sich treffen. Der Server legt jedes Paar von Halten für sich auf die
+ * Straße; am selben Halt enden und beginnen zwei Wege darum oft einige Meter auseinander.
+ */
+function uebergang(v, a) {
+  const n = v.weg.length;
+  const dx = v.weg[n - 2] - a.weg[0], dy = v.weg[n - 1] - a.weg[1];
+  if (Math.abs(dx) + Math.abs(dy) < 1e-10) return null; // unter 4 mm
+  const meter = a.laengen[a.laengen.length - 1] * meterJe(a.weg[1]);
+  return { dx, dy, anteil: meter > 0 ? Math.min(0.5, UEBERGANG_M / meter) : 0 };
+}
+
 /**
  * Wo der Fortschritt s auf den Abschnitten liegt: [x, y, Richtung, Index im Weg]. Liegt s vor dem ersten oder hinter
- * dem letzten bekannten Abschnitt, steht das Fahrzeug an dessen Anfang oder Ende.
+ * dem letzten bekannten Abschnitt, steht das Fahrzeug an dessen Anfang oder Ende. Beginnt ein Weg nicht genau dort, wo
+ * der vorige endet, wartet das Fahrzeug am Ende des vorigen und gleitet auf den ersten UEBERGANG_M Metern in den neuen.
  */
 export function ortBei(abschnitte, s, hinweis = 0, ziel = [0, 0, 0, 0]) {
   // Der letzte Abschnitt, der bei s schon begonnen hat; liegt s hinter seinem Ende, steht das Fahrzeug dort
-  let a = abschnitte[0];
-  for (const x of abschnitte) if (x.nr <= s) a = x;
+  let a = abschnitte[0], v = null;
+  for (let i = 0; i < abschnitte.length; i++) {
+    if (abschnitte[i].nr > s) break;
+    a = abschnitte[i];
+    v = i > 0 && abschnitte[i - 1].nr === a.nr - 1 ? abschnitte[i - 1] : null;
+  }
   const f = s <= a.nr ? 0 : s >= a.nr + 1 ? 1 : s - a.nr;
-  return punktAuf(a.weg, a.laengen, f, hinweis, ziel);
+  punktAuf(a.weg, a.laengen, f, hinweis, ziel);
+  if (v && f < 0.5) {
+    if (a.uebergang === undefined || a.uebergangVon !== v) { a.uebergang = uebergang(v, a); a.uebergangVon = v; }
+    const u = a.uebergang;
+    if (u && f < u.anteil) {
+      const t = f / u.anteil, rest = 1 - t * t * (3 - 2 * t);
+      ziel[0] += u.dx * rest;
+      ziel[1] += u.dy * rest;
+    }
+  }
+  return ziel;
 }
