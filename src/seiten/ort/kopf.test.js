@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { bahnhoefe, ersteStunde, kopf, ortsfrage, stunden, stundeInDeutschland, tafelHalt } from "./kopf.js";
 
 const nachts = new Date("2026-12-17T02:00:00Z"); // gestern ist der 16.
@@ -111,6 +111,9 @@ describe("stunden", () => {
   });
 
   it("sagt im Kopf, dass es um die letzten 24 Stunden geht", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T12:00:00+01:00")); // "heute" ist der 17.12.
+    onTestFinished(() => vi.useRealTimers());
     expect(kopf(KOELN, "Köln Hbf", "2026-12-17", nachts, { fenster: true }).vorne).toBe("In Köln Hbf waren Bus und Bahn in den letzten 24 Stunden bei ");
     expect(ortsfrage("Köln", "2026-12-17", "gemeinde", true)).toMatchObject({ stunden: 24, bis: "2026-12-17" });
   });

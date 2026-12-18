@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/svelte";
 import Zahlen from "./Zahlen.svelte";
 import { geh } from "../lib/weg.svelte.js";
@@ -35,6 +35,9 @@ it("zeigt früh am Morgen den letzten vollen Tag statt eines leeren Befunds", as
 
 it("lässt einen Befund ohne Daten ganz weg, statt seinen Platz frei zu halten", async () => {
   // Ohne Tage gibt es keine Wochentage: der Befund meldet sich als leer, das Raster schließt die Lücke
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-17T12:00:00+01:00")); // der 16.12. ist "gestern"
+  onTestFinished(() => vi.useRealTimers());
   vi.stubGlobal("fetch", async (adresse) => {
     const a = String(adresse);
     const d = a.startsWith("/start/zahlen") ? STAND : a.startsWith("/muster/zahlen") ? { ...ZAHLEN, tage: [] } : a.startsWith("/muster/zusammenhang") ? ZUSAMMENHANG : {};
