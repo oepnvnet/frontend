@@ -37,14 +37,19 @@ export const STUETZEN = 256;
 
 /**
  * Wie ein Fahrzeug einen Abschnitt fährt, wenn der Server das Tempo des Wegs nennt (tempo: Meter und km/h im
- * Wechsel, in Fahrtrichtung). Schrittweise entlang des Wegs (alle max(10 m, Länge/500)): vorwärts so schnell, wie
- * Anfahren mit a (m/s²) und das Tempo erlauben, rückwärts so, dass es vor langsameren Stücken und am Halt mit a
- * bremst. Die Zeiten der Schritte ergeben die Fahrzeit; die Tabelle nennt für gleich verteilte Anteile der Fahrzeit
- * den Anteil des Wegs. Fährt das Fahrzeug laut Fahrplan länger oder kürzer, gilt dieselbe Tabelle: Es fährt überall
- * im selben Verhältnis langsamer oder schneller.
- * Gibt { tabelle: Float32Array(STUETZEN + 1), sekunden, meter } zurück, null ohne brauchbares Tempo.
+ * Wechsel, in Fahrtrichtung, mit den Kurven). Schrittweise entlang des Wegs (alle max(10 m, Länge/500)): vorwärts so
+ * schnell, wie Anfahren mit a (m/s²) und das Tempo erlauben, rückwärts so, dass es vor langsameren Stücken und am Halt
+ * mit a bremst. Die Zeiten der Schritte ergeben die Fahrzeit; die Tabelle nennt für gleich verteilte Anteile der
+ * Fahrzeit den Anteil des Wegs.
+ *
+ * sekunden: die Fahrzeit laut Fahrplan (0: die eigene). Bleibt mehr Zeit als nötig, fährt das Fahrzeug auf den
+ * schnellen Stücken langsamer: Eine gemeinsame Höchstgeschwindigkeit (Deckel) sinkt, bis die Fahrt die Zeit füllt;
+ * Kurven, Anfahren und Bremsen bleiben, bis der Deckel unter ihre Geschwindigkeit fällt. Reicht die Zeit nicht, fährt
+ * es überall im selben Verhältnis schneller.
+ * Gibt { tabelle: Float32Array(STUETZEN + 1), sekunden (eigene Fahrzeit ohne Deckel), meter, deckel (m/s, Infinity
+ * ohne), gesamt (Fahrzeit mit Deckel) } zurück, null ohne brauchbares Tempo.
  */
-export function fahrprofil(tempo, a = 1) {
+export function fahrprofil(tempo, a = 1, sekunden = 0) {
   if (!tempo || tempo.length < 2 || tempo.length % 2 || !(a > 0)) return null;
   let meter = 0;
   for (let i = 0; i < tempo.length; i += 2) {
@@ -68,39 +73,60 @@ export function fahrprofil(tempo, a = 1) {
   v[0] = 0; v[n] = 0;
   for (let i = 1; i < n; i++) v[i] = Math.min(grenze[i - 1], grenze[i], Math.sqrt(v[i - 1] ** 2 + 2 * a * dx));
   for (let i = n - 1; i > 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * a * dx));
-  // Zeit bis zu jedem Punkt; im Schritt gleichmäßig beschleunigt
+  // Fahrzeit mit Deckel c (m/s), im Schritt gleichmäßig beschleunigt. Ein Deckel unter dem Profil nimmt ihm nichts von
+  // Anfahren und Bremsen: Es bleibt fahrbar.
+  const dauer = (c) => {
+    let t = 0;
+    for (let i = 0; i < n; i++) {
+      const summe = Math.min(v[i], c) + Math.min(v[i + 1], c);
+      t += summe > 1e-9 ? (2 * dx) / summe : 2 * Math.sqrt(dx / a);
+    }
+    return t;
+  };
+  const eigen = dauer(Infinity);
+  let deckel = Infinity;
+  if (sekunden > eigen * 1.001) {
+    let lo = 0.05, hi = 0;
+    for (let i = 0; i <= n; i++) hi = Math.max(hi, v[i]);
+    for (let k = 0; k < 40 && hi - lo > 0.001; k++) {
+      const c = (lo + hi) / 2;
+      if (dauer(c) > sekunden) lo = c; else hi = c;
+    }
+    deckel = (lo + hi) / 2;
+  }
   zeit[0] = 0;
   for (let i = 0; i < n; i++) {
-    const summe = v[i] + v[i + 1];
+    const summe = Math.min(v[i], deckel) + Math.min(v[i + 1], deckel);
     zeit[i + 1] = zeit[i] + (summe > 1e-9 ? (2 * dx) / summe : 2 * Math.sqrt(dx / a));
   }
-  const sekunden = zeit[n];
+  const gesamt = zeit[n];
   const tabelle = new Float32Array(STUETZEN + 1);
   let i = 0;
   for (let k = 1; k < STUETZEN; k++) {
-    const t = (k / STUETZEN) * sekunden;
+    const t = (k / STUETZEN) * gesamt;
     while (i < n - 1 && zeit[i + 1] < t) i++;
     const d = zeit[i + 1] - zeit[i];
     tabelle[k] = (i + (d > 0 ? (t - zeit[i]) / d : 0)) / n;
   }
   tabelle[STUETZEN] = 1;
-  return { tabelle, sekunden, meter };
+  return { tabelle, sekunden: eigen, meter, deckel, gesamt };
 }
 
 // Zwischenspeicher für fahrprofil: Geschwindigkeit, Zeit und Grenze je Schritt (wächst bei Bedarf)
 let puffer = new Float64Array(3 * 500 + 2);
 
 /**
- * Die Tabelle, nach der ein Fahrzeug der Klasse den Weg w fährt (w.tempo: Meter und km/h im Wechsel), einmal je Weg
- * und Klasse gerechnet und in w.profile gemerkt; null ohne Tempo.
+ * Die Tabelle, nach der ein Fahrzeug der Klasse den Weg w (w.tempo: Meter und km/h im Wechsel) in sekunden fährt,
+ * einmal je Weg, Klasse und Fahrzeit (auf die Sekunde) gerechnet und in w.profile gemerkt; null ohne Tempo.
  */
-export function profilFuer(w, klasse) {
+export function profilFuer(w, klasse, sekunden = 0) {
   if (!w?.tempo) return null;
   w.profile ??= new Map();
-  let p = w.profile.get(klasse);
+  const s = Math.round(sekunden), schluessel = klasse + "|" + s;
+  let p = w.profile.get(schluessel);
   if (p === undefined) {
-    p = fahrprofil(w.tempo, BESCHLEUNIGUNG[klasse] ?? BESCHLEUNIGUNG.sonst)?.tabelle ?? null;
-    w.profile.set(klasse, p);
+    p = fahrprofil(w.tempo, BESCHLEUNIGUNG[klasse] ?? BESCHLEUNIGUNG.sonst, s)?.tabelle ?? null;
+    w.profile.set(schluessel, p);
   }
   return p;
 }
@@ -128,7 +154,7 @@ export function sollFortschritt(abschnitte, t) {
     if (t < a.an) {
       // Die Tabelle entsteht erst, wenn das Fahrzeug den Abschnitt fährt: beim Eintreffen eines Stands wären es sonst
       // Tausende in einem Bild
-      if (a.profil === undefined) a.profil = profilFuer(a.wegDaten, a.klasse);
+      if (a.profil === undefined) a.profil = profilFuer(a.wegDaten, a.klasse, (a.an - a.ab) / 1000);
       const u = (t - a.ab) / (a.an - a.ab);
       return a.nr + (a.profil ? profilAnteil(a.profil, u) : wegAnteil(u));
     }

@@ -226,3 +226,58 @@ describe("Übergang am Halt", () => {
     expect(ortBei([a, c], 1.05)[0]).toBeCloseTo(c.weg[0] + 0.05 * 400 / m, 12);
   });
 });
+describe("Zeit laut Fahrplan", () => {
+  // Bus 218 U Fuhlsbüttel → Preetzer Straße (Hamburg, Streckendatei Fassung 3): biegt bei 363 m mit 14 km/h ab
+  const BUS218 = [25, 30, 44, 14, 294, 30, 14, 14, 12, 50, 8, 37, 156, 50, 38, 32, 24, 50, 14, 23, 158, 50];
+  const kmhIm = (p, sekunden, von, bis) => {
+    // höchste Geschwindigkeit zwischen zwei Stellen des Wegs (Meter), aus der Tabelle bei dieser Fahrzeit
+    let v = 0;
+    for (let k = 0; k < STUETZEN; k++) {
+      const d0 = p.tabelle[k] * p.meter, d1 = p.tabelle[k + 1] * p.meter;
+      if (d1 > von && d0 < bis) v = Math.max(v, ((d1 - d0) / (sekunden / STUETZEN)) * 3.6);
+    }
+    return v;
+  };
+
+  it("biegt auch mit viel Zeit mit 14 bis 17 km/h ab und fährt dafür auf den geraden Stücken langsamer", () => {
+    const eigen = fahrprofil(BUS218, BESCHLEUNIGUNG.bus);
+    expect(eigen.sekunden).toBeLessThan(150); // der Fahrplan gibt 180 s, also bleibt Zeit
+    const p = fahrprofil(BUS218, BESCHLEUNIGUNG.bus, 180);
+    const ecke = kmhIm(p, 180, 366, 374);
+    expect(ecke).toBeGreaterThan(13.5);
+    expect(ecke).toBeLessThan(17);
+    // Auf der Geraden mit Tempo 50 (527 bis 683 m) bleibt es unter 50, aber schneller als an der Ecke
+    const gerade = kmhIm(p, 180, 540, 670);
+    expect(gerade).toBeLessThan(45);
+    expect(gerade).toBeGreaterThan(ecke);
+    expect(p.deckel * 3.6).toBeCloseTo(gerade, 0);
+  });
+
+  it("nimmt in der Bewegung die Fahrzeit des Abschnitts", () => {
+    const a = [{ nr: 0, ab: 0, an: 180000, wegDaten: { tempo: BUS218 }, klasse: "bus", ...weg(0) }];
+    const p = fahrprofil(BUS218, BESCHLEUNIGUNG.bus, 180);
+    expect(sollFortschritt(a, 90000)).toBeCloseTo(profilAnteil(p.tabelle, 0.5), 6);
+  });
+
+  it("füllt die Zeit genau und fällt nie", () => {
+    for (const s of [150, 180, 240, 600]) {
+      const p = fahrprofil(BUS218, BESCHLEUNIGUNG.bus, s);
+      expect(Math.abs(p.gesamt - s) / s).toBeLessThan(0.002);
+      expect(p.tabelle[0]).toBe(0);
+      expect(p.tabelle[STUETZEN]).toBe(1);
+      for (let k = 1; k <= STUETZEN; k++) expect(p.tabelle[k]).toBeGreaterThanOrEqual(p.tabelle[k - 1]);
+    }
+  });
+
+  it("wird bei sehr viel Zeit überall langsam, auch in der Kurve", () => {
+    const p = fahrprofil(BUS218, BESCHLEUNIGUNG.bus, 900);
+    expect(kmhIm(p, 900, 366, 374)).toBeLessThan(5);
+  });
+
+  it("fährt bei zu wenig Zeit überall im selben Verhältnis schneller", () => {
+    const eigen = fahrprofil(BUS218, BESCHLEUNIGUNG.bus);
+    const knapp = fahrprofil(BUS218, BESCHLEUNIGUNG.bus, Math.floor(eigen.sekunden * 0.8));
+    expect(knapp.deckel).toBe(Infinity);
+    expect(Array.from(knapp.tabelle)).toEqual(Array.from(eigen.tabelle));
+  });
+});
