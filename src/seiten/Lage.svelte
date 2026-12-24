@@ -7,20 +7,25 @@
   import { hole, holeEinmal } from "../lib/daten.ts";
   import { setze, weg } from "../lib/weg.svelte.ts";
   import { gewaehlterTag, tag as tagVon, tagImSatz } from "../lib/zeit.ts";
-  import { entstehungZeilen, lageAdresse, lageSatz, minuteAus, stundenDesTags, tagFrage, ursachenZeilen, uhrzeit, zusammen } from "./lage/lage.ts";
+  import {
+    entstehungZeilen, fensterMitte, lageAdresse, lageSatz, letzteMinute, minuteAus, stundenDesTags, tagFrage, ursachenZeilen, uhrzeit, VERKEHR, verkehrAus, verkehrFilter, zusammen,
+  } from "./lage/lage.ts";
+  import { tagMitten } from "./ort/kopf.ts";
   import type { Kartenkonfig } from "../lib/antworten.ts";
 
   /**
-   * Lage: wie es zu einer Uhrzeit bei Zügen und S-Bahnen aussah. Zuerst der Satz zum Zeitpunkt, darunter der Tag
+   * Lage: wie es zu einer Uhrzeit bei Zügen, Trams oder Bussen aussah. Zuerst der Satz zum Zeitpunkt, darunter der Tag
    * Stunde für Stunde (ein Klick auf eine Stunde wählt sie), warum es hakte und wo Verspätung dazukam.
-   * Tag und Uhrzeit stehen in der Adresse; der Regler schreibt die Uhrzeit erst beim Loslassen hinein.
+   * Tag, Uhrzeit und Verkehrsmittel stehen in der Adresse; heute endet der Regler bei jetzt, er schreibt die Uhrzeit erst beim Loslassen hinein.
    */
   const WISSEN: { wert: "ist" | "stand"; name: string }[] = [{ wert: "ist", name: "Tatsächlich" }, { wert: "stand", name: "Angezeigt" }];
 
   const tag = $derived(gewaehlterTag(weg.frage));
   const heute = $derived(tag === tagVon(0));
   const wissen = $derived(weg.frage.wissen === "stand" ? "stand" : "ist");
+  const verkehr = $derived(verkehrAus(weg.frage.verkehr));
   const minute = $derived(minuteAus(weg.frage.zeit, tag));
+  const letzte = $derived(letzteMinute(tag));
   // Während des Ziehens zeigt der Regler seine Zeit, gefragt wird erst beim Loslassen
   let gezogen = $state<number | null>(null);
   const angezeigt = $derived(gezogen ?? minute);
@@ -28,23 +33,17 @@
   $effect(() => { document.title = "Lage zu jeder Uhrzeit | oepnv.net"; });
 
   const frageLage = $derived.by(() => {
-    const t = tag, m = minute, w = wissen, lies = heute ? hole : holeEinmal;
+    const t = tag, m = minute, w = wissen, v = verkehr, lies = heute ? hole : holeEinmal;
     return async () => {
-      const [konfig, d] = await Promise.all([holeEinmal("/karte/konfig").catch((): Partial<Kartenkonfig> => ({})), lies(lageAdresse(t, m, w))]);
-      return { m, satz: lageSatz(zusammen(d), m, konfig.fenster_min ?? 30) };
+      const konfig = await holeEinmal("/karte/konfig").catch((): Partial<Kartenkonfig> => ({}));
+      const fenster = konfig.fenster_min ?? 30, mitte = fensterMitte(m, t, fenster);
+      return { m, v, satz: lageSatz(zusammen(await lies(lageAdresse(t, mitte, w, v))), m, fenster, { mitte, was: v.was }) };
     };
   });
-  const frageTag = $derived.by(() => {
-    const t = tag, lies = heute ? hole : holeEinmal;
-    return async () => {
-      const [d, u, e] = await Promise.all([
-        lies("/erkunden/abfrage", tagFrage(t)).catch(() => null),
-        lies("/muster/ursachen", { von: t, bis: t }).catch(() => null),
-        lies("/muster/entstehung", { von: t, bis: t, filter: [] }).catch(() => null),
-      ]);
-      return { stunden: stundenDesTags(d, t), ursachen: ursachenZeilen(u), hinweis: u?.hinweis ?? "", entstehung: entstehungZeilen(e) };
-    };
-  });
+  // Jeder Teil des Tages lädt für sich: scheitert einer, sagt er es, und die anderen stehen trotzdem da
+  const frageStunden = $derived.by(() => { const t = tag, v = verkehr, lies = heute ? hole : holeEinmal; return async () => ({ t, stunden: stundenDesTags(await lies("/erkunden/abfrage", tagFrage(t, v)), t) }); });
+  const frageGruende = $derived.by(() => { const t = tag, v = verkehr, lies = heute ? hole : holeEinmal; return async () => ({ t, zeilen: v.gruende ? ursachenZeilen(await lies("/muster/ursachen", { von: t, bis: t })) : [] }); });
+  const frageEntstehung = $derived.by(() => { const t = tag, v = verkehr, lies = heute ? hole : holeEinmal; return async () => ({ t, zeilen: entstehungZeilen(await lies("/muster/entstehung", { von: t, bis: t, filter: verkehrFilter(v) })) }); });
 
   function lass(e: Event & { currentTarget: HTMLInputElement }) {
     gezogen = null;
@@ -58,9 +57,10 @@
 <div class="steuer">
   <Tagwahl />
   <div class="uhr">
-    <Regler min={0} max={1435} schritt={5} wert={angezeigt} onwechsel={(w) => (gezogen = w)} onchange={lass}>Uhrzeit <b>{uhrzeit(angezeigt)}</b></Regler>
+    <Regler min={0} max={letzte} schritt={5} wert={angezeigt} onwechsel={(w) => (gezogen = w)} onchange={lass}>Uhrzeit <b>{uhrzeit(angezeigt)}</b></Regler>
     {#if heute && weg.frage.zeit}<Knopf art="text" onclick={() => setze({ zeit: "" })}>Jetzt</Knopf>{/if}
   </div>
+  <Wahl optionen={VERKEHR} wert={verkehr.wert} name="Verkehrsmittel" onwahl={(w) => setze({ verkehr: w })} />
   <Wahl optionen={WISSEN} wert={wissen} name="Zeiten" onwahl={(w) => setze({ wissen: w })} />
 </div>
 
@@ -71,40 +71,47 @@
         <h1>{#each d.satz.kopf as [t, fett]}{#if fett}<span class="zahl">{t}</span>{:else}{t}{/if}{/each}</h1>
         <p class="lesen">{#each d.satz.satz as [t, fett]}{#if fett}<b>{t}</b>{:else}{t}{/if}{/each}</p>
       {:else}
-        <h1>Um {uhrzeit(d.m)} Uhr kam kein Zug und keine S-Bahn an.</h1>
+        <h1>Um {uhrzeit(d.m)} Uhr kam {d.v.keiner} an.</h1>
         <p class="lesen">Wähl eine andere Uhrzeit oder einen anderen Tag.</p>
       {/if}
     {/snippet}
   </Laden></div>
 
-  <Laden frage={frageTag} zeilen={6}>
-    {#snippet children(d)}
-      <div class="lauf">
-        <h2>{tagImSatz(tag)} Stunde für Stunde</h2>
-        <!-- Ein Klick auf eine Stunde wählt sie als Uhrzeit, zur halben Stunde -->
-        <Verlauf werte={d.stunden} gewaehlt={d.stunden.some((x) => x.zeit === stundeGewaehlt && x.wert != null) ? stundeGewaehlt : null} onwahl={(s) => setze({ zeit: `${s.zeit.slice(11, 13)}:30` })} />
-        {#if d.ursachen.length}
-          <h2>Warum es hakte</h2>
-          <Balkenliste zeilen={d.ursachen} ordnung="gegeben" bis={100} anzahl={6} />
-        {/if}
-        {#if d.entstehung.length}
-          <h2>Wo am meisten Verspätung dazukam</h2>
-          <Balkenliste zeilen={d.entstehung} ordnung="gegeben" anzahl={5} menge="Abschnitte" breit />
-        {/if}
-      </div>
-      <SoGerechnet>
-        <p>Der Satz oben zählt Züge und S-Bahnen, die um die gewählte Uhrzeit ankamen. „Angezeigt“ zeigt die Verspätungen so, wie die Anzeigen sie damals kannten, „Tatsächlich“ so, wie es am Ende kam.</p>
-        <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Stunden mit wenigen Fahrten sind blass, weil sie wenig aussagen.</p>
-        {#if d.hinweis}<p>Gründe: {d.hinweis}</p>{/if}
-        <p>Verspätung, die dazukam: die Minuten, um die Züge zwischen zwei Halten später wurden, über alle Fahrten des Tages zusammengezählt.</p>
-      </SoGerechnet>
+  <Laden frage={frageStunden} zeilen={6}>
+    {#snippet children({ t, stunden })}
+      <h2>{tagImSatz(t)} Stunde für Stunde</h2>
+      <!-- Ein Klick auf eine Stunde wählt sie als Uhrzeit, zur halben Stunde -->
+      <Verlauf werte={stunden} gewaehlt={stunden.some((x) => x.zeit === stundeGewaehlt && x.wert != null) ? stundeGewaehlt : null} onwahl={(s) => setze({ zeit: `${s.zeit.slice(11, 13)}:30` })} />
     {/snippet}
   </Laden>
+  <!-- Gründe und Abschnitte gelten für den ganzen Tag, nicht für die Uhrzeit oben: die Überschriften nennen ihn -->
+  <Laden frage={frageGruende} zeilen={6}>
+    {#snippet children({ t, zeilen })}
+      {#if zeilen.length}
+        <h2>Warum es {tagMitten(t)} hakte</h2>
+        <Balkenliste {zeilen} ordnung="gegeben" bis={100} anzahl={6} />
+      {/if}
+    {/snippet}
+  </Laden>
+  <Laden frage={frageEntstehung} zeilen={5}>
+    {#snippet children({ t, zeilen })}
+      {#if zeilen.length}
+        <h2>Wo {tagMitten(t)} am meisten Verspätung dazukam</h2>
+        <Balkenliste {zeilen} ordnung="gegeben" anzahl={5} menge="Abschnitte" breit />
+      {/if}
+    {/snippet}
+  </Laden>
+  <SoGerechnet>
+    <p>Oben ist jeder Halt um die gewählte Uhrzeit gezählt, alle Fahrten zusammen. „Angezeigt“ zeigt die Verspätungen so, wie die Anzeigen sie damals kannten, „Tatsächlich“ so, wie es am Ende kam.</p>
+    <p>Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Stunden, in denen kaum etwas hielt, bleiben ohne Säule.</p>
+    {#if verkehr.gruende}<p>Gründe nennt nur die Deutsche Bahn, für ihre Züge; ein Zug kann mehrere Gründe haben.</p>{/if}
+    <p>Verspätung, die dazukam: die Minuten, um die sie zwischen zwei Halten später wurden, über alle Fahrten des Tages zusammengezählt.</p>
+  </SoGerechnet>
 </div>
 
 <style>
   .steuer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--a-4) var(--a-6); margin-bottom: var(--a-6); }
-  .uhr { display: flex; align-items: flex-end; gap: var(--a-3); flex: 1 1 320px; max-width: 480px; }
+  .uhr { display: flex; align-items: flex-end; gap: var(--a-3); flex: 1 1 240px; max-width: 480px; }
   .uhr > :global(:first-child) { flex: 1; }
   .lage { max-width: 860px; }
   /* Der Satz zum Zeitpunkt hat seine Höhe, bevor er da ist */

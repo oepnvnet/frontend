@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entstehungZeilen, lageSatz, minuteAus, stundenDesTags, tagFrage, ursachenSatz, ursachenZeilen, uhrzeit, zeitpunkt, zusammen } from "./lage.ts";
+import { entstehungZeilen, fensterMitte, fensterText, lageAdresse, letzteMinute, verkehrAus, lageSatz, minuteAus, stundenDesTags, tagFrage, ursachenSatz, ursachenZeilen, uhrzeit, zeitpunkt, zusammen } from "./lage.ts";
 import { teilweise } from "../../lib/testhilfe.ts";
 
 const text = (teile: [string, ...unknown[]][]) => teile.map(([t]) => t).join("");
@@ -11,6 +11,24 @@ describe("Lage", () => {
     expect(minuteAus("", "2026-12-16", jetzt)).toBe(8 * 60);
     expect(minuteAus("25:00", "2026-12-17", jetzt)).toBe(6 * 60 + 15);
     expect(uhrzeit(8 * 60 + 5)).toBe("08:05");
+  });
+
+  it("endet heute bei jetzt und zählt keine Fahrten, die erst noch kommen", () => {
+    const jetzt = new Date("2026-12-24T18:26:00Z"); // 19:26 in Deutschland
+    expect(uhrzeit(minuteAus("20:05", "2026-12-24", jetzt))).toBe("19:25");
+    expect(uhrzeit(minuteAus("20:05", "2026-12-23", jetzt))).toBe("20:05");
+    expect(uhrzeit(letzteMinute("2026-12-23", jetzt))).toBe("23:55");
+    const mitte = fensterMitte(19 * 60 + 25, "2026-12-24", 30, jetzt);
+    expect(fensterText(mitte, 30)).toBe("Zwischen 18:55 und 19:25 Uhr");
+    expect(fensterMitte(8 * 60, "2026-12-24", 30, jetzt)).toBe(8 * 60);
+  });
+
+  it("nimmt das Verkehrsmittel aus der Adresse in jede Frage mit", () => {
+    const bus = verkehrAus("bus");
+    expect(lageAdresse("2026-12-23", 1020, "ist", bus)).toContain("verkehr=bus");
+    expect(tagFrage("2026-12-23", bus).filter[0].werte).toEqual(["Bus"]);
+    expect(lageSatz({ ankuenfte: 9, ausfaelle: 0, mittel: 1 }, 1020, 30, { was: bus.was })!.kopf[0][0]).toBe("Um 17:00 Uhr kamen Busse im Schnitt ");
+    expect(verkehrAus("zug,sbahn,stadtbahn,bus").wert).toBe("zug,sbahn");
   });
 
   it("fragt den Zeitpunkt in deutscher Ortszeit, auch im Sommer", () => {
@@ -26,8 +44,8 @@ describe("Lage", () => {
     ] } };
     const z = zusammen(antwort);
     expect(z).toMatchObject({ ankuenfte: 45, ausfaelle: 3, mittel: 2 });
-    expect(text(lageSatz(z, 8 * 60, 30)!.kopf)).toBe("Um 08:00 Uhr kamen Züge und S-Bahnen im Schnitt 2,0 Minuten zu spät.");
-    expect(text(lageSatz(z, 8 * 60, 30)!.satz)).toBe("Zwischen 7:45 und 8:15 Uhr kamen 45 Züge und S-Bahnen an, 3 Halte fielen aus.");
+    expect(text(lageSatz(z, 8 * 60, 30)!.kopf)).toBe("Um 08:00 Uhr kamen Züge und S-Bahnen im Schnitt 2,0 Minuten später als geplant.");
+    expect(text(lageSatz(z, 8 * 60, 30)!.satz)).toBe("Zwischen 7:45 und 8:15 Uhr hielten sie zusammen 45-mal, dazu fielen 3 Halte aus.");
     expect(lageSatz(zusammen({ halte: { features: [] } }), 0)).toBeNull();
   });
 
@@ -37,8 +55,8 @@ describe("Lage", () => {
     expect(zusammen(antwort)).toEqual({ ankuenfte: 12345, ausfaelle: 17, mittel: 1.84, halte: 812 });
     const ohneEchtzeit = zusammen(teilweise({ summe: { ankuenfte: 3, ausfaelle: 0, mit_echtzeit: 0, mittel_min: null, halte: 2 } }));
     expect(ohneEchtzeit.mittel).toBeNull();
-    expect(text(lageSatz(ohneEchtzeit, 8 * 60)!.kopf)).toBe("Um 08:00 Uhr fuhren 3 Züge und S-Bahnen an ihre Halte.");
-    expect(text(lageSatz(ohneEchtzeit, 8 * 60)!.satz)).toBe("Zwischen 7:45 und 8:15 Uhr kamen 3 Züge und S-Bahnen an.");
+    expect(text(lageSatz(ohneEchtzeit, 8 * 60)!.kopf)).toBe("Um 08:00 Uhr wurden für Züge und S-Bahnen keine tatsächlichen Zeiten gemeldet.");
+    expect(text(lageSatz(ohneEchtzeit, 8 * 60)!.satz)).toBe("Zwischen 7:45 und 8:15 Uhr hielten sie zusammen 3-mal.");
   });
 
   it("nennt den häufigsten Grund des Tages", () => {
@@ -57,7 +75,7 @@ describe("Lage als Bild", () => {
     const d = { verlauf: [{ wert: "2026-12-16 08", kennzahl: 85, mit_echtzeit: 900 }, { wert: "2026-12-16 09", kennzahl: 90, mit_echtzeit: 0 }] };
     const s = stundenDesTags(teilweise(d), "2026-12-16");
     expect(s).toHaveLength(24);
-    expect(s[8]).toEqual({ zeit: "2026-12-16 08", wert: 85, blass: false });
+    expect(s[8]).toEqual({ zeit: "2026-12-16 08", wert: 85, wenig: false });
     expect(s[9].wert).toBeNull();
   });
 
