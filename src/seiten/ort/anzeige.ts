@@ -1,10 +1,9 @@
 // Die Anzeige im Vollbild: die nächsten Abfahrten oder Ankünfte eines Halts ab jetzt, groß wie am Bahnsteig, aus
 // GET /karte/tafel. Sie frischt sich jede halbe Minute auf.
 
-import { zugTitel } from "../../lib/zuege.ts";
-import { gleisNummer, tafelAdresse, type Tafelwahl } from "./tafel.ts";
+import { ausfallText, gleisNummer, ladeZeitraum, VERKEHR, zielAnDerTafel, zugAnDerTafel, type Tafelwahl } from "./tafel.ts";
 import type { Stufe } from "@oepnvnet/style";
-import type { Tafel, Tafelzeile } from "../../lib/antworten.ts";
+import type { Tafelzeile } from "../../lib/antworten.ts";
 
 /** So viele Zeilen zeigt die Anzeige höchstens. */
 export const ZEILEN = 12;
@@ -20,44 +19,42 @@ export const ortszeit = (jetzt = new Date()) => ORTSZEIT.format(jetzt).replace("
 /** Die Uhrzeit oben in der Anzeige: „08:05“. */
 export const uhrzeit = (jetzt = new Date()) => ortszeit(jetzt).slice(11, 16);
 
-/** Die Adresse der ersten Seite: ab der laufenden Minute, eine Minute zurück, damit eine Fahrt am Bahnsteig noch dasteht. */
-export const anzeigeAdresse = (wahl: Tafelwahl, jetzt = new Date()) => tafelAdresse(wahl, ortszeit(new Date(jetzt.getTime() - 60_000)));
+// So weit zurück stehen noch Verspätete auf der Tafel, und so weit voraus sucht die Anzeige, in Stunden
+const ZURUECK = 6, VORAUS = 6;
+const minuten = (jetzt: Date, m: number) => ortszeit(new Date(jetzt.getTime() + m * 60_000));
 
-const schluessel = (z: Tafelzeile) => `${z.soll}|${z.linie}|${z.nummer ?? ""}|${z.richtung}`;
+/** Wann eine Fahrt wohl weg ist: Plan plus Verspätung. */
+const wegUm = (z: Tafelzeile) => Date.parse(z.soll) + Math.max(0, z.verspaetung_min ?? 0) * 60_000;
 
-export interface Anzeigezeile { schluessel: string; zeit: string; linie: string; ziel: string; gleis: string; neuesGleis: boolean; hinweis: string; stufe: Stufe | "" }
+/** Lädt so viele Fahrten ab jetzt (eine Minute zurück, damit eine am Bahnsteig noch dasteht), wie die Anzeige braucht. */
+export async function ladeAnzeige(hole: Parameters<typeof ladeZeitraum>[0], wahl: Tafelwahl, jetzt = new Date()) {
+  const ab = minuten(jetzt, -1);
+  const genug = (zeilen: Tafelzeile[], sicher: string) => zeilen.filter((z) => wegUm(z) >= jetzt.getTime() - 60_000 && ortszeit(new Date(wegUm(z))) < sicher).length >= ZEILEN;
+  const s = await ladeZeitraum(hole, wahl, minuten(jetzt, -60 * ZURUECK), minuten(jetzt, 60 * VORAUS), genug, { zeilen: [], stroeme: [{ klassen: VERKEHR[wahl.verkehr], ab }] });
+  return s.zeilen;
+}
+
+export interface Anzeigezeile { schluessel: string; zeit: string; linie: string; ziel: string; gleis: string; neuesGleis: boolean; hinweis: string; stufe: Stufe | ""; ausfall: boolean }
 
 /**
- * Die Zeilen der Anzeige aus einer oder mehreren Seiten der Tafel: die nächsten `anzahl` Fahrten, die noch nicht weg
- * sind (Plan plus Verspätung liegt höchstens eine Minute zurück), nach Plan geordnet, jede einmal.
- * Je Zeile { schluessel, zeit, linie, ziel, gleis, neuesGleis, hinweis, stufe }: hinweis „+5“ oder „fällt aus“.
+ * Die Zeilen der Anzeige: die `anzahl` Fahrten, die als Nächstes abfahren (Plan plus Verspätung), nach Plan geordnet. So
+ * verdrängen zwölf Verspätete nicht den Zug, der pünktlich in zwei Minuten fährt.
+ * Je Zeile { schluessel, zeit, linie, ziel, gleis, neuesGleis, hinweis, stufe, ausfall }: hinweis „+5“, „fällt aus“, „hält nicht“.
  */
-export function anzeigeZeilen(seiten: (Pick<Tafel, "zeilen"> | null | undefined)[], jetzt = new Date(), anzahl = ZEILEN): Anzeigezeile[] {
-  const gesehen = new Set<string>();
-  const alle: Tafelzeile[] = [];
-  for (const s of seiten) for (const z of s?.zeilen ?? []) {
-    const k = schluessel(z);
-    if (gesehen.has(k)) continue;
-    gesehen.add(k);
-    alle.push(z);
-  }
-  return alle
-    .filter((z) => Date.parse(z.soll) + Math.max(0, z.verspaetung_min ?? 0) * 60_000 >= jetzt.getTime() - 60_000)
-    .sort((a, b) => a.soll.localeCompare(b.soll))
+export function anzeigeZeilen(zeilen: Tafelzeile[], jetzt = new Date(), anzahl = ZEILEN): Anzeigezeile[] {
+  return zeilen
+    .filter((z) => wegUm(z) >= jetzt.getTime() - 60_000)
+    .sort((a, b) => wegUm(a) - wegUm(b) || a.soll.localeCompare(b.soll))
     .slice(0, anzahl)
+    .sort((a, b) => a.soll.localeCompare(b.soll))
     .map((z) => {
-      const ausfall = z.status === "ausgefallen" || z.status === "halt_entfaellt";
+      const ausfall = !!ausfallText(z);
       const v = z.verspaetung_min == null ? null : Math.max(0, Math.round(z.verspaetung_min));
       const gleis = gleisNummer(z.gleis), neu = gleisNummer(z.gleis_ist);
       return {
-        schluessel: schluessel(z), zeit: z.soll.slice(11, 16), linie: zugTitel(z.linie, z.nummer), ziel: z.richtung, gleis: neu || gleis, neuesGleis: !!neu && neu !== gleis,
-        hinweis: ausfall ? "fällt aus" : v! > 0 ? `+${v}` : "", stufe: ausfall || v! >= 10 ? "schlecht" : v! > 0 ? "zaeh" : "",
+        schluessel: `${z.soll}|${z.linie}|${z.nummer ?? ""}|${z.richtung}`, zeit: z.soll.slice(11, 16), linie: zugAnDerTafel(z), ziel: zielAnDerTafel(z),
+        gleis: ausfall ? "" : neu || gleis, neuesGleis: !!neu && neu !== gleis, ausfall,
+        hinweis: z.status === "halt_entfaellt" ? "hält nicht" : ausfall ? "fällt aus" : v! > 0 ? `+${v}` : "", stufe: ausfall || v! >= 10 ? "schlecht" : v! > 0 ? "zaeh" : "",
       };
     });
 }
-
-/** Die Zeit, ab der die nächste Seite fragt: die Minute der letzten Zeile; null, wenn die Seite leer ist. */
-export const naechsteZeit = (seite: Pick<Tafel, "zeilen"> | null | undefined) => {
-  const l = seite?.zeilen?.at(-1);
-  return l ? `${l.soll.slice(0, 10)} ${l.soll.slice(11, 16)}` : null;
-};

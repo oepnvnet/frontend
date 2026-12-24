@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ZUERST, fahrt, gleisNummer, hatMehr, ladeStunde, mehrText, nimmSeite, tafelAdresse, zugName } from "./tafel.ts";
+import { ausfallText, fahrt, fertig, gleisNummer, hatMehr, ladeStunde, mehrText, SEITE, siebe, tafelAdresse, zugName, ZUERST, type Tafelwahl } from "./tafel.ts";
 import { teilweise } from "../../lib/testhilfe.ts";
 import type { Tafelzeile } from "../../lib/antworten.ts";
 
@@ -30,43 +30,63 @@ describe("tafelAdresse", () => {
   });
 });
 
-describe("nimmSeite", () => {
-  it("behält nur Fahrten der Stunde und weiß, wo die nächste Seite beginnt", () => {
-    const s = nimmSeite({ zeilen: [] }, teilweise(SEITE_17), "2026-12-16", 17);
-    expect(s.zeilen.map((x) => x.soll.slice(11, 16))).toEqual(["17:00", "17:03", "17:05", "17:11"]);
-    expect(s.fertig).toBe(false);
-    expect(s.weiter).toBe("2026-12-16 17:11");
+// Ein Server wie die Auskunft: ab `zeit` höchstens SEITE Zeilen nach Plan, vorn die Verspäteten, die noch nicht weg sind
+function server(alle: Tafelzeile[]) {
+  const min = (t: string) => Date.parse(t) / 60_000;
+  return vi.fn(async (adresse: string) => {
+    const q = new URL(adresse, "http://x").searchParams, zeit = min(q.get("zeit")!.replace(" ", "T") + ":00+01:00"), klassen = q.get("verkehr")?.split(",");
+    return { zeilen: alle.filter((x) => (!klassen || klassen.includes(x.verkehr)) && min(x.soll) + Math.max(0, x.verspaetung_min ?? 0) >= zeit - 2).sort((a, b) => a.soll.localeCompare(b.soll)).slice(0, SEITE) };
+  });
+}
+const zwei = (n: number) => String(n).padStart(2, "0");
+const wahl = (verkehr: Tafelwahl["verkehr"]): Tafelwahl => ({ ort: "Hamburg Hbf", art: "ab", verkehr });
+
+describe("ladeStunde", () => {
+  // Wie Hamburg Hbf um 17 Uhr: 25 verspätete Busse und S-Bahnen von vorher füllen die erste Seite, dann je Minute ein Bus, eine S-Bahn und alle fünf Minuten ein Zug
+  const spaet = Array.from({ length: 25 }, (_, i) => z(`16:${zwei(30 + i)}`, i % 2 ? "112" : "S3", String(i), "Osterbrookplatz", { verkehr: i % 2 ? "bus" : "sbahn", verspaetung_min: 40 }));
+  const stunde = Array.from({ length: 60 }, (_, m) => [z(`17:${zwei(m)}`, "5", `b${m}`, "Burgwedel", { verkehr: "bus" }), z(`17:${zwei(m)}`, "S1", `s${m}`, "Wedel", { verkehr: "sbahn" }),
+    ...(m % 5 ? [] : [z(`17:${zwei(m)}`, "RE8", `r${m}`, "Lübeck Hbf", { verkehr: "zug" })])]).flat();
+  const alle = teilweise<Tafelzeile[]>([...spaet, ...stunde, z("18:01", "RE8", "x", "Lübeck Hbf", { verkehr: "zug" })]);
+
+  it("zeigt die ersten Fahrten einer Stunde, auch wenn Verspätete von vorher eine ganze Seite füllen", async () => {
+    const s = await ladeStunde(teilweise(server(alle)), wahl("alle"), "2026-12-16", 17);
+    expect(s.zeilen.slice(0, 5).map((x) => `${x.soll.slice(11, 16)} ${x.linie}`).sort()).toEqual(["17:00 5", "17:00 RE8", "17:00 S1", "17:01 5", "17:01 S1"]);
+    expect(fertig(s)).toBe(false);
   });
 
-  it("zählt Fahrten von der vorigen Seite nicht doppelt und endet nach der Stunde", () => {
-    const s = nimmSeite(nimmSeite({ zeilen: [] }, teilweise(SEITE_17), "2026-12-16", 17), teilweise(SEITE_1711), "2026-12-16", 17);
+  it("lädt mit `alle` jede Fahrt der Stunde einmal, auch über zwölf Seiten", async () => {
+    const hole = server(alle);
+    const s = await ladeStunde(teilweise(hole), wahl("alle"), "2026-12-16", 17, { alle: true });
+    expect(s.zeilen).toHaveLength(stunde.length);
+    expect(fertig(s)).toBe(true);
+  });
+
+  it("fragt eine kleine Tafel einmal und lädt später nur den Rest", async () => {
+    const klein = server(teilweise(SEITE_17.zeilen.concat(SEITE_1711.zeilen.slice(2)).map((x) => ({ ...x, verkehr: "zug" }))));
+    const s = await ladeStunde(teilweise(klein), wahl("zuege"), "2026-12-16", 17);
+    expect(klein).toHaveBeenCalledTimes(1);
     expect(s.zeilen.map((x) => x.linie)).toEqual(["S19", "RB24", "RB26", "ICE 43", "ICE 55", "S11"]);
-    expect(s.fertig).toBe(true);
-    expect(s.weiter).toBeNull();
-  });
-
-  it("hört auf, wenn eine Seite nichts Neues bringt", () => {
-    const eins = nimmSeite({ zeilen: [] }, teilweise(SEITE_17), "2026-12-16", 17);
-    expect(nimmSeite(eins, teilweise(SEITE_17), "2026-12-16", 17).fertig).toBe(true);
-  });
-
-  it("nimmt aus einer leeren Seite nichts und ist fertig", () => {
-    expect(nimmSeite({ zeilen: [] }, { zeilen: [] }, "2026-12-16", 3)).toMatchObject({ zeilen: [], fertig: true });
+    const hole = server(alle);
+    const erst = await ladeStunde(teilweise(hole), wahl("zuege"), "2026-12-16", 17);
+    const ganz = await ladeStunde(teilweise(hole), wahl("zuege"), "2026-12-16", 17, { alle: true, stand: erst });
+    expect(ganz.zeilen).toHaveLength(72);
+    expect(hole.mock.calls.filter(([a]) => a.includes("zeit=2026-12-16+17%3A00"))).toHaveLength(1);
   });
 });
 
-describe("ladeStunde", () => {
-  it("holt zuerst eine Seite und mit `alle` den Rest der Stunde", async () => {
-    const hole = vi.fn(async (a) => (a.includes("17%3A00") ? SEITE_17 : SEITE_1711));
-    const wahl = { ort: "Köln Hbf", art: "ab", verkehr: "zuege" };
-    const erst = await ladeStunde(teilweise(hole), teilweise(wahl), "2026-12-16", 17);
-    expect(hole).toHaveBeenCalledTimes(1);
-    expect(erst.zeilen).toHaveLength(4);
-    const ganz = await ladeStunde(teilweise(hole), teilweise(wahl), "2026-12-16", 17, { alle: true, stand: erst });
-    expect(hole).toHaveBeenCalledTimes(2);
-    expect(hole.mock.calls[1][0]).toContain("zeit=2026-12-16+17%3A11");
-    expect(ganz).toMatchObject({ fertig: true });
-    expect(ganz.zeilen).toHaveLength(6);
+describe("siebe", () => {
+  it("findet Fahrten nach Linie, Ziel und nächsten Halten, auch ohne Umlaute", () => {
+    const zeilen: Tafelzeile[] = teilweise([z("17:01", "ICE 42", "618", "Kiel Hbf", { zug: "ICE 618" }), z("17:02", "5", "1", "Burgwedel", { ueber: ["Hoheluftbrücke"] }), z("17:03", "15", "2", "Lübeck, ZOB")]);
+    const namen = (t: string) => siebe(zeilen, t).map((x) => x.linie);
+    expect([namen("5"), namen("ice 618"), namen("lubeck"), namen("hoheluft"), namen("")]).toEqual([["5"], ["ICE 42"], ["15"], ["5"], ["ICE 42", "5", "15"]]);
+  });
+});
+
+describe("Ausfall", () => {
+  it("unterscheidet die ganze Fahrt von einem ausgelassenen Halt, vorher und nachher", () => {
+    const vorher = new Date("2026-12-16T17:00:00+01:00"), nachher = new Date("2026-12-16T18:00:00+01:00");
+    const texte = (status: string) => [vorher, nachher].map((t) => ausfallText({ status, soll: "2026-12-16T17:14:00+01:00" }, t));
+    expect([texte("ausgefallen"), texte("halt_entfaellt"), texte("planmäßig")]).toEqual([["fällt aus", "fiel aus"], ["hält hier nicht", "hielt hier nicht"], ["", ""]]);
   });
 });
 
@@ -83,20 +103,21 @@ describe("fahrt", () => {
   });
 
   it("kennt Ausfälle und Fahrten ohne Echtzeit", () => {
-    expect(fahrt(teilweise(SEITE_1711.zeilen[2]))).toMatchObject({ ausfall: true, verspaetung: 0 });
+    expect(fahrt(teilweise(SEITE_1711.zeilen[2]))).toMatchObject({ ausfall: "hielt hier nicht", verspaetung: 0 });
     // Ohne Meldung weiß niemand, ob die Fahrt pünktlich war: Fahrt sagt dann „ohne Echtzeit“
-    expect(fahrt(teilweise(SEITE_1711.zeilen[3]))).toMatchObject({ ausfall: false, verspaetung: null, gleis: "10" });
+    expect(fahrt(teilweise(SEITE_1711.zeilen[3]))).toMatchObject({ ausfall: "", verspaetung: null, gleis: "10" });
+    expect(fahrt(teilweise({ ...SEITE_17.zeilen[4], zug: "ICE 106", ziel_name: "Hamburg-Altona" }))).toMatchObject({ linie: "ICE 106", ziel: "Hamburg-Altona" });
   });
 });
 
 describe("mehr", () => {
   it("bietet alle an, wenn die Stunde mehr hat, als sie zeigt", () => {
-    const viele = { zeilen: Array(ZUERST + 1).fill({}), fertig: true };
+    const viele = { zeilen: Array(ZUERST + 1).fill({}), stroeme: [] };
     expect(hatMehr(teilweise(viele))).toBe(true);
-    expect(hatMehr(teilweise({ zeilen: [teilweise({})], fertig: true }))).toBe(false);
-    expect(hatMehr(teilweise({ zeilen: [teilweise({})], fertig: false }))).toBe(true);
+    expect(hatMehr(teilweise({ zeilen: [teilweise({})], stroeme: [] }))).toBe(false);
+    expect(hatMehr(teilweise({ zeilen: [teilweise({})], stroeme: [{}] }))).toBe(true);
     expect(mehrText(teilweise(viele), 17, "ab", false)).toBe("Alle 9 Abfahrten um 17 Uhr");
-    expect(mehrText(teilweise({ zeilen: [], fertig: false }), 17, "an", false)).toBe("Alle Ankünfte um 17 Uhr");
+    expect(mehrText(teilweise({ zeilen: [], stroeme: [{}] }), 17, "an", false)).toBe("Alle Ankünfte um 17 Uhr");
     expect(mehrText(teilweise(viele), 17, "ab", true)).toBe("Weniger zeigen");
   });
 });

@@ -64,14 +64,15 @@ export interface Verzeichnis {
 }
 
 /** Ein Vorschlag aus POST /editor/werte. */
-export interface Wert { wert: string; halte: number; zusatz?: string; treffer?: string }
+/** anzeige: bei der Dimension zugnummer der Name wie an der Anzeige („ICE 618“ für „ICE 42 618“), wenn er anders lautet. */
+export interface Wert { wert: string; anzeige?: string; halte: number; zusatz?: string; treffer?: string }
 
 /** Ein Vorschlag aus GET /orte/aehnlich, der beste zuerst; name führt auf /ort/<Name>. */
 export interface AehnlicherOrt { name: string; art: "gemeinde" | "bahnhof"; land: string; halte: number }
 
 /** Ein Wert einer Liste oder des Verlaufs; kennzahl null ohne genug Daten. */
 export interface Eintrag {
-  wert: string; zusatz?: string; treffer?: string; kennzahl: number | null; halte: number; mit_echtzeit: number; wenig_daten: boolean;
+  wert: string; anzeige?: string; zusatz?: string; treffer?: string; kennzahl: number | null; halte: number; mit_echtzeit: number; wenig_daten: boolean;
 }
 export interface Werteliste { dimension: string; eintraege: Eintrag[]; werte: number }
 
@@ -243,6 +244,7 @@ export interface Lage {
 /** Eine Zeile der Tafel. verspaetung_min fehlt ohne gemeldete Zeit. */
 export interface Tafelzeile {
   soll: string; ist?: string; verspaetung_min?: number; linie: string; nummer?: string; verkehr: string; richtung: string; ueber: string[]; steig: string;
+  /** status: "planmäßig", "ohne_echtzeit", "ausgefallen" (die ganze Fahrt), "halt_entfaellt" (nur dieser Halt) */
   gleis?: string; gleis_ist?: string; status: string;
   /** Neuere Server: Kennung der Fahrt für /karte/fahrzeug, Name der Linie, der Zug wie an der Anzeige, das Ziel ausgeschrieben. */
   fahrt?: string; linie_seite?: string; zug?: string; ziel_name?: string;
@@ -290,6 +292,11 @@ export interface Fahrzeugdetail extends Fahrzeugkopf { stand: number; naechster:
 /** GET /kartengrund/stand.json (deploy/karte/kartengrund.sh im Server) */
 export interface Kartengrund { datei: string; stand: string; basemap: string }
 
+// ---------- Zug ----------
+
+/** GET /zug, so weit die Seite es liest. zug: der Name wie an der Anzeige. ausfaelle: Halte, die an diesem Tag ausfielen. */
+export interface Zugverlauf { name: string; zug?: string; tage: { tag: string; ausfaelle: number; fahrten: number; fahrten_ohne_echtzeit: number }[] }
+
 // ---------- Reise ----------
 
 /**
@@ -297,20 +304,20 @@ export interface Kartengrund { datei: string; stand: string; basemap: string }
  * anderer Städte, die ebenso heißen, für „Frankfurt“ etwa Frankfurt (Oder).
  */
 export interface Reiseort { eingabe: string; name: string; lat: number; lon: number; herkunft: string; gemeinde?: string; auch?: { eingabe: string; name: string; gemeinde: string }[] }
-/** Zeiten „07:42“; ist_* null ohne gemeldete Zeit. */
-export interface Reiseabschnitt { linie: string; von: string; nach: string; soll_ab: string; soll_an: string; ist_ab: string | null; ist_an: string | null; ausfall: boolean; nummer?: string }
+/** Zeiten „07:42“; ist_* null ohne gemeldete Zeit. zug: „ICE 556“, wie an der Anzeige. ausfall: die Fahrt fiel aus oder hielt an von oder nach nicht. */
+export interface Reiseabschnitt { linie: string; von: string; nach: string; soll_ab: string; soll_an: string; ist_ab: string | null; ist_an: string | null; ausfall: boolean; nummer?: string; zug?: string }
 /**
  * Eine Abfahrtszeit an einem Tag. soll_min null: keine Verbindung im Plan; ist_min null: nicht angekommen, mit
  * ohne_echtzeit unbekannt. riss: der Halt, an dem der Plan riss.
  */
 export interface Reisefahrt {
-  tag: string; zug_ab?: string; linie?: string; nummer?: string; soll_min: number | null; ist_min: number | null; umstiege: number; gerissen: boolean; grund?: string;
+  tag: string; zug_ab?: string; linie?: string; zug?: string; nummer?: string; soll_min: number | null; ist_min: number | null; umstiege: number; gerissen: boolean; grund?: string;
   ohne_echtzeit?: boolean; abschnitte?: Reiseabschnitt[]; riss?: string;
 }
 export type Tagesart = "werktag" | "samstag" | "sonntag" | "alle";
-/** Das Ergebnis von GET /reise/zeiten */
+/** Das Ergebnis von GET /reise/zeiten. stichprobe: zwischen den Abfahrten, eine alle raster_min Minuten, fahren weitere. */
 export interface Reisezeiten {
-  von: Reiseort; nach: Reiseort; tage: string[] | null; tagesart: Tagesart; raster_min: number; abfahrten: { ab: string; fahrten: Reisefahrt[] }[]; fahrplan: string; hinweise: string[];
+  von: Reiseort; nach: Reiseort; tage: string[] | null; tagesart: Tagesart; raster_min: number; stichprobe?: boolean; abfahrten: { ab: string; fahrten: Reisefahrt[] }[]; fahrplan: string; hinweise: string[];
 }
 /** Ein Schritt der laufenden Rechnung. */
 export interface Reiseschritt { schritt: string; tag?: string; anteil: number; tag_anteil: number; fertig: number; verbindungen?: number; tage?: string[]; abfahrten?: number }
@@ -323,12 +330,13 @@ export interface Haltzeit extends Reisehalt {
 }
 /** Ein Stück der Reise. art "fahrt" trägt Linie und Halte, alles andere ist ein Weg. */
 export interface Reisestueck {
-  art: string; von?: Reisehalt; nach?: Reisehalt; ab: string; an: string; dauer_min: number; linie?: string; verkehrsmittel?: string; richtung?: string; nummer?: string;
+  art: string; von?: Reisehalt; nach?: Reisehalt; ab: string; an: string; dauer_min: number; linie?: string; verkehrsmittel?: string; richtung?: string; nummer?: string; zug?: string;
   betreiber?: string; fahrt_id?: string; betriebstag?: string; soll_ab?: string; soll_an?: string; echtzeit: boolean; ausgefallen?: boolean;
   meldungen?: { art: string; kopf: string; text?: string; beginn?: string; ende?: string }[]; halte?: Haltzeit[];
 }
 export interface Reisefassung {
   erreicht: boolean; ankunft?: string; dauer_min: number; gegen_soll_min?: number; umstiege: number; abschnitte: Reisestueck[];
+  /** art etwa „zug_kam_nicht“ oder „halt_ausgelassen“ */
   ereignisse?: { zeit: string; art: string; text: string; halt?: Reisehalt; linie?: string }[]; neuplanungen?: number; verpasste_anschluesse?: number; letzter_halt?: Reisehalt;
 }
 /** GET /reise/einzeln: die Reise nach Plan, mit dem Wissen der jeweiligen Minute und im Rückblick. */
@@ -378,6 +386,7 @@ export interface Antworten {
   "/karte/warnungen": { warnungen: { type: "FeatureCollection"; features: { type: "Feature"; geometry: GeoJSON.Geometry; properties: Warnung }[] }; hinweise: string[] | null };
   "/karte/warnung": Warntext;
   "/karte/baustelle": { type: "FeatureCollection"; features: { type: "Feature"; geometry: GeoJSON.Geometry; properties: { titel?: string; untertitel?: string; text?: string; beginn?: string; gesperrt?: boolean } }[] };
+  "/zug": Zugverlauf;
   /** NDJSON als Text; ein Abschnitt aus einer einzigen Zeile ist schon gelesen */
   "/reise/zeiten": string | Reisezeile;
   "/reise/einzeln": Reise;

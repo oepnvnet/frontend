@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Rundknopf } from "@oepnvnet/style";
+  import { Rundknopf, Symbol } from "@oepnvnet/style";
   import { hole } from "../../lib/daten.ts";
-  import { anzeigeAdresse, anzeigeZeilen, naechsteZeit, TAKT, uhrzeit, ZEILEN, type Anzeigezeile } from "./anzeige.ts";
-  import { tafelAdresse, type Tafelwahl, type Verkehrswahl } from "./tafel.ts";
+  import { anzeigeZeilen, ladeAnzeige, TAKT, uhrzeit, type Anzeigezeile } from "./anzeige.ts";
+  import type { Tafelwahl, Verkehrswahl } from "./tafel.ts";
 
   interface Props {
     ort: string;
@@ -24,13 +24,8 @@
   let uhr = $state(uhrzeit());
 
   async function lade() {
-    const wahl = { ort, art, verkehr };
     try {
-      const erste = await hole(anzeigeAdresse(wahl));
-      const seiten = [erste];
-      const weiter = naechsteZeit(erste);
-      if (anzeigeZeilen(seiten).length < ZEILEN && weiter) seiten.push(await hole(tafelAdresse(wahl, weiter)));
-      zeilen = anzeigeZeilen(seiten);
+      zeilen = anzeigeZeilen(await ladeAnzeige(hole, { ort, art, verkehr }));
       fehler = "";
     } catch (e) {
       // Die letzten Zeilen bleiben stehen; der Satz sagt, dass sie nicht frisch sind
@@ -76,12 +71,12 @@
   <div class="zeile kopf" aria-hidden="true"><span>Zeit</span><span>Linie</span><span>{art === "an" ? "Von" : "Nach"}</span><span class="g">Gleis</span><span></span></div>
   <ol>
     {#each zeilen ?? [] as z (z.schluessel)}
-      <li class="zeile">
+      <li class="zeile" class:aus={z.ausfall}>
         <span class="zeit">{z.zeit}</span>
         <b class="linie">{z.linie}</b>
         <b class="ziel">{z.ziel}</b>
         <span class="g" class:neu={z.neuesGleis}>{z.gleis}</span>
-        <span class="hinweis {z.stufe}">{z.hinweis}</span>
+        <span class="hinweis {z.stufe}">{#if z.ausfall}<Symbol name="ausfall" />{/if}{z.hinweis}</span>
       </li>
     {/each}
   </ol>
@@ -107,6 +102,11 @@
   .hinweis { text-align: right; font-weight: 600; white-space: nowrap; }
   .hinweis.zaeh { color: var(--zaeh); }
   .hinweis.schlecht { color: var(--schlecht); }
+  /* Ein Ausfall ist durchgestrichen, und sein Hinweis mit dem Kreuz nimmt auch den Platz des Gleises */
+  .aus .zeit, .aus .linie, .aus .ziel { text-decoration: line-through; text-decoration-thickness: .08em; color: var(--tinte-2); }
+  .aus .g { display: none; }
+  .aus .hinweis { grid-column: 4 / -1; }
+  .hinweis :global(.symbol) { display: inline-block; width: 1em; height: 1em; margin-right: .25em; vertical-align: -.15em; }
   .still { font-size: calc(var(--gross) * .5); color: var(--tinte-2); }
   /* Hochkant auf dem Telefon: zwei Zeilen je Fahrt, oben Zeit, Linie, Gleis und Hinweis, darunter das Ziel über die Breite */
   @media (max-aspect-ratio: 3/4) {
@@ -118,6 +118,7 @@
     .ziel { grid-area: ziel; font-weight: 500; }
     .g { grid-area: g; }
     .hinweis { grid-area: hinweis; }
+    .aus .hinweis { grid-area: 1 / 3 / 2 / 5; }
     .kopf { display: none; }
   }
 </style>

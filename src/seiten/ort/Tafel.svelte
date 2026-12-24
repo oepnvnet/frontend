@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { Fahrt, Knopf } from "@oepnvnet/style";
+  import { Fahrt, Knopf, Suche } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
   import { pfad } from "../../lib/weg.svelte.ts";
-  import { zugGesagt } from "../../lib/zuege.ts";
-  import { fahrt, hatMehr, ladeStunde, mehrText, zugName, ZUERST, type Stundenstand, type Tafelwahl, type Verkehrswahl } from "./tafel.ts";
+  import { FELD_AB, fahrt, fertig, hatMehr, ladeStunde, mehrText, siebe, zugAnDerTafel, zugName, ZUERST, type Stundenstand, type Tafelwahl, type Verkehrswahl } from "./tafel.ts";
   import type { Holen } from "../../lib/daten.ts";
 
   interface Props {
@@ -15,7 +14,8 @@
   }
 
   /**
-   * Die Tafel für drei Stunden: je Stunde die ersten Fahrten, auf Wunsch alle.
+   * Die Tafel für drei Stunden: je Stunde die ersten Fahrten, auf Wunsch alle. An großen Bahnhöfen sind das Hunderte: dann
+   * bleibt die Überschrift der Stunde beim Scrollen stehen, und ein Feld siebt nach Linie oder Ziel.
    * stunden: [{ tag, stunde }], in den letzten 24 Stunden können sie über Mitternacht reichen.
    * ort, art ("ab" oder "an"), verkehr (Schlüssel aus VERKEHR). lies(adresse): holt eine Seite vom Server.
    */
@@ -40,6 +40,7 @@
   let offen = $state<Partial<Record<string, boolean>>>({});
   let laedt = $state<Partial<Record<string, boolean>>>({});
   let fehler = $state<Partial<Record<string, string>>>({});
+  let gesucht = $state<Partial<Record<string, string>>>({});
 
   let schmal = $state(typeof matchMedia === "function" && matchMedia("(max-width: 640px)").matches);
   $effect(() => {
@@ -66,7 +67,7 @@
       if (oben && oben.getBoundingClientRect().top < 0) oben.scrollIntoView({ block: "start" });
       return;
     }
-    if (!voll[k]?.fertig && !stand.fertig) {
+    if (!fertig(voll[k] ?? stand)) {
       laedt[k] = true;
       fehler[k] = "";
       try {
@@ -91,20 +92,27 @@
       {#each geladen as { t, s, stand, art: a }, i (t + s)}
         {@const k = marke(t, s)}
         {@const ganz = voll[k] ?? stand}
-        {@const zeilen = offen[k] ? ganz.zeilen : ganz.zeilen.slice(0, ZUERST)}
+        {@const zeilen = offen[k] ? siebe(ganz.zeilen, gesucht[k] ?? "") : ganz.zeilen.slice(0, ZUERST)}
         {@const platz = merkeHoehe(i, Math.min(zeilen.length, ZUERST), hatMehr(ganz))}
         <section class="stunde" aria-label="{s} Uhr">
-          <h3 class="uhr">{s} Uhr</h3>
+          <div class="uhr" class:klebt={offen[k]}>
+            <h3>{s} Uhr</h3>
+            {#if offen[k] && ganz.zeilen.length >= FELD_AB}
+              <div class="sieb"><Suche bind:wert={() => gesucht[k] ?? "", (w) => (gesucht[k] = w)} name="Fahrten um {s} Uhr nach Linie oder Ziel" platzhalter="Linie oder Ziel" /></div>
+            {/if}
+          </div>
           <div class="inhalt" class:leer={alleLeer} style:--reihen={platz.reihen} style:--mehr={platz.mehr}>
             {#if ganz.zeilen.length}
               <div class="fahrten">
                 {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}
                   {@const name = zugName(z)}
                   {#if name}
-                    <a class="zug" href={pfad("zug", name)} title="{zugGesagt(name)}: Pünktlichkeit der letzten vier Wochen"><Fahrt {...fahrt(z)} einzeilig={!schmal} /></a>
+                    <a class="zug" href={pfad("zug", name)} title="{zugAnDerTafel(z)}: Pünktlichkeit der letzten vier Wochen"><Fahrt {...fahrt(z)} einzeilig={!schmal} /></a>
                   {:else}
                     <div class="zug"><Fahrt {...fahrt(z)} einzeilig={!schmal} /></div>
                   {/if}
+                {:else}
+                  <p class="leise">Um {s} Uhr passt keine Fahrt zu „{gesucht[k]}“.</p>
                 {/each}
               </div>
               {#if hatMehr(ganz)}
@@ -128,7 +136,11 @@
 <style>
   .stunde { display: grid; gap: var(--a-2); padding: var(--a-4) 0; border-top: 1px solid var(--linie); }
   .stunde:first-child { border-top: 0; padding-top: var(--a-2); }
-  .uhr { font-size: var(--t-klein); font-weight: 600; line-height: 20px; color: var(--tinte-2); font-variant-numeric: tabular-nums; }
+  .uhr { display: flex; align-items: center; gap: var(--a-4); min-height: 20px; }
+  .uhr h3 { flex: none; font-size: var(--t-klein); font-weight: 600; line-height: 20px; letter-spacing: 0; color: var(--tinte-2); font-variant-numeric: tabular-nums; }
+  /* Eine offene Stunde kann viele Bildschirme lang sein: ihre Uhrzeit und das Feld bleiben oben stehen */
+  .klebt { position: sticky; z-index: 2; top: 0; margin: 0 calc(-1 * var(--a-2)); padding: var(--a-2); background: var(--grund); }
+  .sieb { flex: 1; min-width: 0; max-width: 320px; }
   /* Jede Stunde ist so hoch wie die meisten Fahrten, die sie bisher zeigte (höchstens acht, ZUERST), und der Verweis
      auf alle, wenn es ihn gab: Wechselt die Wahl
      (Ankunft, Bus und Tram), bleiben die Stunden an ihrem Platz */
