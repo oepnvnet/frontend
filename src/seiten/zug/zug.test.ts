@@ -36,3 +36,11 @@ it("zeichnet jeden Tag des Zeitraums, auch Tage ohne Fahrt, und jeder Tag führt
   expect(z.reihe.map((r) => [r.zeit, r.wert])).toEqual([["2026-12-09", 80], ["2026-12-10", 30], ["2026-12-11", 90], ["2026-12-12", null]]);
   expect(z.reihe[0].href).toBe("/erkunden?von=2026-12-09&bis=2026-12-09&zugnummer=S19+32005");
 });
+
+it("trennt Tage, an denen der Zug ganz ausfiel, von einzelnen Halten", () => {
+  const je = { name: "S19 32005", tage: [{ tag: "2026-12-10", ausfaelle: 23 }, { tag: "2026-12-11", ausfaelle: 2 }, { tag: "2026-12-09", ausfaelle: 0 }] };
+  const z = voll(zugAuswerten(teilweise({ ...S19, von: "2026-12-09", bis: "2026-12-11" }), "S19 32005", teilweise(je)));
+  expect(z.ausfaelle).toEqual(["Fiel an 1 von 3 Tagen ganz aus", "Ließ an 1 von 3 Tagen Halte aus"]);
+  expect(z.satz.map(([t]) => t).join("")).toMatch(/^Er fuhr an 2 Tagen und kam im Schnitt [^%]*$/);
+  expect(z.reihe.map((r) => [r.ausfall, r.zusatz])).toEqual([[undefined, undefined], [true, undefined], [undefined, "2 von 23 Halten fielen aus"]]);
+});

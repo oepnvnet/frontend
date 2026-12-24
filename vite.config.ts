@@ -8,7 +8,7 @@ import type { Kartenstufe } from "./src/lib/antworten.ts";
 const SERVER = process.env.OEPNV_SERVER || "https://oepnv.net";
 // Der Kartengrund ist Gigabytes groß: Ein lokaler Server hat ihn nicht, dann hilft OEPNV_GRUND=https://oepnv.net
 const GRUND = process.env.OEPNV_GRUND || SERVER;
-const DATEN = ["/start", "/erkunden/", "/muster", "/karte/", "/orte/", "/kartengrund/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png", "/vorschau/"];
+const DATEN = ["/start", "^/zug\\?", "/erkunden/", "/muster", "/karte/", "/orte/", "/kartengrund/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png", "/vorschau/"];
 
 // Der Server setzt die Platzhalter %%…%% beim Ausliefern. Beim Entwickeln stehen hier feste Werte.
 const PLATZHALTER = {
