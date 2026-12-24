@@ -37,7 +37,7 @@
 {#snippet inhalt()}
   <span class="zeit" class:empfohlen>{#if empfohlen}<span class="vorlesen">{"Empfohlen: "}</span>{/if}{z.ab}</span>
   <span class="was">
-    <span class="oben"><b class="linie">{z.linie}</b>{#if umstieg}<span class="umstieg" class:schlecht={verpasst}>{umstieg}{#if klappte}, {klappte}{/if}</span>{/if}</span>
+    <span class="oben"><b class="linie">{z.name}</b>{#if umstieg}<span class="umstieg" class:schlecht={verpasst}>{umstieg}{#if klappte}, {klappte}{/if}</span>{/if}</span>
     <span class="satz">{#each satz as [t, art]}{#if art}<b class={art}>{t}</b>{:else}{t}{/if}{/each}</span>
     {#if verpasst}<span class="verpasst"><Symbol name="warnung" groesse={16} />{verpasst}</span>{/if}
   </span>
@@ -55,7 +55,7 @@
     <button type="button" class="kopf" aria-expanded={offen} aria-controls="{id}-tage" onclick={() => onumschalten?.()}>{@render inhalt()}</button>
     {#if offen}
       <div class="tage" id="{id}-tage">
-        <Tagestreifen tage={streifen(z, fahrtHref)} name="{z.ab} {z.linie} an jedem Tag" mehr="Diesen Tag ansehen" />
+        <Tagestreifen tage={streifen(z, fahrtHref)} name="{z.ab} {z.name} an jedem Tag" mehr="Diesen Tag ansehen" />
       </div>
     {/if}
   {/if}

@@ -7,6 +7,7 @@
 // Umstiege; riss der Plan an einem Umstieg, war an diesem Tag der Anschluss verpasst. Ohne Abschnitte bleibt es bei der
 // ersten Linie.
 
+import { zugTitel } from "../../lib/zuege.ts";
 import type { Reisefahrt } from "../../lib/antworten.ts";
 
 /** Höchstens so viele Minuten später am Ziel als geplant gilt als pünktlich, wie überall auf oepnv.net. */
@@ -27,24 +28,24 @@ function mitte(werte: number[]) {
 }
 
 // Der häufigste Wert, bei Gleichstand der kleinste
-function haeufigster(werte: number[]) {
-  const n = new Map<number, number>();
+function haeufigster<T extends number | string>(werte: T[]) {
+  const n = new Map<T, number>();
   for (const w of werte) n.set(w, (n.get(w) ?? 0) + 1);
-  return [...n].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+  return [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
 }
 
 /** Eine Abfahrt an einem Tag. plan, ist und mehr (später als geplant) in Minuten; ist und mehr null, wenn sie nicht ankam. */
 export interface Tagesfahrt { tag: string; ab: string; plan: number; ist: number | null; mehr: number | null; grund: string; riss: string; verpasst: boolean; unbekannt: boolean }
-interface Fahrttag extends Omit<Tagesfahrt, "ab"> { ab: number; warten: number; umstiege: string[]; umsteigen: number }
+interface Fahrttag extends Omit<Tagesfahrt, "ab"> { ab: number; name: string; warten: number; umstiege: string[]; umsteigen: number }
 /** Ein Zug über alle Tage; was die Felder sagen, steht bei abfahrten(). */
 export interface Abfahrt {
-  schluessel: string; minute: number; ab: string; linie: string; umstiege: string[]; umsteigen: number; verpasst: number; gerissen: number; n: number; puenktlich: number;
+  schluessel: string; minute: number; ab: string; linie: string; name: string; umstiege: string[]; umsteigen: number; verpasst: number; gerissen: number; n: number; puenktlich: number;
   anteil: number; plan: number; meist: number | null; laengste: number | null; nie: number; unbekannt: number; tage: Tagesfahrt[];
 }
 
 /**
  * Je Zug eine Zeile, nach Abfahrt sortiert: { schluessel, ab ("06:32"), minute (Abfahrt in Minuten seit Mitternacht),
- * linie, umstiege (Halte, an denen man umsteigt, aus den Abschnitten), umsteigen (wie oft, auch ohne Abschnitte), verpasst (Tage, an denen dort der Anschluss riss), gerissen (Tage, an denen der Plan irgendwo riss), n (Tage, an denen er laut Plan fuhr),
+ * linie, name (wie die Züge heißen: „RE5“, „ICE 229 → S11“; der häufigste), umstiege (Halte, an denen man umsteigt, aus den Abschnitten), umsteigen (wie oft, auch ohne Abschnitte), verpasst (Tage, an denen dort der Anschluss riss), gerissen (Tage, an denen der Plan irgendwo riss), n (Tage, an denen er laut Plan fuhr),
  * puenktlich (Tage höchstens TOLERANZ Minuten später), anteil (0 bis 1), plan, meist, laengste (Minuten ab Abfahrt;
  * meist und laengste null, wenn er nie ankam), nie (Tage ohne Ankunft), unbekannt (Tage, an denen ein Fahrzeug der
  * Reise ohne Echtzeit fuhr: ob er pünktlich war, weiß niemand; sie zählen weder für n noch für nie), tage (je Tag
@@ -70,7 +71,9 @@ export function abfahrten(antwort: { abfahrten?: { ab: string; fahrten: Reisefah
       const riss = f.gerissen ? f.riss ?? "" : "";
       // Ein Umstieg ist das Ende jedes Abschnitts außer dem letzten
       const umstiege = (f.abschnitte ?? []).slice(0, -1).map((a) => a.nach);
-      g.tage.set(f.tag, { tag: f.tag, ab, warten: ab - raster, plan, ist, mehr: ist == null ? null : ist - plan, unbekannt: !!f.ohne_echtzeit,
+      const teile = f.abschnitte?.filter((x) => x.linie) ?? [];
+      const name = (teile.length > 1 ? teile : [{ linie: f.linie ?? "", nummer: f.nummer ?? teile[0]?.nummer }]).map((x) => zugTitel(x.linie, x.nummer)).join(" → ");
+      g.tage.set(f.tag, { tag: f.tag, name, ab, warten: ab - raster, plan, ist, mehr: ist == null ? null : ist - plan, unbekannt: !!f.ohne_echtzeit,
         grund: f.gerissen ? f.grund ?? "" : "", umstiege, umsteigen: f.umstiege ?? umstiege.length, riss, verpasst: !!riss && umstiege.includes(riss) });
     }
   }
@@ -86,6 +89,7 @@ export function abfahrten(antwort: { abfahrten?: { ab: string; fahrten: Reisefah
       minute: ab,
       ab: uhr(ab),
       linie,
+      name: haeufigster(tage.map((t) => t.name)),
       umstiege,
       umsteigen: Math.max(0, ...tage.map((t) => t.umsteigen)),
       verpasst: bekannt.filter((t) => t.verpasst).length,

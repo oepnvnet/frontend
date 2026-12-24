@@ -2,6 +2,7 @@
 // Der Server liefert ab einem Zeitpunkt eine Seite mit wenigen Zeilen (auskunft.tafel_zeilen). Eine Stunde an einem
 // großen Bahnhof braucht mehrere Seiten; die nächste beginnt bei der Minute der letzten Zeile.
 
+import { zugTitel } from "../../lib/zuege.ts";
 import type { Tafel, Tafelzeile } from "../../lib/antworten.ts";
 
 /** So viele Fahrten zeigt eine Stunde, bis jemand alle sehen will. */
@@ -89,7 +90,7 @@ export function fahrt(z: Tafelzeile) {
   return {
     zeit: z.soll.slice(11, 16),
     minute: z.soll.slice(14, 16),
-    linie: z.linie,
+    linie: zugTitel(z.linie, z.nummer),
     ziel: z.richtung,
     gleis,
     neuesGleis,

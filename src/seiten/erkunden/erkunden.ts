@@ -4,6 +4,7 @@ import { prozent, stufe } from "@oepnvnet/style";
 import { mitWert } from "../../lib/auswahl.ts";
 import { pfad, type Frage } from "../../lib/weg.svelte.ts";
 import { gross, zahl } from "../../lib/zeit.ts";
+import { zugGesagt } from "../../lib/zuege.ts";
 import type { Kartenort, Stufe, Verlaufswert } from "@oepnvnet/style";
 import type { Bedingung, Dimension, Erkundet, Gleiswechsel, Kartenbahnhof, Verzeichnis, Werteliste } from "../../lib/antworten.ts";
 import type { Kopfsatz, Stueck, Zeile } from "../../lib/typen.ts";
@@ -156,7 +157,7 @@ export function listenZeilen(liste: Werteliste | null | undefined, dim: Pick<Dim
   else eintraege = [...eintraege].sort((a, b) => stufen.indexOf(a.wert) - stufen.indexOf(b.wert));
   const zeilen = eintraege.map((e): Zeile => {
     const w = kennzahl === "halte" ? e.halte : e.kennzahl;
-    const name = dim.schluessel === "gattung" ? (GATTUNG_NAMEN[e.wert] ?? e.wert) : e.wert;
+    const name = dim.schluessel === "gattung" ? (GATTUNG_NAMEN[e.wert] ?? e.wert) : dim.schluessel === "zugnummer" ? zugGesagt(e.wert) : e.wert;
     return { name, wert: w ?? 0, text: wertText(kennzahl, w), stufe: kennzahl === "puenktlichkeit" && w != null ? stufe(w) : undefined, href: wertZiel(dim.schluessel, e.wert, frage) };
   });
   const ordnung: "gegeben" | "aufsteigend" | "absteigend" = zeitFolge ? "gegeben" : ["puenktlichkeit", "echtzeitanteil"].includes(kennzahl) ? "aufsteigend" : "absteigend";

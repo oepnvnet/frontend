@@ -4,6 +4,7 @@
 
 import { pfad, type Frage } from "../../lib/weg.svelte.ts";
 import { zahl } from "../../lib/zeit.ts";
+import { zugTitel } from "../../lib/zuege.ts";
 import type { Reise } from "../../lib/antworten.ts";
 import type { Stufenstueck } from "../../lib/typen.ts";
 
@@ -61,7 +62,7 @@ export function nachgefahren(r: Partial<Pick<Reise, "soll" | "realistisch" | "hi
     }
     const zug = a.linie && a.nummer ? `${a.linie} ${a.nummer}` : "";
     return {
-      art: "fahrt", linie: a.linie ?? "", zug: zug ? pfad("zug", zug) : "", richtung: a.richtung ?? "", betreiber: a.betreiber ?? "",
+      art: "fahrt", linie: zugTitel(a.linie, a.nummer), zug: zug ? pfad("zug", zug) : "", richtung: a.richtung ?? "", betreiber: a.betreiber ?? "",
       von: a.von?.name ?? "", nach: a.nach?.name ?? "", ab: zeit(a.ab, a.soll_ab), an: zeit(a.an, a.soll_an), ausgefallen: !!a.ausgefallen, echtzeit: a.echtzeit !== false,
       halte: (a.halte ?? []).map((h) => ({
         name: h.name, href: pfad("ort", h.name), an: h.soll_an ? zeit(h.ist_an, h.soll_an) : null, ab: h.soll_ab ? zeit(h.ist_ab, h.soll_ab) : null,

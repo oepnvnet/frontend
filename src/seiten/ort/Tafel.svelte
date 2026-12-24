@@ -2,6 +2,7 @@
   import { Fahrt, Knopf } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
   import { pfad } from "../../lib/weg.svelte.ts";
+  import { zugGesagt } from "../../lib/zuege.ts";
   import { fahrt, hatMehr, ladeStunde, mehrText, zugName, ZUERST, type Stundenstand, type Tafelwahl, type Verkehrswahl } from "./tafel.ts";
   import type { Holen } from "../../lib/daten.ts";
 
@@ -100,7 +101,7 @@
                 {#each zeilen as z (z.soll + z.linie + z.nummer + z.richtung)}
                   {@const name = zugName(z)}
                   {#if name}
-                    <a class="zug" href={pfad("zug", name)} title="{name}: Pünktlichkeit der letzten vier Wochen"><Fahrt {...fahrt(z)} einzeilig={!schmal} /></a>
+                    <a class="zug" href={pfad("zug", name)} title="{zugGesagt(name)}: Pünktlichkeit der letzten vier Wochen"><Fahrt {...fahrt(z)} einzeilig={!schmal} /></a>
                   {:else}
                     <div class="zug"><Fahrt {...fahrt(z)} einzeilig={!schmal} /></div>
                   {/if}

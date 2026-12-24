@@ -1,6 +1,7 @@
 // Die Anzeige im Vollbild: die nächsten Abfahrten oder Ankünfte eines Halts ab jetzt, groß wie am Bahnsteig, aus
 // GET /karte/tafel. Sie frischt sich jede halbe Minute auf.
 
+import { zugTitel } from "../../lib/zuege.ts";
 import { gleisNummer, tafelAdresse, type Tafelwahl } from "./tafel.ts";
 import type { Stufe } from "@oepnvnet/style";
 import type { Tafel, Tafelzeile } from "../../lib/antworten.ts";
@@ -49,7 +50,7 @@ export function anzeigeZeilen(seiten: (Pick<Tafel, "zeilen"> | null | undefined)
       const v = z.verspaetung_min == null ? null : Math.max(0, Math.round(z.verspaetung_min));
       const gleis = gleisNummer(z.gleis), neu = gleisNummer(z.gleis_ist);
       return {
-        schluessel: schluessel(z), zeit: z.soll.slice(11, 16), linie: z.linie, ziel: z.richtung, gleis: neu || gleis, neuesGleis: !!neu && neu !== gleis,
+        schluessel: schluessel(z), zeit: z.soll.slice(11, 16), linie: zugTitel(z.linie, z.nummer), ziel: z.richtung, gleis: neu || gleis, neuesGleis: !!neu && neu !== gleis,
         hinweis: ausfall ? "fällt aus" : v! > 0 ? `+${v}` : "", stufe: ausfall || v! >= 10 ? "schlecht" : v! > 0 ? "zaeh" : "",
       };
     });

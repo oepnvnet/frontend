@@ -4,6 +4,7 @@
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import { holeEinmal } from "../lib/daten.ts";
   import { weg } from "../lib/weg.svelte.ts";
+  import { linieGenannt } from "../lib/zuege.ts";
   import { linieAuswerten, linienfrage, linienName, richtungen, zeitraum } from "./linie/linie.ts";
 
   /**
@@ -19,7 +20,7 @@
   let richtung = $state(0);
   let mehr = $state(false);
 
-  $effect(() => { document.title = `${teile.kurz}${teile.betreiber ? " (" + teile.betreiber + ")" : ""}: Pünktlichkeit der letzten vier Wochen | oepnv.net`; });
+  $effect(() => { document.title = `${linieGenannt(teile.kurz)}${teile.betreiber ? " (" + teile.betreiber + ")" : ""}: Pünktlichkeit der letzten vier Wochen | oepnv.net`; });
 </script>
 
 <div class="linie">
@@ -27,7 +28,7 @@
   <Laden {frage} zeilen={5}>
     {#snippet children(z)}
       {#if z.leer}
-        <Leer titel="Für {teile.kurz} wurden in den letzten vier Wochen keine tatsächlichen Zeiten gemeldet.">Such die Linie oben und wähl sie aus der Liste.</Leer>
+        <Leer titel="Für {linieGenannt(teile.kurz)} wurden in den letzten vier Wochen keine tatsächlichen Zeiten gemeldet.">Such die Linie oben und wähl sie aus der Liste.</Leer>
       {:else}
         <div class="lauf">
           <h1>{z.kopf.vorne}<span class={z.kopf.stufe}>{z.kopf.zahl}</span>{z.kopf.hinten}</h1>

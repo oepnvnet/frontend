@@ -4,6 +4,7 @@
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import { holeEinmal } from "../lib/daten.ts";
   import { geh, pfad, weg } from "../lib/weg.svelte.ts";
+  import { zugGesagt } from "../lib/zuege.ts";
   import { zugAuswerten, zugfrage } from "./zug/zug.ts";
 
   /**
@@ -13,7 +14,7 @@
   const name = $derived(weg.teile[0]);
   const frage = $derived.by(() => { const n = name; return async () => zugAuswerten(await holeEinmal("/erkunden/abfrage", zugfrage(n)), n); });
 
-  $effect(() => { document.title = `${name}: Pünktlichkeit der letzten vier Wochen | oepnv.net`; });
+  $effect(() => { document.title = `${zugGesagt(name)}: Pünktlichkeit der letzten vier Wochen | oepnv.net`; });
 </script>
 
 <div class="zug">
@@ -21,7 +22,7 @@
   <Laden {frage} zeilen={4}>
     {#snippet children(z)}
       {#if z.leer}
-        <Leer titel="Für {name} wurden in den letzten vier Wochen keine tatsächlichen Zeiten gemeldet.">Such den Zug oben und wähl ihn aus der Liste.</Leer>
+        <Leer titel="Für {zugGesagt(name)} wurden in den letzten vier Wochen keine tatsächlichen Zeiten gemeldet.">Such den Zug oben und wähl ihn aus der Liste.</Leer>
       {:else}
         <div class="lauf">
           <h1>{z.kopf.vorne}<span class={z.kopf.stufe}>{z.kopf.zahl}</span>{z.kopf.hinten}</h1>

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import Abfahrten from "./Abfahrten.svelte";
@@ -22,7 +23,7 @@ it("zeigt die verlässlichsten zuerst in Gruppen und auf Wunsch alle nach der Ab
 
 it("öffnet mit der ganzen Zeile den Tagestreifen dieser Abfahrt und schließt ihn wieder", async () => {
   const { container } = zeige();
-  const knopf = screen.getByRole("button", { name: /^06:53 IC 55/ });
+  const knopf = screen.getByRole("button", { name: /^06:53 IC/ });
   expect(knopf.getAttribute("aria-expanded")).toBe("false");
   expect(container.querySelector<HTMLElement>(".tagestreifen")).toBeNull();
   await fireEvent.click(knopf);
