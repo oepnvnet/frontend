@@ -1,12 +1,16 @@
 <script lang="ts">
   import { Datumswahl, Wahl } from "@oepnvnet/style";
+  import { holeEinmal } from "./daten.ts";
   import { setze, weg } from "./weg.svelte.ts";
-  import { BEGINN, gewaehlterTag, tag, tagGewaehlt, tagImSatz, tagKommt } from "./zeit.ts";
+  import { BEGINN, ersterTag, gewaehlterTag, tag, tagGewaehlt, tagImSatz, tagKommt } from "./zeit.ts";
 
   /**
    * Wählt den Tag, um den es auf der Seite geht: gestern, heute (die letzten 24 Stunden) oder ein Datum aus dem
-   * Kalender daneben. Nennt die Adresse einen Tag, der noch kommt, sagt eine Zeile, dass die Seite heute zeigt. Der Tag steht in der Adresse; „Heute“ ist die Vorgabe und steht nicht darin.
+   * Kalender daneben, frühestens der erste mit Daten. Nennt die Adresse einen Tag, der noch kommt, sagt eine Zeile, dass die Seite heute zeigt. Der Tag steht in der Adresse; „Heute“ ist die Vorgabe und steht nicht darin.
    */
+  let beginn = $state(BEGINN);
+  $effect(() => { ersterTag(holeEinmal).then((t) => (beginn = t)); });
+
   const OPTIONEN = [{ wert: "gestern", name: "Gestern" }, { wert: "heute", name: "Heute" }];
 
   const gewaehlt = $derived(gewaehlterTag(weg.frage));
@@ -27,7 +31,7 @@
 <div class="wahlzeile tagwahl">
   <Wahl optionen={OPTIONEN} wert={art} name="Tag" onwahl={waehle} />
   <div class="datum">
-    <Datumswahl name="" wert={art === "datum" ? gewaehlt : ""} min={BEGINN} max={tag(0)} platzhalter="Datum" onwahl={nimmDatum} />
+    <Datumswahl name="" wert={art === "datum" ? gewaehlt : ""} min={beginn} max={tag(0)} platzhalter="Datum" onwahl={nimmDatum} />
   </div>
 </div>
 {#if kommt}<p class="kommt" role="status">{kommt}</p>{/if}

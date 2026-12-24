@@ -4,6 +4,7 @@
   import { baueSuche, type Suchart } from "./suchlauf.ts";
   import { setze, weg } from "./weg.svelte.ts";
   import { BEGINN, tag } from "./zeit.ts";
+  import { zugGesagt } from "./zuege.ts";
   import type { Suchgruppe } from "@oepnvnet/style";
   import type { Bedingung, Verzeichnis } from "./antworten.ts";
 
@@ -99,7 +100,7 @@
     <span class="name">Verkehr</span>
     <Wahl optionen={VERKEHR} wert={verkehr} name="Verkehr" onwahl={(w) => setze({ bereich: w, nicht_bereich: "" })} />
   </div>
-  <Datumswahl name="Eigener Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} min={BEGINN} max={tag(0)} onwahl={({ von, bis }) => { if (von && bis) setze({ von, bis }); }} />
+  <Datumswahl name="Eigener Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} min={verzeichnis.datenstand?.von || BEGINN} max={tag(0)} onwahl={({ von, bis }) => { if (von && bis) setze({ von, bis }); }} />
   {#if je}
     {#each [1, 2] as i (i)}
       {#if auswahl.je.length >= i}
@@ -113,7 +114,7 @@
       <span class="name">Gewählt</span>
       {#each wahlen as b (parameter(b.dimension, b.operator))}
         {#each b.werte as w (w)}
-          <Schalter an={b.operator === "ist_nicht"} onwechsel={(aus) => umschalten(b, w, aus)}>{w} ausschließen</Schalter>
+          <Schalter an={b.operator === "ist_nicht"} onwechsel={(aus) => umschalten(b, w, aus)}>{b.dimension === "zugnummer" ? zugGesagt(w) : w} ausschließen</Schalter>
         {/each}
       {/each}
     </div>

@@ -16,6 +16,9 @@ const istTag = (s: Frage[string]): s is string => /^\d{4}-\d{2}-\d{2}$/.test((s 
 /** Der erste Tag der Aufzeichnung: früher gibt es keine Daten. */
 export const BEGINN = "2026-10-06";
 
+/** Der erste Tag, zu dem der Server Daten hat; ohne Antwort BEGINN. lies: holeEinmal aus daten.ts. */
+export const ersterTag = (lies: Holen) => lies("/erkunden/verzeichnis").then((v) => v?.datenstand?.von || BEGINN, () => BEGINN);
+
 /** So viele Stunden umfasst „Heute“, wenn der Server sie kennt. */
 export const FENSTER = 24;
 
