@@ -1,5 +1,6 @@
 // Was die Ortsseite beim Server fragt. lies(adresse, frage) ist hole oder holeEinmal aus lib/daten.ts.
 
+import { mitUmlauten } from "../../lib/ortssuche.ts";
 import { tag as heute } from "../../lib/zeit.ts";
 import { anschlussSatz, anschlussText, punkte } from "./anschluss.ts";
 import { bahnhoefe, kopf, ortsfrage, tagMitten } from "./kopf.ts";
@@ -14,13 +15,13 @@ const ohneEingabefehler = (e: Serverfehler | null | undefined) => {
   throw e;
 };
 
-/** stadt: der Ort ist eine Stadt oder Gemeinde. bekannt nur ohne Halte: ob es den Ort überhaupt gibt. */
-interface Ortsantwort { tag: string; fenster: boolean; d: Erkundet; k: ReturnType<typeof kopf>; stadt: boolean; bahnhoefe: string[]; bekannt?: boolean }
+/** stadt: der Ort ist eine Stadt oder Gemeinde. Nur ohne Zeiten: bekannt, ob es den Ort überhaupt gibt, sonst aehnlich, was so ähnlich heißt. */
+interface Ortsantwort { tag: string; fenster: boolean; d: Erkundet; k: ReturnType<typeof kopf>; stadt: boolean; bahnhoefe: string[]; bekannt?: boolean; aehnlich?: string[] }
 
 /**
  * Der Ort an einem Tag: zuerst als Stadt oder Gemeinde (dorthin führt die Karte), sonst als Bahnhof (dorthin führt
- * die Suche). Eine Stadt bringt ihre Bahnhöfe mit (`bahnhoefe`). Ohne Halte fragt sie nach, ob es den Ort überhaupt
- * gibt (bekannt).
+ * die Suche). Eine Stadt bringt ihre Bahnhöfe mit (`bahnhoefe`). Ohne gemeldete Zeiten fragt sie nach, ob es den Ort
+ * überhaupt gibt (bekannt); die Tafel zeigt ihn dann trotzdem, sie folgt dem Fahrplan.
  */
 export async function holeOrt(lies: Holen, ort: string, tag: string, fenster = false): Promise<Ortsantwort> {
   const s = await lies("/erkunden/abfrage", ortsfrage(ort, tag, "gemeinde", fenster));
@@ -29,11 +30,32 @@ export async function holeOrt(lies: Holen, ort: string, tag: string, fenster = f
   const d = await lies("/erkunden/abfrage", ortsfrage(ort, tag, "bahnhof", fenster));
   const k = kopf(d, ort, tag, undefined, { fenster });
   if (!k.leer) return { tag, fenster, d, k, stadt: false, bahnhoefe: [ort] };
-  const gestern = heute(-1);
-  const gibt = (dimension: string) => lies("/editor/werte", { dimension, suche: ort, frage: { von: gestern, bis: gestern } })
-    .then((w) => !!w?.werte?.some((x) => x.wert === ort), () => false);
-  const [alsStadt, alsBahnhof] = await Promise.all([gibt("gemeinde"), gibt("bahnhof")]);
-  return { tag, fenster, d, k, stadt: alsStadt, bahnhoefe: [], bekannt: alsStadt || alsBahnhof };
+  const [staedte, halte] = await Promise.all([namen(lies, "gemeinde", ort), namen(lies, "bahnhof", ort)]);
+  const alsStadt = staedte.includes(ort), alsBahnhof = halte.includes(ort);
+  if (alsStadt || alsBahnhof) return { tag, fenster, d: alsStadt ? s : d, k, stadt: alsStadt, bahnhoefe: alsStadt ? bahnhoefe(s) : [ort], bekannt: true };
+  return { tag, fenster, d, k, stadt: false, bahnhoefe: [], bekannt: false, aehnlich: await aehnliche(lies, ort, [...staedte, ...halte]) };
+}
+
+/** Die Namen, die der Server zu einem Text findet, die besten zuerst. */
+async function namen(lies: Holen, dimension: "gemeinde" | "bahnhof", suche: string): Promise<string[]> {
+  if (suche.length < 2) return [];
+  return lies("/editor/werte", { dimension, suche, frage: { von: heute(-1), bis: heute(-1) } }).then((w) => (w?.werte ?? []).map((x) => x.wert), () => []);
+}
+
+/** So viele ähnliche Orte schlägt die Seite vor, wenn es den Ort nicht gibt. */
+export const AEHNLICHE = 6;
+
+/**
+ * Orte, die so ähnlich heißen: „Titisee“ → „Titisee-Neustadt“, „Koeln“ → „Köln“, „Mühldorf (Oberbay)“ → „Mühldorf a.Inn“.
+ * gefunden: was der Server zum ganzen Namen schon nannte; findet er nichts, sucht sie mit Umlauten und mit dem ersten Wort.
+ */
+async function aehnliche(lies: Holen, ort: string, gefunden: string[]) {
+  const versuche = [mitUmlauten(ort), ort.split(/[\s(,/]/)[0], mitUmlauten(ort.split(/[\s(,/]/)[0])];
+  for (const v of new Set(versuche.filter((v) => v !== ort))) {
+    if (gefunden.length) break;
+    gefunden = (await Promise.all([namen(lies, "gemeinde", v), namen(lies, "bahnhof", v)])).flat();
+  }
+  return [...new Set(gefunden)].slice(0, AEHNLICHE);
 }
 
 /** Aufzüge, Rolltreppen und Bahnsteige: { tag, satz, zeilen, hinweis }. */

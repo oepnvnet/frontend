@@ -8,7 +8,7 @@
 
   /**
    * Je Bahnsteig eine Zeile: das Gleis, ein Kreis für den Aufzug und einer für die Rolltreppe in der Farbe
-   * ihres Zustands, darüber in Worten, was ausfiel. zeilen: aus bahnsteige() in zugang.ts.
+   * ihres Zustands, dahinter in Worten, was ausfiel; so ist jede Zeile gleich hoch. zeilen: aus bahnsteige() in zugang.ts.
    */
   let { zeilen }: Props = $props();
 
@@ -34,16 +34,16 @@
 </div>
 
 <style>
-  /* Raster: Gleis, Aufzug, Rolltreppe, Text. Jede Zeile hat oben Platz für den Satz, unten den Bahnsteig mit den Kreisen. */
+  /* Raster: Gleis, Aufzug, Rolltreppe, Text. Der Bahnsteig läuft hinter den Kreisen bis zum Rand oder bis zum Text. */
   .steige { display: grid; grid-template-columns: minmax(40px, max-content) 40px 40px minmax(0, 1fr); column-gap: var(--a-2); }
   .kopf, .zeile { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
   .kopf { font-size: var(--t-klein); line-height: 16px; color: var(--tinte-2); }
   .kopf .a { grid-column: 2; justify-self: center; }
   .kopf .r { grid-column: 3 / -1; padding-left: 8px; }
-  .zeile { grid-template-rows: auto 24px; row-gap: var(--a-1); padding: 4px 0; }
-  .gleis { grid-column: 1; grid-row: 2; align-self: center; padding-right: var(--a-2); font-weight: 600; line-height: 24px; white-space: nowrap; }
-  .steig { grid-column: 2 / -1; grid-row: 2; align-self: center; height: 14px; border-radius: 7px; background: var(--flaeche); }
-  .anlage { grid-row: 2; justify-self: center; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  .zeile { grid-template-rows: minmax(24px, auto); padding: 4px 0; }
+  .gleis { grid-column: 1; grid-row: 1; align-self: center; padding-right: var(--a-2); font-weight: 600; line-height: 24px; white-space: nowrap; }
+  .steig { grid-column: 2 / -1; grid-row: 1; align-self: center; height: 14px; border-radius: 7px; background: var(--flaeche); }
+  .anlage { grid-row: 1; align-self: center; justify-self: center; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; position: relative;
     background: var(--f); color: var(--grund); }
   .anlage.a { grid-column: 2; }
   .anlage.r { grid-column: 3; }
@@ -52,7 +52,7 @@
   .schlecht { --f: var(--f-schlecht); }
   .unbekannt { --f: var(--linie-2); }
   .anlage.zaeh { color: var(--auf-gelb); }
-  .text { grid-column: 3 / -1; grid-row: 1; align-self: end; padding-left: 8px; font-size: var(--t-klein); line-height: 16px; font-weight: 600; }
+  .text { grid-column: 4; grid-row: 1; align-self: stretch; display: flex; align-items: center; padding-left: var(--a-2); background: var(--grund); position: relative; font-size: var(--t-klein); line-height: 16px; font-weight: 600; }
   .text.gut { color: var(--tinte-2); }
   .text.zaeh { color: var(--zaeh); }
   .text.schlecht { color: var(--schlecht); }

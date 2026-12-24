@@ -46,4 +46,14 @@ describe("holeOrt", () => {
     const fremd = await holeOrt(teilweise(async (a: string) => (a === "/editor/werte" ? { werte: [] } : LEER)), "Nirgendwo", "2026-10-01");
     expect(fremd.bekannt).toBe(false);
   });
+
+  it("schlägt Orte vor, die fast so heißen, auch ohne Umlaute und mit Zusatz", async () => {
+    const kennt = ["Titisee-Neustadt", "Köln", "Mühldorf a.Inn"];
+    const suche = (ort: string) => holeOrt(teilweise(async (a: string, f: Frage) => (a !== "/editor/werte" ? LEER
+      : { werte: f.dimension === "gemeinde" ? kennt.filter((k) => k.startsWith(f.suche!)).map((wert) => ({ wert })) : [] })), ort, "2026-12-16");
+    expect((await suche("Titisee")).aehnlich).toEqual(["Titisee-Neustadt"]);
+    expect((await suche("Koeln")).aehnlich).toEqual(["Köln"]);
+    expect((await suche("Mühldorf (Oberbay)")).aehnlich).toEqual(["Mühldorf a.Inn"]);
+    expect((await suche("Xyz")).aehnlich).toEqual([]);
+  });
 });

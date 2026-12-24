@@ -5,7 +5,8 @@
 
 import { stufeVonZehn } from "@oepnvnet/style";
 import { pfad } from "../../lib/weg.svelte.ts";
-import { vonZehn, zahl } from "../../lib/zeit.ts";
+import { linieGenannt } from "../../lib/zuege.ts";
+import { vonZehn, zahl, zehntel } from "../../lib/zeit.ts";
 import type { Stufe } from "@oepnvnet/style";
 import type { Anschluesse, Anschluss, Puffer } from "../../lib/antworten.ts";
 import type { Kopfsatz, Stueck } from "../../lib/typen.ts";
@@ -24,7 +25,7 @@ export function gesamt(d: Zaehlung | null | undefined) {
 }
 
 /** „S6 → S11“ als kurzer Name, im Titel mit Herkunft und Ziel. */
-const kurz = (p: Anschluss) => `${p.von} → ${p.nach}`;
+const kurz = (p: Anschluss) => `${linieGenannt(p.von)} → ${linieGenannt(p.nach)}`;
 
 /** Ein Linienpaar im Bild. minuten: Zeit laut Plan, wert: wie viele von zehn Umstiegen hielten, n: gezählte Umstiege. */
 export interface Anschlusspunkt { name: string; titel: string; minuten: number; wert: number; n: number; stufe: Stufe; href: string }
@@ -46,7 +47,7 @@ export function punkte(d: { haeufig?: Anschluss[] | null; wacklig?: Anschluss[] 
       const a = anteil(p.gehalten, n);
       return {
         name: kurz(p),
-        titel: `${p.von} aus ${p.herkunft} → ${p.nach} nach ${p.ziel}: ${zahl(p.gehalten)} von ${zahl(n)} Umstiegen klappten, ${zahl(p.puffer_min)} Minuten Zeit laut Plan`,
+        titel: `${linieGenannt(p.von)} aus ${p.herkunft} → ${linieGenannt(p.nach)} nach ${p.ziel}: ${zahl(p.gehalten)} von ${zahl(n)} Umstiegen klappten, ${zahl(p.puffer_min)} Minuten Zeit laut Plan`,
         minuten: p.puffer_min,
         wert: a! / 10,
         n,
@@ -92,12 +93,12 @@ export function anschlussSatz(d: Zaehlung | null | undefined, tagWort: string): 
   const { n, anteil: a } = gesamt(d);
   if (!n || a == null) return null;
   const Tag = tagWort.charAt(0).toUpperCase() + tagWort.slice(1);
-  return { vorne: `${Tag} klappten `, zahl: `${vonZehn(a)} von 10`, hinten: " Umstiege zwischen Zügen.", stufe: stufeVonZehn(vonZehn(a)) };
+  return { vorne: `${Tag} klappten `, zahl: zehntel(a, { nominativ: true }), hinten: " Umstiege zwischen Zügen.", stufe: stufeVonZehn(vonZehn(a)) };
 }
 
 /**
- * Der Satz darunter, in Stücken [Text, fett]: wie viele Umstiege zählten, welcher am seltensten klappte und wie viel
- * Puffer hier reichte. puffer: Antwort von /muster/puffer oder null.
+ * Der Satz darunter, in Stücken [Text, fett]: welcher Umstieg am seltensten klappte und wie spät die Züge hier höchstens
+ * kamen. Das Zweite gilt für den ganzen Bahnhof; als Rat stünde es im Widerspruch zu dem einen Umstieg davor. puffer: Antwort von /muster/puffer oder null.
  */
 export function anschlussText(d: Zaehlung & Partial<Pick<Anschluesse, "wacklig">>, puffer: Puffer | null | undefined) {
   const teile: Stueck[] = [];
@@ -107,7 +108,8 @@ export function anschlussText(d: Zaehlung & Partial<Pick<Anschluesse, "wacklig">
     teile.push(["Am seltensten klappte "], [kurz(w), true], [` aus ${w.herkunft}: ${zahl(w.gehalten)} von ${zahl(m)} Mal.`]);
   }
   if (puffer?.faelle) {
-    teile.push([teile.length ? " Plan hier " : "Plan hier "], [`${zahl(puffer.puffer)} Minuten`, true], [` zum Umsteigen ein: so viel Verspätung hatten ${vonZehn(puffer.prozent)} von 10 Zügen höchstens.`]);
+    const wie = zehntel(puffer.prozent, { nominativ: true });
+    teile.push([`${teile.length ? " " : ""}${wie.charAt(0).toUpperCase()}${wie.slice(1)} Züge${wie.endsWith("10") ? "n" : ""} kamen hier höchstens `], [`${zahl(puffer.puffer)} Minuten`, true], [" zu spät an."]);
   }
   return teile;
 }

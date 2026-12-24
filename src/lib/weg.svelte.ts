@@ -1,14 +1,14 @@
 // Die Adresse: welche Seite, was gewählt ist. Jede Seite liest und schreibt sie nur über dieses Modul.
 //
 //   /                 Überblick              ?tag=
-//   /ort/Kassel       ein Ort                ?tag= &stunde= &halt=
+//   /ort/Kassel       ein Ort                ?tag= &stunde= &tafel= (an: Ankunft) &halt= &verkehr= (strasse, alle)
 //   /verbindung       Reise                  ?von= &nach= &tage= &ab= &bis= &fahrt= (eine Abfahrt nachfahren: 2026-12-16T08:05)
 //   /zahlen           Zahlen                 ?tag=
 //   /karte            Karte mit allem, was gerade fährt  ?mitte= (Breite,Länge) &zoom= &verkehr= &fahrzeug=
 //   /zug/S19 32005    ein Zug: Linie und Nummer der Fahrt, wie der Server sie nennt (Dimension zugnummer)
 //   /linie/RE5 · National Express   eine Linie, wie der Server sie nennt (Dimension linie)
 //   /aufzuege         Aufzüge und Rolltreppen in ganz Deutschland, gerade jetzt
-//   /lage             Lage zu einer Zeit     ?tag= &zeit= &verkehr= &wissen=
+//   /lage             Lage zu einer Zeit     ?tag= &zeit= &verkehr= (stadtbahn, bus) &wissen=
 //   /erkunden         Erkunden               ?von= &bis= &kennzahl= &toleranz= &liste= &<dimension>= &nicht_<dimension>=
 //   /abfrage          Abfrage                wie Erkunden, dazu &je=
 //
@@ -36,14 +36,15 @@ const SEITEN: Record<string, Seite> = {
 
 /** Werte, die eine Seite annimmt, wenn sie fehlen. Sie stehen nie in der Adresse. */
 export const VORGABEN: Partial<Record<Weg["seite"], Record<string, string>>> = {
+  ort: { tafel: "ab", verkehr: "zuege" },
   verbindung: { tage: "werktag", ab: "6", bis: "9" },
-  lage: { verkehr: "zug,sbahn,stadtbahn,bus", wissen: "ist" },
+  lage: { verkehr: "zug,sbahn", wissen: "ist" },
   erkunden: { kennzahl: "puenktlichkeit", toleranz: "5", liste: "gattung" },
   abfrage: { kennzahl: "puenktlichkeit", toleranz: "5" },
 };
 
 // Feste Reihenfolge; Bedingungen (Dimensionen) folgen danach nach dem Alphabet, ihre Ausschlüsse zuletzt
-const ORDNUNG = ["von", "nach", "tag", "bis", "ab", "zeit", "tage", "stunde", "halt", "mitte", "zoom", "kennzahl", "toleranz", "je", "liste", "verkehr", "wissen", "fahrt", "fahrzeug"];
+const ORDNUNG = ["von", "nach", "tag", "bis", "ab", "zeit", "tage", "stunde", "tafel", "halt", "mitte", "zoom", "kennzahl", "toleranz", "je", "liste", "verkehr", "wissen", "fahrt", "fahrzeug"];
 const rang = (k: string): [number, number, string] => {
   const i = ORDNUNG.indexOf(k);
   return i >= 0 ? [0, i, k] : [k.startsWith("nicht_") ? 2 : 1, 0, k];

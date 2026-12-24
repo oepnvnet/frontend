@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Tagesverlauf } from "@oepnvnet/style";
-  import type { Stunde } from "./kopf.ts";
+  import { saeulen, type Stunde } from "./kopf.ts";
 
   interface Props {
     werte: Stunde[];
@@ -14,13 +14,11 @@
    * Stunden ohne Halte mit Echtzeit gibt er als leer weiter. ab: die Stunde der ersten Säule.
    */
   let { werte, gewaehlt, onwahl }: Props = $props();
-
-  const saeulen = $derived(werte.map((w) => (w.leer ? null : { anteil: w.anteil, last: w.last })));
 </script>
 
 <div class="stundenwahl">
   <h2>Wähl eine Stunde für die Tafel</h2>
-  <Tagesverlauf werte={saeulen} wahlbar {gewaehlt} {onwahl} ab={werte[0]?.stunde ?? 0} />
+  <Tagesverlauf werte={saeulen(werte)} wahlbar {gewaehlt} {onwahl} ab={werte[0]?.stunde ?? 0} zeitraum="" />
 </div>
 
 <style>

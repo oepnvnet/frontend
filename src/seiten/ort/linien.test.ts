@@ -10,7 +10,7 @@ describe("Linien am Halt", () => {
       filter: [{ dimension: "bahnhof", operator: "ist", werte: ["Kassel Hauptbahnhof"] }] });
   });
 
-  it("ordnet nach Pünktlichkeit (unpünktlichste oben), lässt Linien ohne Fahrt weg und nennt dünne Linien nicht als Schlagzeile", () => {
+  it("ordnet nach Pünktlichkeit (unpünktlichste oben), lässt Linien ohne Fahrt weg und nennt im Satz die oberste der Liste", () => {
     const v = { linien: [
       { linie: "RT1 · KVG Tram", fahrten: 79, puenktlichkeit: 94.9 },
       { linie: "RE98 · HLB", fahrten: 10, puenktlichkeit: 70 },
@@ -25,14 +25,13 @@ describe("Linien am Halt", () => {
       { wert: "10 · KVG Bus", mit_echtzeit: 4 }, { wert: "52 · HLB Hessenbus", mit_echtzeit: 112 }, { wert: "52 · KVG Bus", mit_echtzeit: 30 },
     ] };
     const { zeilen, satz } = linienAmHalt(teilweise(v), teilweise(z));
-    // Geordnet nach Pünktlichkeit; Bus 10 (4 Meldungen) steht ohne Balken am Ende
+    // Geordnet nach Pünktlichkeit; Bus 10 (4 Meldungen) und ICE 50 (6) stehen ohne Balken am Ende
     expect(zeilen.map((x) => [x.name, x.text, x.stufe])).toEqual([
-      ["ICE 50", `13${P}`, "schlecht"], ["RE98", `70${P}`, "schlecht"],
+      ["RE98", `70${P}`, "schlecht"],
       ["52 (HLB Hessenbus)", `84${P}`, "zaeh"], ["52 (KVG Bus)", `91${P}`, "gut"], ["RT1", `95${P}`, "gut"],
-      ["10", "zu wenig Daten", undefined],
+      ["10", "zu wenig Daten", undefined], ["ICE-Linie 50", "zu wenig Daten", undefined],
     ]);
-    expect(zeilen[4].href).toBe("/linie/RT1%20%C2%B7%20KVG%20Tram");
-    // ICE 50 hat nur 6 Meldungen (< 10): nicht als Schlagzeile, stattdessen RE98
+    expect(zeilen[3].href).toBe("/linie/RT1%20%C2%B7%20KVG%20Tram");
     expect(satz).toBe(`Am wenigsten pünktlich war RE98 mit 70${P}.`);
     expect(linienAmHalt({ linien: [] }, null)).toEqual({ zeilen: [], satz: "" });
   });

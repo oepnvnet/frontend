@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { bahnhoefe, ersteStunde, kopf, ortsfrage, stunden, stundeInDeutschland, tafelHalt } from "./kopf.ts";
+import { bahnhoefe, ersteStunde, kopf, ortsfrage, stunden, stundeInDeutschland, tafelHalt, tafelstunden } from "./kopf.ts";
 import { teilweise, voll } from "../../lib/testhilfe.ts";
 import type { Erkundet } from "../../lib/antworten.ts";
 
@@ -69,6 +69,7 @@ describe("kopf", () => {
     expect(text(KOBLENZ)).toBe("Im Schnitt kamen sie 3,1 Minuten später als geplant.");
     expect(text(KOELN)).toBe("Im Schnitt kamen sie 4,2 Minuten später als geplant. 2,4 von 100 Halten fielen aus.");
     expect(text(KOELN)).not.toContain("Echtzeit");
+    expect(text({ ...KOBLENZ, kacheln: [{ kennzahl: "puenktlichkeit", wert: 90 }, { kennzahl: "mittel", wert: -0.5 }] })).toBe("Im Schnitt kamen sie 0,5 Minuten früher als geplant.");
     expect(k(KOBLENZ).grundlage).toBe("Gezählt sind nur Halte, für die die tatsächliche Zeit gemeldet wurde.");
     expect(k(KOELN).grundlage).toBe("Gezählt sind nur Halte, für die die tatsächliche Zeit gemeldet wurde.");
   });
@@ -92,8 +93,7 @@ describe("stunden", () => {
     expect(w).toHaveLength(24);
     expect(w[0].leer).toBe(true);
     expect(w[23].leer).toBe(true); // ein Halt, aber ohne Echtzeit
-    expect(w[7]).toEqual({ tag: "2026-12-16", stunde: 7, anteil: 75, last: 1, halte: 183, leer: false });
-    expect(w[8].last).toBeCloseTo(141 / 183);
+    expect(w[7]).toEqual({ tag: "2026-12-16", stunde: 7, anteil: 75, halte: 183, leer: false, wenig: false });
   });
 
   it("legt die letzten 24 Stunden in die Reihenfolge der Zeit, über Mitternacht", () => {
@@ -104,12 +104,33 @@ describe("stunden", () => {
     ];
     const w = stunden(teilweise(verlauf));
     expect(w.map((x) => `${x.tag} ${x.stunde}`)).toEqual(["2026-12-16 23", "2026-12-17 0", "2026-12-17 1"]);
-    expect(w[0].last).toBe(1);
   });
 
-  it("zeigt in den letzten 24 Stunden die Stunden bis jetzt auf der Tafel", () => {
+  it("kennt eine Stunde mit wenigen Halten in der Nacht als zu wenig für eine Aussage", () => {
+    const verlauf = [{ wert: "2026-12-16 01", kennzahl: 0, halte: 1, mit_echtzeit: 1 }, { wert: "2026-12-16 02", kennzahl: 48, halte: 81, mit_echtzeit: 81 }, { wert: "2026-12-16 08", kennzahl: 93, halte: 10000, mit_echtzeit: 9900 }];
+    expect(stunden(teilweise(verlauf), "2026-12-16").filter((w) => w.wenig).map((w) => w.stunde)).toEqual([1, 2]);
+    // An einem Dorfhalt sind acht Halte viel
+    const dorf = [{ wert: "2026-12-16 08", kennzahl: 90, halte: 8, mit_echtzeit: 8 }, { wert: "2026-12-16 09", kennzahl: 50, halte: 4, mit_echtzeit: 4 }];
+    expect(stunden(teilweise(dorf), "2026-12-16").some((w) => w.wenig)).toBe(false);
+  });
+
+  it("wählt heute aus den Stunden der Uhr, auch wenn die letzten noch nicht ausgewertet sind", () => {
+    const jetzt = new Date("2026-12-24T19:22:00+01:00");
+    // Der Server kennt erst 20 Uhr gestern bis 16 Uhr heute
+    const verlauf = Array.from({ length: 21 }, (_, i) => ({ wert: `2026-12-${i < 4 ? 23 : 24} ${String((20 + i) % 24).padStart(2, "0")}`, kennzahl: 90, halte: 50, mit_echtzeit: 50 }));
+    const w = stunden(teilweise(verlauf), "2026-12-24", tafelstunden(jetzt));
+    expect(w).toHaveLength(24);
+    expect([w[0], w[23]].map((x) => `${x.tag} ${x.stunde} ${x.leer}`)).toEqual(["2026-12-23 22 false", "2026-12-24 21 true"]);
+    const ab = (stunde?: string) => { const i = ersteStunde({ stunde }, w, { heute: true, stundeJetzt: 19 }); return w.slice(i, i + 3).map((x) => x.stunde); };
+    expect(ab()).toEqual([19, 20, 21]);
+    expect(ab("19")).toEqual([19, 20, 21]);
+    expect(ab("17")).toEqual([17, 18, 19]);
+    expect(ab("21")).toEqual([19, 20, 21]);
+  });
+
+  it("zeigt in den letzten 24 Stunden die laufende Stunde auf der Tafel", () => {
     const tage = Array.from({ length: 24 }, (_, i) => ({ tag: i < 18 ? "2026-12-16" : "2026-12-17", stunde: (6 + i) % 24, halte: 10, anteil: 90, leer: false }));
-    expect(ersteStunde({}, tage, { heute: true, stundeJetzt: 5 })).toBe(21); // 3, 4 und 5 Uhr heute
+    expect(ersteStunde({}, tage, { heute: true, stundeJetzt: 2 })).toBe(20); // 2, 3 und 4 Uhr heute
     expect(ersteStunde({ stunde: "7" }, tage, { heute: true, stundeJetzt: 5 })).toBe(1);
     expect(ersteStunde({ stunde: "4" }, tage, { heute: true, stundeJetzt: 5 })).toBe(21); // 4 Uhr ist die vorletzte Säule
   });
@@ -136,7 +157,7 @@ describe("ersteStunde", () => {
 
   it("nimmt sonst die drei zähesten Stunden mit Verkehr", () => {
     expect(ersteStunde({}, werte)).toBe(9);
-    expect(ersteStunde({ stunde: "22" }, werte)).toBe(9);
+    expect(ersteStunde({ stunde: "22" }, werte)).toBe(21);
     expect(ersteStunde({ stunde: "abends" }, werte)).toBe(9);
   });
 
@@ -145,9 +166,9 @@ describe("ersteStunde", () => {
     expect(ersteStunde({}, nacht)).toBe(9);
   });
 
-  it("zeigt heute die Stunden bis jetzt", () => {
-    expect(ersteStunde({}, werte, { heute: true, stundeJetzt: 15 })).toBe(13);
-    expect(ersteStunde({}, werte, { heute: true, stundeJetzt: 1 })).toBe(0);
+  it("beginnt heute mit der laufenden Stunde", () => {
+    expect(ersteStunde({}, werte, { heute: true, stundeJetzt: 15 })).toBe(15);
+    expect(ersteStunde({}, werte, { heute: true, stundeJetzt: 23 })).toBe(21);
   });
 
   it("kennt die Stunde in Deutschland", () => {
