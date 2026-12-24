@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/svelte";
 import { createRawSnippet, flushSync } from "svelte";
@@ -36,4 +37,20 @@ it("fragt nur einmal, auch wenn die Daten ankommen", async () => {
   flushSync();
   await new Promise((r) => setTimeout(r, 20));
   expect(n).toBe(1);
+});
+
+it("meldet in ladend.neu, solange etwas Neues das Bisherige ersetzt und es dauert", async () => {
+  let gib: (wert: string) => void = () => {};
+  const frage = (sofort: boolean) => () => (sofort ? "alt" : new Promise<string>((r) => (gib = r)));
+  const children = createRawSnippet<[unknown]>((d) => ({ render: () => `<p>${d()}</p>` }));
+  const { rerender, container } = render(Laden, { frage: frage(true), children });
+  await new Promise((r) => setTimeout(r, 0));
+  await rerender({ frage: frage(false), children });
+  expect(ladend.neu).toBe(0);
+  await new Promise((r) => setTimeout(r, 350));
+  expect(container.textContent).toContain("alt");
+  expect(ladend.neu).toBe(1);
+  gib("neu");
+  await new Promise((r) => setTimeout(r, 0));
+  expect(ladend.neu).toBe(0);
 });

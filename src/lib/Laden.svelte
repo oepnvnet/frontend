@@ -11,7 +11,8 @@
 
   /**
    * Zeigt Daten, sobald sie da sind. `frage`: eine Funktion, die ein Versprechen liefert; liest sie Zustand,
-   * lädt der Baustein bei jeder Änderung neu. Solange es lädt, bleibt das Bisherige stehen; ein Gerüst kommt
+   * lädt der Baustein bei jeder Änderung neu. Solange es lädt, bleibt das Bisherige stehen, und dauert es länger, läuft
+   * oben auf der Seite die Ladelinie (ladend.neu); deshalb gehört alles, was der Inhalt sagt, in die Antwort. Ein Gerüst kommt
    * erst, wenn es länger als 300 ms dauert und noch nichts da ist. `zeilen`: Höhe des Gerüsts.
    * Inhalt: {#snippet children(daten)}. Ein Fehler steht als Satz mit „Noch einmal versuchen“.
    */
@@ -31,6 +32,14 @@
     untrack(() => (ladend.n += ja ? 1 : -1));
   };
   $effect(() => () => warte(false));
+
+  // Das Bisherige steht noch, eine neue Antwort lädt länger
+  const ersetzt = $derived(langsam && daten !== undefined && !fehler);
+  $effect(() => {
+    if (!ersetzt) return;
+    untrack(() => ladend.neu++);
+    return () => { untrack(() => ladend.neu--); };
+  });
 
   $effect(() => {
     versuch;

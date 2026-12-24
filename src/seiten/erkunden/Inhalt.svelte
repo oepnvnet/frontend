@@ -8,7 +8,7 @@
   import { hole, holeEinmal } from "../../lib/daten.ts";
   import { setze, weg } from "../../lib/weg.svelte.ts";
   import { fenster } from "../../lib/zeit.ts";
-  import { stunden } from "../ort/kopf.ts";
+  import { saeulen, stunden } from "../ort/kopf.ts";
   import { dimLabel, gleisBild, gleisPasst, gleisSatz, grundlageSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.ts";
   import type { Dimension, Verzeichnis, Werteliste } from "../../lib/antworten.ts";
 
@@ -33,12 +33,12 @@
     const bahnhof = a.bedingungen.find((b) => b.dimension === "bahnhof" && b.operator === "ist" && b.werte.length === 1)?.werte[0] ?? "";
     const [d, karte, gleis] = await Promise.all([
       lies("/erkunden/abfrage", { ...basis, kennzahl: a.kennzahl, verlauf: true, kacheln: KACHELN, listen: [] }),
-      a.kennzahl !== "halte" ? lies("/erkunden/karte", { ...basis, kennzahl: a.kennzahl }).catch(() => null) : null,
+      a.kennzahl !== "halte" ? lies("/erkunden/karte", { ...basis, kennzahl: a.kennzahl }).catch(() => "fehlt" as const) : null,
       gleisPasst(a.bedingungen) ? lies("/muster/gleiswechsel", { von: basis.von, bis: basis.bis, bahnhof }).catch(() => null) : null,
     ]);
     const was = wasWort(a), zeit = zeitWort(a, mitFenster);
     const vorn = was ? `${was}: ${zeit.charAt(0).toLowerCase()}${zeit.slice(1)}` : zeit;
-    return { a, d, vorn, orte: kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz), gleis: gleisSatz(gleis, bahnhof), gleisBild: gleisBild(gleis) };
+    return { a, d, vorn, karteFehlt: karte === "fehlt", orte: karte === "fehlt" ? [] : kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz), gleis: gleisSatz(gleis, bahnhof), gleisBild: gleisBild(gleis) };
   }
 
   // Die Liste je Wert einer Dimension, in der Adresse als liste= (Vorgabe Gattung); eine eigene Frage, damit der
@@ -92,7 +92,7 @@
 <Auswahl verzeichnis={vz} {auswahl} />
 
 <Laden {frage} zeilen={6}>
-  {#snippet children({ a, d, orte, gleis, gleisBild: gb, vorn })}
+  {#snippet children({ a, d, orte, karteFehlt, gleis, gleisBild: gb, vorn })}
     {@const kopf = kopfsatz(d, a.kennzahl, a.toleranz, vorn)}
     <!-- Eine Karte mit wenigen Punkten sagt nichts: sie kommt ab zehn Bahnhöfen -->
     {@const karte = orte.length >= 10}
@@ -104,11 +104,12 @@
           <p class="lesen">Wähl einen längeren Zeitraum oder nimm eine Einschränkung heraus.</p>
         {/if}
         {#each d.hinweise ?? [] as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
+        {#if karteFehlt}<Hinweis art="vorsicht">Die Karte der Bahnhöfe lädt gerade nicht. Versuch es in ein paar Minuten noch einmal.</Hinweis>{/if}
 
         {#if kopf && a.kennzahl === "puenktlichkeit" && einTag(a) && d.verlauf_stufe === "stunde"}
           {@const werte = stunden(d.verlauf, a.von || null)}
           <h2>Stunde für Stunde</h2>
-          <Tagesverlauf werte={werte.map((w) => (w.leer ? null : { anteil: w.anteil }))} ab={werte[0]?.stunde ?? 0} />
+          <Tagesverlauf werte={saeulen(werte)} ab={werte[0]?.stunde ?? 0} />
         {/if}
 
         {#if kopf && tageVerlauf(d, a.kennzahl).length}

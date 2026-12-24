@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Ladelinie } from "@oepnvnet/style";
   import Fuss from "./lib/Fuss.svelte";
   import Kopf from "./lib/Kopf.svelte";
   import Stoerung from "./lib/Stoerung.svelte";
@@ -36,6 +37,7 @@
 
 <div class="seitenrahmen" class:laedt={frisch || ladend.n > 0} class:vollkarte={weg.seite === "karte"}>
   <Kopf />
+  {#if ladend.neu > 0}<div class="ladelinie"><Ladelinie name="Neue Zahlen laden" /></div>{/if}
   <main>
     {#if Seite}
       {#key weg.seite + "/" + weg.teile.join("/")}
@@ -52,3 +54,8 @@
   </main>
 </div>
 <Fuss />
+
+<style>
+  /* Am oberen Rand des Fensters, auch wer weiter unten liest, sieht sie; sie schiebt nichts */
+  .ladelinie { position: fixed; z-index: 50; inset: 0 0 auto; }
+</style>

@@ -4,9 +4,10 @@
   import Laden from "../../lib/Laden.svelte";
   import SoGerechnet from "../../lib/SoGerechnet.svelte";
   import { wasWort } from "./abfrage.ts";
-  import { leseAuswahl, serverAuswahl } from "../../lib/auswahl.ts";
+  import { leseAuswahl, serverAuswahl, type Auswahl as Auswahlwerte } from "../../lib/auswahl.ts";
   import { hole, holeEinmal } from "../../lib/daten.ts";
-  import { weg } from "../../lib/weg.svelte.ts";
+  import { ladend } from "../../lib/ladend.svelte.ts";
+  import { weg, type Frage } from "../../lib/weg.svelte.ts";
   import { fenster } from "../../lib/zeit.ts";
   import { dimLabel } from "../erkunden/erkunden.ts";
   import {
@@ -31,19 +32,20 @@
   // Ohne Aufteilung und ohne Bedingung zeigt die Seite dazu die Linien des Tags
   const schlicht = $derived(!auswahl.je.length && !auswahl.bedingungen.length);
 
-  // Eine Frage je Auswahl; Antwort oben und Rest unten bekommen dieselbe Antwort
+  // Eine Frage je Auswahl; Antwort oben und Rest unten bekommen dieselbe Antwort. Sie bringt ihre Auswahl (a, f) mit:
+  // solange eine neue lädt, gehört die Überschrift so zu den Zahlen, die noch dastehen
   const frage = $derived.by(() => {
-    const a = auswahl, nurTag = schlicht;
-    let antwort: Promise<{ d: Abfrageantwort; mitFenster: boolean; linien: ReturnType<typeof besteLinien> | null }> | undefined;
+    const a = auswahl, nurTag = schlicht, f = weg.frage;
+    let antwort: Promise<{ a: Auswahlwerte; f: Frage; d: Abfrageantwort; mitFenster: boolean; linien: ReturnType<typeof besteLinien> | null; linienFehlen: boolean }> | undefined;
     return () => (antwort ??= (async () => {
       const mitFenster = !a.von && (await fenster({}, holeEinmal));
       const basis = serverAuswahl(a, mitFenster);
       const lies = a.von ? holeEinmal : hole;
       const [d, linien] = await Promise.all([
         lies("/editor/abfrage", abfrage({ ...a, je: bildJe(a) }, basis)),
-        nurTag ? lies("/erkunden/abfrage", linienFrage(basis)).catch(() => null) : null,
+        nurTag ? lies("/erkunden/abfrage", linienFrage(basis)).catch(() => "fehlt" as const) : null,
       ]);
-      return { d, mitFenster, linien: linien ? besteLinien(linien) : null };
+      return { a, f, d, mitFenster, linien: linien && linien !== "fehlt" ? besteLinien(linien) : null, linienFehlen: linien === "fehlt" };
     })());
   });
 
@@ -83,8 +85,8 @@
 
 <div class="antwort" class:lang={!!wasWort(auswahl)}>
   <Laden {frage} zeilen={1}>
-    {#snippet children({ d, mitFenster })}
-      {@const kopf = kopfAbfrage(d, auswahl, mitFenster)}
+    {#snippet children({ a, d, mitFenster })}
+      {@const kopf = kopfAbfrage(d, a, mitFenster)}
       <h1>{#if kopf}{#each kopf as [t, s]}{#if s}<span class={s}>{t}</span>{:else}{t}{/if}{/each}{:else}Für diese Auswahl wurden keine tatsächlichen Zeiten gemeldet.{/if}</h1>
     {/snippet}
   </Laden>
@@ -93,8 +95,8 @@
 <Auswahl verzeichnis={vz} {auswahl} je />
 
 <Laden {frage} zeilen={8}>
-  {#snippet children({ d, linien })}
-    {@const bild = gezeichnet(d, weg.frage)}
+  {#snippet children({ f, d, linien, linienFehlen })}
+    {@const bild = gezeichnet(d, f)}
     {@const satz = besteSatz(d)}
     <div class="lauf bild">
       {#if bild?.art === "stunden"}
@@ -114,6 +116,7 @@
       {#if satz}<p class="lesen">{satz}</p>{/if}
       {#each (d.hinweise ?? []).filter((h) => !h.includes("schraffiert")) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
 
+      {#if linienFehlen}<Hinweis art="vorsicht">Die pünktlichsten Linien laden gerade nicht. Versuch es in ein paar Minuten noch einmal.</Hinweis>{/if}
       {#if linien && (linien.beste.length || linien.schlechteste.length)}
         <div class="linien">
           {#if linien.schlechteste.length}
@@ -128,7 +131,8 @@
   {/snippet}
 </Laden>
 
-<section class="fragen">
+<!-- Erst zu sehen, wenn die Antwort darüber steht: sie schöbe die Fragen sonst weg -->
+<section class="fragen" class:wartet={ladend.n > 0}>
   <h2>Andere Fragen</h2>
   <Laden frage={frageBeispiele} zeilen={3}>
     {#snippet children(fragen)}
@@ -160,17 +164,15 @@
 
 <style>
   /* Die Antwort hat ihre Höhe, bevor sie da ist */
-  .antwort { min-height: calc(1.14 * var(--t-aussage)); max-width: 1080px; }
-  /* Mit einer Wahl vorn („Köln Hbf: gestern …“) braucht die Antwort zwei Zeilen */
-  .antwort.lang { min-height: calc(2 * 1.14 * var(--t-aussage)); }
+  .antwort { min-height: calc(2 * 1.14 * var(--t-aussage)); max-width: 1080px; }
   @media (max-width: 640px) { .antwort.lang { min-height: calc(3 * 1.14 * var(--t-aussage)); } }
   .antwort :global(h1) { max-width: 24em; }
-  @media (max-width: 1023px) { .antwort { min-height: calc(2 * 1.14 * var(--t-aussage)); } }
   .bild { max-width: 880px; }
   .bild :global(h2), .fragen h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
   .klein { font-size: 12px; color: var(--tinte-2); margin-top: var(--a-2); }
   .linien { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--a-6); }
   .linien > div { display: grid; gap: var(--a-3); align-content: start; }
+  .wartet { visibility: hidden; }
   .fragen { margin-top: var(--a-7); max-width: 880px; }
   .fragen ul { list-style: none; margin: var(--a-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--a-6); }
   .fragen a { display: grid; gap: 2px; padding: var(--a-3) 0; color: inherit; text-decoration: none; border-top: 1px solid var(--linie); }
