@@ -8,7 +8,8 @@
 //
 // Ein Schritt mit mehr als GRENZE Verschiebung lässt die Prüfung scheitern; die Ausgabe nennt die Elemente.
 
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
+import { inBahnen } from "./bahnen.ts";
 
 /** Eine Verschiebung, wie der Browser sie meldet (Layout Instability API). */
 interface Quelle { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }
@@ -45,9 +46,12 @@ const SCHRITTE: Schritt[] = [
   { name: "Ort: Heute", klick: { rolle: "radio", name: "Heute" } },
 ];
 
+// Jede Adresse, die geladen wird, beginnt einen Gang; die Gänge laufen nebeneinander, die Schritte darin nacheinander
+const gaenge: Schritt[][] = [];
+for (const s of SCHRITTE) if (s.adresse) gaenge.push([s]); else gaenge.at(-1)!.push(s);
+
 const browser = await chromium.launch();
-const seite = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" });
-await seite.addInitScript(() => {
+const beobachte = (seite: Page) => seite.addInitScript(() => {
   (window as Messfenster).__verschiebungen = [];
   new PerformanceObserver((liste) => {
     for (const e of liste.getEntries() as Verschiebung[]) {
@@ -69,38 +73,50 @@ await seite.addInitScript(() => {
   }).observe({ type: "layout-shift", buffered: true });
 });
 
-async function ruhe() {
+async function ruhe(seite: Page) {
   await seite.waitForLoadState("networkidle", { timeout: 60000 }).catch(() => {});
   await seite.waitForTimeout(1200);
 }
 
-let gescheitert = 0;
-for (const s of SCHRITTE) {
-  await seite.evaluate(() => { (window as Messfenster).__verschiebungen = []; }).catch(() => {});
-  try {
-    if (s.adresse) {
-      await seite.goto(BASIS + s.adresse, { waitUntil: "domcontentloaded" });
-    } else {
-      const bereich = s.klick!.kopf ? seite.locator("header") : s.klick!.ueberall ? seite.locator("body") : seite.locator("main");
-      await bereich.getByRole(s.klick!.rolle, { name: s.klick!.name, exact: true }).first().click({ timeout: 15000 });
+/** Ein Gang in einem eigenen Fenster: die Zeilen der Ausgabe und wie viele Schritte scheiterten. */
+async function gehe(gang: Schritt[]) {
+  const seite = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" });
+  await beobachte(seite);
+  const zeilen: string[] = [];
+  let schlechte = 0;
+  for (const s of gang) {
+    await seite.evaluate(() => { (window as Messfenster).__verschiebungen = []; }).catch(() => {});
+    try {
+      if (s.adresse) {
+        await seite.goto(BASIS + s.adresse, { waitUntil: "domcontentloaded" });
+      } else {
+        const bereich = s.klick!.kopf ? seite.locator("header") : s.klick!.ueberall ? seite.locator("body") : seite.locator("main");
+        await bereich.getByRole(s.klick!.rolle, { name: s.klick!.name, exact: true }).first().click({ timeout: 15000 });
+      }
+    } catch (e) {
+      zeilen.push(`?  ${s.name}: ließ sich nicht ausführen (${(e as Error).message.split("\n")[0]})`);
+      schlechte++;
+      continue;
     }
-  } catch (e) {
-    console.log(`?  ${s.name}: ließ sich nicht ausführen (${(e as Error).message.split("\n")[0]})`);
-    gescheitert++;
-    continue;
+    await ruhe(seite);
+    const v = await seite.evaluate(() => (window as Messfenster).__verschiebungen!);
+    const summe = v.reduce((a, x) => a + x.wert, 0);
+    const schlecht = summe > GRENZE;
+    if (schlecht) schlechte++;
+    zeilen.push(`${schlecht ? "✗" : "✓"}  ${s.name}: ${summe.toFixed(4)}`);
+    if (schlecht) {
+      const je = new Map<string, number>();
+      for (const x of v) for (const w of x.wer) je.set(w, (je.get(w) ?? 0) + x.wert);
+      for (const [w, n] of [...je].sort((a, b) => b[1] - a[1]).slice(0, 5)) zeilen.push(`     ${n.toFixed(4)}  ${w}`);
+    }
   }
-  await ruhe();
-  const v = await seite.evaluate(() => (window as Messfenster).__verschiebungen!);
-  const summe = v.reduce((a, x) => a + x.wert, 0);
-  const schlecht = summe > GRENZE;
-  if (schlecht) gescheitert++;
-  console.log(`${schlecht ? "✗" : "✓"}  ${s.name}: ${summe.toFixed(4)}`);
-  if (schlecht) {
-    const je = new Map<string, number>();
-    for (const x of v) for (const w of x.wer) je.set(w, (je.get(w) ?? 0) + x.wert);
-    for (const [w, n] of [...je].sort((a, b) => b[1] - a[1]).slice(0, 5)) console.log(`     ${n.toFixed(4)}  ${w}`);
-  }
+  await seite.close();
+  return { zeilen, schlechte };
 }
+// Nur der erste Gang öffnet eine Reise
+const ergebnisse = await inBahnen(gaenge, (g) => g[0].adresse!, gehe);
+for (const e of ergebnisse) for (const z of e.zeilen) console.log(z);
+const gescheitert = ergebnisse.reduce((n, e) => n + e.schlechte, 0);
 await browser.close();
 console.log(gescheitert ? `\n${gescheitert} Schritte über ${GRENZE} oder nicht ausführbar.` : `\nKein Schritt über ${GRENZE}.`);
 process.exit(gescheitert ? 1 : 0);

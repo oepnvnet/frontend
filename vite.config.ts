@@ -163,7 +163,9 @@ export default defineConfig(({ mode }) => ({
   // MapLibre (nur auf /karte geladen) ist allein 1,1 MB groß
   build: { chunkSizeWarningLimit: 1200 },
   test: {
-    environment: "jsdom",
+    // Nur Tests, die Bausteine zeichnen, brauchen einen Browser; sie sagen es in ihrer ersten Zeile (@vitest-environment jsdom)
+    environment: "node",
+    pool: "threads",
     include: ["src/**/*.test.ts"],
   },
 }));

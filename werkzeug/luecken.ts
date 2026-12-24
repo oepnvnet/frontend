@@ -5,6 +5,7 @@
 //   node werkzeug/luecken.ts http://localhost:5173
 
 import { chromium } from "playwright";
+import { inBahnen } from "./bahnen.ts";
 
 const BASIS = (process.argv[2] ?? "http://localhost:5173").replace(/\/$/, "");
 const BREITEN = [360, 1440];
@@ -34,19 +35,21 @@ function messe({ ende, streifen }: { ende: number; streifen: number }) {
 }
 
 const browser = await chromium.launch();
-let fehler = 0;
-for (const breite of BREITEN) {
+const aufgaben = BREITEN.flatMap((breite) => SEITEN.map((weg) => ({ breite, weg })));
+const ergebnisse = await inBahnen(aufgaben, (a) => a.weg, async ({ breite, weg }) => {
   const seite = await browser.newPage({ viewport: { width: breite, height: 900 } });
-  for (const weg of SEITEN) {
-    await seite.goto(BASIS + weg, { waitUntil: "networkidle", timeout: 120000 });
-    await seite.waitForTimeout(4000);
-    const befunde = await seite.evaluate(messe, { ende: ENDE, streifen: STREIFEN });
-    console.log(`${befunde.length ? "✗" : "✓"}  ${weg} @${breite}`);
-    for (const b of befunde) console.log(`     ${b}`);
-    fehler += befunde.length;
-  }
+  await seite.goto(BASIS + weg, { waitUntil: "networkidle", timeout: 120000 });
+  await seite.waitForTimeout(4000);
+  const befunde = await seite.evaluate(messe, { ende: ENDE, streifen: STREIFEN });
   await seite.close();
-}
+  return befunde;
+});
+let fehler = 0;
+aufgaben.forEach(({ breite, weg }, i) => {
+  console.log(`${ergebnisse[i].length ? "✗" : "✓"}  ${weg} @${breite}`);
+  for (const b of ergebnisse[i]) console.log(`     ${b}`);
+  fehler += ergebnisse[i].length;
+});
 await browser.close();
 console.log(fehler ? `\n${fehler} Befunde.` : "\nKeine großen Lücken.");
 process.exit(fehler ? 1 : 0);

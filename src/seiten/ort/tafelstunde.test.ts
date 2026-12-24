@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/svelte";
 import Tafel from "./Tafel.svelte";

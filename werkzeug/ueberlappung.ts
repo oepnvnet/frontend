@@ -6,6 +6,7 @@
 //   node werkzeug/ueberlappung.ts http://localhost:5173
 
 import { chromium } from "playwright";
+import { inBahnen } from "./bahnen.ts";
 
 const BASIS = (process.argv[2] ?? "http://localhost:5173").replace(/\/$/, "");
 const BREITEN = [360, 768, 1280, 1920];
@@ -74,21 +75,26 @@ function befunde() {
 }
 
 const browser = await chromium.launch();
-const seite = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" });
-let fehler = 0;
-for (const pfad of SEITEN) {
-  await seite.setViewportSize({ width: 1280, height: 900 });
+const ergebnisse = await inBahnen(SEITEN, (pfad) => pfad, async (pfad) => {
+  const seite = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" });
   await seite.goto(BASIS + pfad, { waitUntil: "networkidle", timeout: 120000 }).catch(() => {});
   await seite.waitForTimeout(2500);
+  const jeBreite: string[][] = [];
   for (const b of BREITEN) {
     await seite.setViewportSize({ width: b, height: 900 });
     await seite.waitForTimeout(600);
-    const liste = await seite.evaluate(befunde);
-    fehler += liste.length;
-    console.log(`${liste.length ? "✗" : "✓"}  ${pfad} @${b}`);
-    for (const z of liste.slice(0, 8)) console.log("     " + z);
+    jeBreite.push(await seite.evaluate(befunde));
   }
-}
+  await seite.close();
+  return jeBreite;
+});
+let fehler = 0;
+SEITEN.forEach((pfad, i) => BREITEN.forEach((b, j) => {
+  const liste = ergebnisse[i][j];
+  fehler += liste.length;
+  console.log(`${liste.length ? "✗" : "✓"}  ${pfad} @${b}`);
+  for (const z of liste.slice(0, 8)) console.log("     " + z);
+}));
 await browser.close();
 console.log(fehler ? `\n${fehler} Befunde.` : "\nNichts läuft über, kein Text liegt auf anderem.");
 process.exit(fehler ? 1 : 0);

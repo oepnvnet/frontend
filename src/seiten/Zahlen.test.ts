@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/svelte";
 import Zahlen from "./Zahlen.svelte";
