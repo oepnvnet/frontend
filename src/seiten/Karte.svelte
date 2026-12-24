@@ -40,7 +40,7 @@
   let langsam = $state(false); // die ersten Fahrzeuge lassen auf sich warten
   let stand = $state<Kartenstand | null>(null);
   let grundFehlt = $state(false); // Straßen und Orte im Hintergrund laden nicht
-  let zeiger = $state<{ daten: Kartenfahrzeug; weitere: number } | { text: string } | null>(null); // was unter dem Mauszeiger liegt
+  let zeiger = $state<{ daten: Kartenfahrzeug; weitere: number } | { text: string; ausfall?: string } | null>(null); // was unter dem Mauszeiger liegt
   let schild = $state<HTMLElement>(); // das Element mit seinem Namen; kartenbild.ts rückt es in jedem Bild an seine Stelle
   let jetzt = $state(Date.now() / 1000);
 
@@ -117,6 +117,9 @@
 
   // Das Schild an dem, was unter dem Zeiger liegt: kartenbild.ts stellt es in jedem Bild an seine Stelle
   $effect(() => { bild?.schild(schild ?? null); });
+
+  let haltname = $state<HTMLElement>(); // der Name des gewählten Halts, über den Fahrzeugen
+  $effect(() => { bild?.haltname(haltname ?? null); });
 
   const fahrzeugId = () => (gewaehlt?.art === "fahrzeug" ? gewaehlt.id : null);
 
@@ -265,7 +268,7 @@
   function waehleHalt(name: string, wo: [number, number] | null, eintragen = true) {
     raeume();
     gewaehlt = { art: "halt", name };
-    if (wo) bild?.zeigeHalt(wo);
+    if (wo) bild?.zeigeHalt(wo, name);
     if (eintragen) merke({ halt: name });
   }
 
@@ -280,7 +283,7 @@
     const d = await hole(`/karte/suche?${new URLSearchParams({ text: a.halt })}`).catch(() => null);
     const h = d?.halte.find((x) => x.name === a.halt);
     if (!h || gewaehlt?.art !== "halt" || gewaehlt.name !== a.halt) return;
-    bild?.zeigeHalt([h.lon, h.lat]);
+    bild?.zeigeHalt([h.lon, h.lat], a.halt);
     if (springe) bild?.fliege({ center: [h.lon, h.lat], zoom: 15.5 });
   }
 
@@ -435,9 +438,11 @@
   <div class="flaeche">
     <div class="karte" bind:this={behaelter}></div>
 
+    {#if gewaehlt?.art === "halt"}<div class="haltname" bind:this={haltname}>{gewaehlt.name}</div>{/if}
     {#if zeiger}
       <div class="zeiger" bind:this={schild}>
         <b>{zeigerText}</b>{#if zeigerSpaet}<span class={zeigerSpaet.stufe}>{zeigerSpaet.text}</span>{/if}
+        {#if "text" in zeiger && zeiger.ausfall}<span class="schlecht">{zeiger.ausfall}</span>{/if}
         {#if zeigerFahrzeug?.weitere}<span class="ohne">und {zeigerFahrzeug.weitere} {zeigerFahrzeug.weitere === 1 ? "weiteres" : "weitere"} hier</span>{/if}
       </div>
     {/if}
@@ -502,6 +507,9 @@
     border: 1px solid var(--linie); font-size: var(--t-klein); line-height: 1.35; pointer-events: none; white-space: nowrap; }
   .zeiger b { font-weight: 600; }
   .zeiger .gut { color: var(--gut); } .zeiger .zaeh { color: var(--zaeh); } .zeiger .schlecht { color: var(--schlecht); } .zeiger .ohne { color: var(--tinte-2); }
+
+  .haltname { position: absolute; left: 0; top: 0; margin-top: -16px; padding: 4px 10px; border-radius: 10px; background: var(--tinte); color: var(--grund); font-size: var(--t-klein); font-weight: 600; line-height: 1.35;
+    width: max-content; max-width: min(280px, 100% - 32px); text-align: center; pointer-events: none; }
 
   .zustand { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; gap: var(--a-4); flex-wrap: wrap;
     min-height: var(--h); padding: var(--a-2) var(--a-5); background: var(--grund); border-bottom: 1px solid var(--linie); text-align: center; font-size: var(--t-text); }

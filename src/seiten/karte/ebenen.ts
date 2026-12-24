@@ -12,7 +12,7 @@ export interface Ebenenwahl { wert: Ebene; name: string; symbol: SymbolName; sta
 /** In der Reihenfolge, in der die Karte sie anbietet. standard: ohne Angabe in der Adresse an. */
 export const EBENEN: Ebenenwahl[] = [
   { wert: "halte", name: "Haltestellen", symbol: "strecke", standard: true },
-  { wert: "ausfaelle", name: "Ausfälle", symbol: "zu", standard: true },
+  { wert: "ausfaelle", name: "Ausfälle", symbol: "ausfall", standard: true },
   { wert: "aufzuege", name: "Aufzüge, die nicht gehen", symbol: "aufzug", standard: false },
   { wert: "warnungen", name: "Wetter und Gefahren", symbol: "warnung", standard: false },
   { wert: "baustellen", name: "Baustellen auf Autobahnen", symbol: "baustelle", standard: false },

@@ -11,7 +11,7 @@ import { helligkeit } from "./grund/mischen.ts";
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from "@maplibre/maplibre-gl-style-spec";
 import type { Map as Karte } from "maplibre-gl";
 import type { Fahrzeugklasse } from "@oepnvnet/style";
-import type { Kachelhalt, Kartenzelle } from "../../lib/antworten.ts";
+import type { Kachelausfall, Kachelhalt, Kartenzelle } from "../../lib/antworten.ts";
 import type { Weg } from "./bewegung.ts";
 
 /** Farben der Seite, aus den CSS-Variablen von @oepnvnet/style gelesen. */
@@ -50,8 +50,13 @@ const BAUSTELLE_ZEICHEN_AB = 9;
 /** Weit draußen nur Zeichen, die sich nicht überdecken; nah dran alle */
 const ohneGedraenge = (ab: number): ExpressionSpecification => ["step", ["zoom"], "never", ab, "always"];
 
+/** Fällt weniger als dieser Anteil der Abfahrten aus, steht es nur in der Tafel des Halts. */
+const AUSFALL_AB = 0.1;
+/** Halte, an denen mindestens dieser Anteil und so viele Abfahrten ausfallen. */
+const ausfallAb = (anteil: number, n: number): ExpressionSpecification => ["any", wahr("ganz"), ["all", [">=", ["get", "anteil"], anteil], [">=", ["get", "n"], n]]];
+
 /** Die Ebenen, die ein Klick trifft, die wichtigste zuerst. */
-export const TREFFBAR = ["ausfaelle", "aufzuege", "halt-gewaehlt", "halte", "halte-netz", "leihen", "baustellen", "baustellen-weit"];
+export const TREFFBAR = ["ausfaelle", "aufzuege", "halt-gewaehlt", "halte-aus", "halte", "halte-netz", "leihen", "baustellen", "baustellen-weit"];
 
 /** Die Ebenen über dem Grund: Wege, Zellen, Halte, Zeichen, die Fahrt des gewählten Fahrzeugs oder die gewählte Linie. */
 function eigeneEbenen(f: Seitenfarben, p: Kartenfarben): LayerSpecification[] {
@@ -119,11 +124,18 @@ function eigeneEbenen(f: Seitenfarben, p: Kartenfarben): LayerSpecification[] {
       paint: { "text-color": f.tinte, "text-halo-color": f.grund, "text-halo-width": 1.5 },
     },
     { id: "aufzuege", type: "symbol", source: "aufzuege", layout: { "icon-image": "aufzug", "icon-size": 0.9, "icon-overlap": ohneGedraenge(12) } },
-    // Hier fällt in der nächsten Stunde etwas aus; wo am meisten ausfällt, zuerst
+    // Hier fällt in der nächsten Stunde etwas aus. An einem Werktag trifft das 5.000 Halte, an den meisten 1 von 20 Abfahrten:
+    // Ein Kreuz bekommt nur, wo es auffällt, weit draußen erst ab der Hälfte. Voll rot: Dort fährt gerade nichts ab
     {
       id: "ausfaelle", type: "symbol", source: "ausfaelle",
-      layout: { "icon-image": "ausfall", "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.5, 14, 0.75], "icon-overlap": ohneGedraenge(13), "symbol-sort-key": ["-", ["get", "n"]] },
+      filter: ["step", ["zoom"], ausfallAb(0.5, 2), 12, ausfallAb(0.25, 2), 14, ausfallAb(AUSFALL_AB, 1)],
+      layout: {
+        "icon-image": ["case", wahr("ganz"), "ausfall-ganz", "ausfall"], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.55, 14, 0.8], "icon-overlap": ohneGedraenge(14),
+        "symbol-sort-key": ["-", ["*", ["get", "n"], ["get", "anteil"]]],
+      },
     },
+    // Halte, die die gewählte Fahrt auslässt
+    { id: "halte-aus", type: "symbol", source: "halte", filter: wahr("aus"), layout: { "icon-image": "ausfall", "icon-size": 0.7, "icon-overlap": "always" } },
     { id: "halt-gewaehlt", type: "circle", source: "halt-gewaehlt", paint: { "circle-color": f.gelb, "circle-radius": 9, "circle-stroke-color": f.tinte, "circle-stroke-width": 2.5 } },
     { id: "ich", type: "circle", source: "ich", paint: { "circle-color": f.gelb, "circle-radius": 7, "circle-stroke-color": f.tinte, "circle-stroke-width": 2 } },
   ];
@@ -214,4 +226,7 @@ export function haltePunkte(halte: Kachelhalt[]) {
   const kurz = (name: string) => kurzerName(stadt && name.startsWith(stadt) && !/^(hbf|bf|süd|nord|ost|west|mitte)\b/i.test(name.slice(stadt.length)) ? name.slice(stadt.length) : name);
   return sammlung(halte.map((h) => punkt(h, { name: h.name, kurz: kurz(h.name), bahn: istBahnhof(h.k) })));
 }
+/** Ausfälle mit ihrem Gewicht, ohne die, die nie ein Kreuz bekommen. Fehlt die Zahl der geplanten (ältere Server), zählt, wie viele es sind. */
+export const ausfallPunkte = (halte: Kachelausfall[]) => sammlung(halte.map((h) => ({ h, anteil: h.von ? h.n / h.von : Math.min(1, h.n / 4) })).filter((x) => x.anteil >= AUSFALL_AB)
+  .map(({ h, anteil }) => punkt(h, { name: h.name, n: h.n, anteil, ganz: h.von === h.n, text: h.von ? `${h.n} von ${h.von} Abfahrten fallen aus` : "" })));
 export const punkte = <T extends { lon: number; lat: number }>(liste: T[], eigenschaften: (x: T, i: number) => Record<string, unknown>) => sammlung(liste.map((x, i) => punkt(x, eigenschaften(x, i))));

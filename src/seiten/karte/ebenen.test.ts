@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Kachelspeicher, angebot, ebenenAus, ebenenText, haltstufe } from "./ebenen.ts";
 import { Flotte } from "./flotte.ts";
-import { haltePunkte } from "./grundkarte.ts";
+import { ausfallPunkte, haltePunkte } from "./grundkarte.ts";
 import { mitServer } from "./suche.ts";
 import { abfahrten, warnTitel } from "./worte.ts";
 import { schriftAuf } from "./zeichner.ts";
@@ -59,6 +59,11 @@ it("lässt auf der Karte die Stadt weg, die vor fast jedem Halt steht, außer be
   const kurz = haltePunkte(halte).features.map((f) => f.properties!.kurz);
   expect([kurz[0], ...kurz.slice(12)]).toEqual(["Platz 0", "Köln Hbf", "Mitte", "Rathaus"]);
   expect(haltePunkte(halte.slice(9)).features[0].properties!.kurz).toBe("Köln Platz 9");
+});
+
+it("wiegt Ausfälle daran, wie viel dort sonst fährt", () => {
+  const p = ausfallPunkte([{ name: "a", lon: 7, lat: 51, n: 13, von: 125 }, { name: "b", lon: 7, lat: 51, n: 2, von: 2 }, { name: "kaum", lon: 7, lat: 51, n: 2, von: 40 }, { name: "alt", lon: 7, lat: 51, n: 1 }]).features.map((f) => f.properties!);
+  expect(p.map((x) => [x.anteil, x.ganz, x.text])).toEqual([[0.104, false, "13 von 125 Abfahrten fallen aus"], [1, true, "2 von 2 Abfahrten fallen aus"], [0.25, false, ""]]);
 });
 
 describe("Worte", () => {

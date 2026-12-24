@@ -9,7 +9,7 @@ import { Flotte, type Kachelantwort } from "./flotte.ts";
 import { Lader, type HoleKachel, type Laderzustand } from "./lader.ts";
 import { STUFEN, breiteAus, dekodiere, kachelnFuer, laengeAus, mercatorX, mercatorY } from "./kacheln.ts";
 import { baueZeichner, matrixEbene, rgb, schriftAuf, type Matrix, type Zeichnerfarben } from "./zeichner.ts";
-import { TREFFBAR, WEGE_BIS, faerbe, farbenDerSeite, haltePunkte, linieAus, punkte, sammlung, stil, wegeGeoJSON, zellenGeoJSON } from "./grundkarte.ts";
+import { TREFFBAR, WEGE_BIS, ausfallPunkte, faerbe, farbenDerSeite, haltePunkte, linieAus, punkte, sammlung, stil, wegeGeoJSON, zellenGeoJSON } from "./grundkarte.ts";
 import { Kachelspeicher, haltstufe, type Ebene } from "./ebenen.ts";
 import { Schilder } from "./schilder.ts";
 import { ladeZeichen } from "./zeichen.ts";
@@ -50,7 +50,7 @@ const EBENEN_TAKT_MS = 60_000, HALTE_HALTBAR_MS = 3_600_000;
 
 /** Was auf der Karte steht und kein Fahrzeug ist. */
 export type Stelle =
-  | { art: "halt"; name: string; lon: number; lat: number }
+  | { art: "halt"; name: string; ausfall?: string; lon: number; lat: number }
   | { art: "aufzuege"; anlagen: Aufzug[]; lon: number; lat: number }
   | { art: "baustelle"; baustelle: Kachelbaustelle; lon: number; lat: number }
   | { art: "leihen"; fahrzeug: Leihfahrzeug; lon: number; lat: number }
@@ -70,7 +70,7 @@ export type Melde = (...ereignis:
   | [art: "bewegt", wert: { lon: number; lat: number; zoom: number; verschoben: boolean }]
   | [art: "gewaehlt" | "gewaehlt-neu", wert: Kartenfahrzeug | null]
   | [art: "mehrere", wert: Kartenfahrzeug[]]
-  | [art: "zeige", wert: { daten: Kartenfahrzeug; weitere: number } | { text: string } | null]
+  | [art: "zeige", wert: { daten: Kartenfahrzeug; weitere: number } | { text: string; ausfall?: string } | null]
   | [art: "stelle", wert: Stelle]
   | [art: "ebenen", wert: Ebenenstand]
   | [art: "stand", wert: Kartenstand]
@@ -177,6 +177,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     zeichner.zeichne(matrix, rechneLage());
     zuletztGezeichnet = performance.now();
     rueckeSchild();
+    rueckeHaltname();
   }
   const ebene = matrixEbene((m) => { matrix = Float64Array.from(m); zeichneFahrzeuge(); });
   let zuletztVersion = -1;
@@ -188,7 +189,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     karte.addLayer(ebene);
     ladeZeichen(karte, farben).catch((e) => console.error(e));
     if (linie) zeigeLinie(linie);
-    if (halt) zeigeHalt(halt);
+    if (halt) zeigeHalt(halt, haltText);
     zeigeIch();
     ladeEbenen();
     ebenenUhr = setInterval(() => { if (sichtbar) ladeEbenen(); }, EBENEN_TAKT_MS);
@@ -305,7 +306,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     };
     await Promise.all([
       lade("halte", haltstufe(konfig.halte, zoom) ?? (konfig.halte && { ...konfig.halte[0] }), speicher.halte, (d, s) => setze("halte-netz", s, () => haltePunkte(d.flatMap((x) => x.halte)))),
-      lade("ausfaelle", konfig.ausfaelle, speicher.ausfaelle, (d, s) => setze("ausfaelle", s, () => punkte(d.flatMap((x) => x.halte), (h) => ({ name: h.name, n: h.n })))),
+      lade("ausfaelle", konfig.ausfaelle, speicher.ausfaelle, (d, s) => setze("ausfaelle", s, () => ausfallPunkte(d.flatMap((x) => x.halte)))),
       lade("baustellen", konfig.baustellen, speicher.baustellen, (d, s) => setze("baustellen", s, () => { baustellen = d.flatMap((x) => x.baustellen); return punkte(baustellen, (b, i) => ({ i, art: b.art, gesperrt: Boolean(b.gesperrt) })); })),
       lade("leihen", konfig.leihen, speicher.leihen, (d, s) => setze("leihen", s, () => { leihen = d.flatMap((x) => x.fahrzeuge); return punkte(leihen, (l, i) => ({ i, art: l.art, n: l.n })); })),
       lade("aufzuege", konfig.aufzuege ? { kachel_zoom: 0 } : null, speicher.aufzuege, (d, s) => setze("aufzuege", s, () => { aufzuege = d[0].anlagen; return punkte(aufzuege, (_, i) => ({ i })); })),
@@ -318,7 +319,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   }
 
   // ---------- Eine Linie, ein Halt, der eigene Standort ----------
-  let linie: Kartenlinie | null = null, linienfahrzeuge: Fahrzeugkachel | null = null, linienLauf = 0, halt: Punkt | null = null, ich: Punkt | null = null;
+  let linie: Kartenlinie | null = null, linienfahrzeuge: Fahrzeugkachel | null = null, linienLauf = 0, halt: Punkt | null = null, haltText = "", ich: Punkt | null = null;
 
   /** Zeigt eine Linie: ihren Weg, ihre Halte und was auf ihr fährt; alles andere tritt zurück. null: wieder alles. */
   function zeigeLinie(neu: Kartenlinie | null) {
@@ -352,8 +353,12 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     }
   }
 
-  function zeigeHalt(wo: Punkt | null) {
+  function zeigeHalt(wo: Punkt | null, name = "") {
     halt = wo;
+    haltText = name;
+    // Den Namen trägt jetzt das Schild; darunter stünde er halb verdeckt noch einmal
+    if (geladen) karte.setFilter("halte-namen", name ? ["!=", ["get", "name"], name] : null);
+    rueckeHaltname();
     quelle("halt-gewaehlt")?.setData(sammlung(wo ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: wo } }] : []));
   }
   function zeigeIch(wo = ich) {
@@ -419,7 +424,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
       if (f.layer.id === "leihen") return { art: "leihen", fahrzeug: leihen[i], lon, lat };
       // Aufzüge eines Bahnhofs liegen dicht beieinander: alle zusammen zeigen
       if (f.layer.id === "aufzuege") return { art: "aufzuege", anlagen: aufzuege.filter((a) => a.bahnhof === aufzuege[i].bahnhof), lon, lat };
-      if (f.properties.name) return { art: "halt", name: String(f.properties.name), lon, lat };
+      if (f.properties.name) return { art: "halt", name: String(f.properties.name), ausfall: f.layer.id === "ausfaelle" ? String(f.properties.text) : "", lon, lat };
     }
     const flaechen = karte.queryRenderedFeatures([punkt.x, punkt.y], { layers: ["warnungen"] });
     if (!flaechen.length) return null;
@@ -448,7 +453,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
       const text = stelle?.art === "halt" ? stelle.name : "", id = f?.id ?? null;
       if (id === anker.id && text === anker.text) return;
       Object.assign(anker, { id, text, ort: text ? [stelle!.lon, stelle!.lat] : null });
-      melde("zeige", f ? { daten: f.daten, weitere: treffer.length - 1 } : text ? { text } : null);
+      melde("zeige", f ? { daten: f.daten, weitere: treffer.length - 1 } : text ? { text, ausfall: stelle?.art === "halt" ? stelle.ausfall : "" } : null);
     });
   });
   karte.on("mouseout", () => { Object.assign(anker, { id: null, text: "", ort: null }); melde("zeige", null); });
@@ -466,6 +471,16 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     const p = karte.project(lage);
     el.style.visibility = "";
     el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+  }
+
+  // Der Name des gewählten Halts steht über den Fahrzeugen, die dort halten: als Element über der Karte, nicht als Schrift in ihr
+  let haltname: HTMLElement | null = null;
+  function rueckeHaltname() {
+    if (!haltname) return;
+    haltname.style.visibility = halt ? "" : "hidden";
+    if (!halt) return;
+    const p = karte.project(halt);
+    haltname.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
   }
 
   function lageVon(id: string): Punkt | null {
@@ -491,11 +506,11 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
       if (jetztBei < 0) jetztBei = hs.length;
       (detail.wege ?? []).forEach((w, i) => {
         const punkte = dekodiere(w.punkte);
-        if (punkte) fahrt.features.push({ type: "Feature", properties: { teil: i + 1 < jetztBei ? "hinter" : "vor", art: w.art ?? "gleis" }, geometry: { type: "LineString", coordinates: linieAus(punkte) } });
+        if (punkte) fahrt.features.push({ type: "Feature", properties: { teil: i + 1 < jetztBei || detail.ausgefallen ? "hinter" : "vor", art: w.art ?? "gleis" }, geometry: { type: "LineString", coordinates: linieAus(punkte) } });
       });
       hs.forEach((h, i) => {
-        if (h.status === "entfällt") return;
-        halte.features.push({ type: "Feature", properties: { vorbei: i < jetztBei, name: h.name }, geometry: { type: "Point", coordinates: [h.lon, h.lat] } });
+        // Ausgelassene Halte mit Kreuz, wie in der Tafel daneben; fällt die ganze Fahrt aus, sagt das schon die Tafel
+        halte.features.push({ type: "Feature", properties: { vorbei: i < jetztBei || detail.ausgefallen, name: h.name, aus: h.status === "entfällt" && !detail.ausgefallen }, geometry: { type: "Point", coordinates: [h.lon, h.lat] } });
       });
     }
     quelle("fahrt")?.setData(fahrt);
@@ -536,6 +551,8 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     lageVon,
     /** Das Element, das am Fahrzeug unter dem Zeiger steht (oder null). */
     schild(element: HTMLElement | null) { anker.element = element; rueckeSchild(); },
+    /** Das Element mit dem Namen des gewählten Halts (oder null). */
+    haltname(element: HTMLElement | null) { haltname = element; rueckeHaltname(); },
     /** Das Fahrzeug, an dem das Schild steht. */
     get schildAn() { return anker.id; },
     fliege(ziel: { center: Punkt; zoom: number }) { verschoben = true; karte.flyTo({ ...ziel, essential: true, ...(wenigerBewegung ? { animate: false } : {}) }); },

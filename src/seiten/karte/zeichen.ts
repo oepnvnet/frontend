@@ -9,8 +9,9 @@ import type { Seitenfarben } from "./grundkarte.ts";
 const GROESSE = 26, SCHARF = 2;
 
 /** Name des Bilds → Symbol und Farbe */
-const ZEICHEN: Record<string, { symbol: SymbolName; farbe: (f: Seitenfarben) => string }> = {
+const ZEICHEN: Record<string, { symbol: SymbolName; farbe: (f: Seitenfarben) => string; /** Kreis gefüllt, Symbol in der Farbe des Grunds */ voll?: boolean }> = {
   ausfall: { symbol: "zu", farbe: (f) => f.schlecht },
+  "ausfall-ganz": { symbol: "zu", farbe: (f) => f.schlecht, voll: true },
   sperrung: { symbol: "sperrung", farbe: (f) => f.schlecht },
   baustelle: { symbol: "baustelle", farbe: (f) => f.tinte },
   warnung: { symbol: "warnung", farbe: (f) => f.tinte },
@@ -21,19 +22,19 @@ const ZEICHEN: Record<string, { symbol: SymbolName; farbe: (f: Seitenfarben) => 
 };
 
 /** Ein Zeichen als SVG-Text. */
-export function zeichenSvg(symbol: SymbolName, farbe: string, grund: string) {
+export function zeichenSvg(symbol: SymbolName, farbe: string, grund: string, voll = false) {
   const inhalt = SYMBOLE[symbol].map(([element, angaben]) => `<${element} ${Object.entries(angaben).map(([k, v]) => `${k}="${v}"`).join(" ")}/>`).join("");
   const r = GROESSE / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${GROESSE * SCHARF}" height="${GROESSE * SCHARF}" viewBox="0 0 ${GROESSE} ${GROESSE}">`
-    + `<circle cx="${r}" cy="${r}" r="${r - 1}" fill="${grund}" stroke="${farbe}" stroke-width="1.5"/>`
-    + `<g transform="translate(5.5 5.5) scale(.625)" fill="none" stroke="${farbe}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${inhalt}</g></svg>`;
+    + `<circle cx="${r}" cy="${r}" r="${r - 1}" fill="${voll ? farbe : grund}" stroke="${voll ? grund : farbe}" stroke-width="1.5"/>`
+    + `<g transform="translate(5.5 5.5) scale(.625)" fill="none" stroke="${voll ? grund : farbe}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${inhalt}</g></svg>`;
 }
 
 /** Legt alle Zeichen in den Farben der Seite in die Karte oder tauscht sie aus (hell und dunkel). */
 export async function ladeZeichen(karte: Pick<Karte, "hasImage" | "addImage" | "updateImage">, f: Seitenfarben) {
   await Promise.all(Object.entries(ZEICHEN).map(async ([name, z]) => {
     const bild = new Image(GROESSE * SCHARF, GROESSE * SCHARF);
-    bild.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(zeichenSvg(z.symbol, z.farbe(f), f.grund));
+    bild.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(zeichenSvg(z.symbol, z.farbe(f), f.grund, z.voll));
     await bild.decode();
     if (karte.hasImage(name)) karte.updateImage(name, bild);
     else karte.addImage(name, bild, { pixelRatio: SCHARF });
