@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GATTUNGEN, STRECKE } from "./beispiel.ts";
-import { BILD, MASSE, drittelBild, laengen, mitStrecke, punktbild, satzVerkehrsmittel, verkehrsmittel } from "./verkehrsmittel.ts";
+import { BILD, MASSE, drittelBild, laengen, mitStrecke, punktbild, satzVerkehrsmittel, verkehrsmittel, massAus } from "./verkehrsmittel.ts";
 import { teilweise } from "../../lib/testhilfe.ts";
 import type { Kasten } from "./stunden.ts";
 import type { Massname } from "./verkehrsmittel.ts";
@@ -131,4 +131,10 @@ describe("Namen im Punktbild", () => {
       });
     }
   }
+});
+
+it("nimmt aus der Adresse nur bekannte Maße, sonst die Fahrten", () => {
+  expect(massAus("tempo")).toBe("tempo");
+  expect(massAus(undefined)).toBe("fahrten");
+  expect(massAus("constructor")).toBe("fahrten"); // hat jedes Objekt geerbt
 });

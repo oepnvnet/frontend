@@ -14,7 +14,7 @@
   import { holePrognosen, holeStand, holeZahlen, holeZusammenhang, rechnetNoch } from "./zahlen/fragen.ts";
   import { reihen, satzPrognosen } from "./zahlen/prognosen.ts";
   import { linien, satzStunden } from "./zahlen/stunden.ts";
-  import { MASSE, drittelBild, laengen, mitStrecke, satzVerkehrsmittel, verkehrsmittel, type Massname } from "./zahlen/verkehrsmittel.ts";
+  import { MASSE, drittelBild, laengen, massAus, mitStrecke, satzVerkehrsmittel, verkehrsmittel, type Massname } from "./zahlen/verkehrsmittel.ts";
   import { fuerTag } from "./zahlen/text.ts";
   import { satzWetter, wetter } from "./zahlen/wetter.ts";
   import { satzWochentage, wochentage } from "./zahlen/wochentage.ts";
@@ -48,7 +48,7 @@
     return { tag: t, liste, strecke: mitStrecke(liste), satz: satzVerkehrsmittel(liste, tagImSatz(t), { heute: t === tagVon(0) }) };
   });
   // Wogegen die Pünktlichkeit steht (gegen= in der Adresse); ohne Strecke vom Server gibt es nur die Fahrten
-  const gegen = $derived<Massname>(MASSE[weg.frage.gegen as Massname] ? weg.frage.gegen as Massname : "fahrten");
+  const gegen = $derived(massAus(weg.frage.gegen));
   const WAHL = (Object.entries(MASSE) as [Massname, (typeof MASSE)[Massname]][]).map(([wert, m]) => ({ wert, name: m.wahl }));
   const frageLaengen = $derived.by(() => {
     const t = tag;

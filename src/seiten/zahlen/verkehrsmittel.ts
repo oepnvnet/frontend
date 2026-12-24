@@ -1,6 +1,7 @@
 // Die Verkehrsmittel eines Tages aus GET /muster/zahlen?tag=: wie viele Fahrten, wie weit und wie schnell sie fahren
 // und wie pünktlich sie sind, für das Punktbild und den Satz darüber. Dazu die Pünktlichkeit nach Länge der Fahrt.
 
+import type { Frage } from "../../lib/weg.svelte.ts";
 import { zahl } from "../../lib/zeit.ts";
 import type { Drittel, Gattungszahlen, Laengenstufe } from "../../lib/antworten.ts";
 
@@ -101,6 +102,9 @@ export const MASSE: Record<Massname, Mass> = {
   abstand: { wahl: "Abstand der Halte", achse: "Abstand der Halte", log: true, wert: (v) => v.abstand!, text: (v) => `alle ${kmKurz(v.abstand!)} ein Halt`, stufe: (z) => kmKurz(10 ** z) },
   tempo: { wahl: "Tempo", achse: "Tempo laut Fahrplan", log: false, wert: (v) => v.tempo!, text: (v) => `${zahl(v.tempo)} km/h laut Fahrplan`, stufe: (z) => `${zahl(z)} km/h` },
 };
+
+/** Das Maß aus der Adresse (gegen=); ohne oder mit einem unbekannten die Fahrten. */
+export const massAus = (w: Frage[string]): Massname => (Object.hasOwn(MASSE, String(w)) ? w as Massname : "fahrten");
 
 /** Ob die Verkehrsmittel eine Strecke haben: dann gibt es mehr als die Fahrten zur Wahl. */
 export const mitStrecke = (liste: Verkehrsmittel[]) => liste.length > 0 && liste.every((v) => v.kmFahrt != null && v.abstand != null && v.tempo != null);
