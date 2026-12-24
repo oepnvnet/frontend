@@ -1,7 +1,7 @@
 // Wie gut die Echtzeit die Ankunft vorhersagte, aus GET /karte/prognosen?tag=. Je Vorlauf (30, 15, 5 Minuten vor der
 // tatsächlichen Ankunft): wie oft die damalige Angabe auf eine Minute genau war, wie oft auf drei.
 
-import { vonZehn, zahl } from "../../lib/zeit.ts";
+import { zahl, zehntel } from "../../lib/zeit.ts";
 import type { Prognosen } from "../../lib/antworten.ts";
 
 /** Der Vorlauf in Worten, am Satzanfang groß: vorlauf(30) → „Eine halbe Stunde“, vorlauf(30, false) → „eine halbe Stunde“. */
@@ -34,8 +34,8 @@ export function satzPrognosen(p: Pick<Prognosen, "gesamt"> | null | undefined, t
   const stufen = (p?.gesamt ?? []).filter((s) => s.halte > 0).sort((a, b) => b.vor_min - a.vor_min);
   if (!stufen.length) return null;
   const kurz = stufen.at(-1)!, lang = stufen[0];
-  const titel = `${vorlauf(kurz.vor_min)} vorher stimmte die Anzeige bei ${vonZehn(kurz.genau3)} von 10 Halten auf 3 Minuten genau`;
-  let satz = stufen.length > 1 ? `${tagImSatz}, ${vorlauf(lang.vor_min, false)} vor der Ankunft, waren es ${vonZehn(lang.genau3)} von 10.` : "";
+  const titel = `${vorlauf(kurz.vor_min)} vorher stimmte die Anzeige bei ${zehntel(kurz.genau3)} Halten auf 3 Minuten genau`;
+  let satz = stufen.length > 1 ? `${tagImSatz}, ${vorlauf(lang.vor_min, false)} vor der Ankunft, waren es ${zehntel(lang.genau3, { nominativ: true })}.` : "";
   const spaeter = stufen.map((s) => -s.neigung);
   if (spaeter.every((m) => m >= 0.5)) {
     const von = Math.round(Math.min(...spaeter)), bis = Math.round(Math.max(...spaeter));

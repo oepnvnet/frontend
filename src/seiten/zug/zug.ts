@@ -2,7 +2,8 @@
 
 import { prozent, stufeVonZehn } from "@oepnvnet/style";
 import { pfad } from "../../lib/weg.svelte.ts";
-import { tag, vonZehn, zahl } from "../../lib/zeit.ts";
+import { zugGesagt } from "../../lib/zuege.ts";
+import { gegenPlan, tag, vonZehn, zahl, zehntel } from "../../lib/zeit.ts";
 import type { Ranglistenort, Verlaufswert } from "@oepnvnet/style";
 import type { Eintrag, Erkundet } from "../../lib/antworten.ts";
 import type { Kopfsatz, Stueck } from "../../lib/typen.ts";
@@ -40,7 +41,7 @@ export function zugAuswerten(d: Erkundet | null | undefined, name: string): { le
   const tage = (d.verlauf ?? []).filter(hatKennzahl).filter((v) => v.mit_echtzeit > 0);
   const satz: Stueck[] = [[`Er fuhr an ${zahl(tage.length)} Tagen`]];
   const mittel = kachel(d, "mittel"), ausfall = kachel(d, "ausfall");
-  if (mittel != null) satz.push([" und kam im Schnitt "], [`${zahl(mittel, 1)} Minuten`, true], [" später als geplant"]);
+  if (mittel != null) satz.push([" und kam im Schnitt "], [gegenPlan(mittel)[0], true], [` ${gegenPlan(mittel)[1]}`]);
   satz.push(["."]);
   if (ausfall! >= 0.5) satz.push([" Bei "], [prozent(ausfall!, 1), true], [" der Halte fiel er aus."]);
   const schlechtester = tage.length > 1 ? tage.reduce((a, b) => (b.kennzahl < a.kennzahl ? b : a)) : null;
@@ -64,7 +65,7 @@ export function zugAuswerten(d: Erkundet | null | undefined, name: string): { le
   }
   return {
     leer: false,
-    kopf: { vorne: `${name} war in den letzten vier Wochen bei `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
+    kopf: { vorne: `${zugGesagt(name)} war in den letzten vier Wochen bei `, zahl: zehntel(anteil), hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
     satz, halte, richtung, tage: tage.length, reihe,
   };
 }

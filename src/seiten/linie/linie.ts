@@ -3,7 +3,8 @@
 
 import { prozent, stufe, stufeVonZehn } from "@oepnvnet/style";
 import { pfad } from "../../lib/weg.svelte.ts";
-import { tag, vonZehn, zahl } from "../../lib/zeit.ts";
+import { gegenPlan, tag, vonZehn, zahl, zehntel } from "../../lib/zeit.ts";
+import { linieGenannt } from "../../lib/zuege.ts";
 import type { Verlaufswert } from "@oepnvnet/style";
 import type { Eintrag, Erkundet, LinienHalt, Linienverlauf } from "../../lib/antworten.ts";
 import type { Kopfsatz, Stueck, Zeile } from "../../lib/typen.ts";
@@ -72,7 +73,7 @@ export function linieAuswerten(d: Erkundet | null | undefined, name: string, jet
 
   const satz: Stueck[] = [];
   const mittel = kachel(d, "mittel"), ausfall = kachel(d, "ausfall");
-  if (mittel != null) satz.push(["Im Schnitt kam sie "], [`${zahl(mittel, 1)} Minuten`, true], [" später als geplant."]);
+  if (mittel != null) satz.push(["Im Schnitt kam sie "], [gegenPlan(mittel)[0], true], [` ${gegenPlan(mittel)[1]}.`]);
   if (ausfall! >= 0.5) satz.push([satz.length ? " " : ""], [`${zahl(ausfall, 1)} von 100`, true], [" Halten fielen aus."]);
   const grundlage = `An ${zahl(gefahren.length)} von ${zahl(tage.length)} Tagen wurden für die Linie tatsächliche Zeiten gemeldet. Tage mit weniger als ${MIN_HALTE} gemeldeten Halten sind blass: so wenige sagen wenig.`;
 
@@ -87,7 +88,7 @@ export function linieAuswerten(d: Erkundet | null | undefined, name: string, jet
 
   return {
     leer: false,
-    kopf: { vorne: `${kurz} war in den letzten vier Wochen bei `, zahl: `${n} von 10`, hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
+    kopf: { vorne: `${linieGenannt(kurz)} war in den letzten vier Wochen bei `, zahl: zehntel(anteil), hinten: " Halten pünktlich.", stufe: stufeVonZehn(n), von: n },
     satz, grundlage, tage, stunden, wochentage, wann: wannSatz(stunden, wochentage),
   };
 }

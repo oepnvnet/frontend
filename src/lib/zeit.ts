@@ -19,6 +19,9 @@ export const BEGINN = "2026-10-06";
 /** So viele Stunden umfasst „Heute“, wenn der Server sie kennt. */
 export const FENSTER = 24;
 
+/** Ob die Adresse einen Tag nennt, der noch kommt; die Seite zeigt dann „Heute“ und sagt es. */
+export const tagKommt = (frage: Frage | null | undefined, jetzt = new Date()) => istTag(frage?.tag) && frage!.tag! > tag(0, jetzt);
+
 /** Ob die Adresse einen Tag nennt. Ohne Tag gilt „Heute“, die Vorgabe jeder Seite. */
 export const tagGewaehlt = (frage: Frage | null | undefined, jetzt = new Date()) => istTag(frage?.tag) && frage!.tag! <= tag(0, jetzt);
 
@@ -73,3 +76,25 @@ export function gross(x: number | null | undefined) {
 
 /** Wie viele von zehn: 90,1 Prozent → 9. */
 export const vonZehn = (anteil: number) => Math.round(anteil / 10);
+
+/**
+ * Wie viele Halte, im Satz: „9 von 10“. Gerundet zehn von zehn heißt „fast allen“, denn manche kamen zu spät; „allen“
+ * nur, wenn es stimmt. nominativ: „fast alle Umstiege klappten“ statt „bei fast allen Halten“.
+ */
+export function zehntel(anteil: number, { nominativ = false } = {}) {
+  const n = vonZehn(anteil), alle = nominativ ? "alle" : "allen";
+  if (n >= 10) return anteil >= 99.95 ? alle : `fast ${alle}`;
+  return n <= 0 ? "weniger als 1 von 10" : `${n} von 10`;
+}
+
+/** Die mittlere Verspätung nach „kam im Schnitt“: ["2,3 Minuten", "später als geplant"], ["pünktlich", "an"] oder „früher“. */
+export function gegenPlan(mittel: number): [fett: string, rest: string] {
+  if (Math.abs(mittel) < 0.05) return ["pünktlich", "an"];
+  return [`${zahl(Math.abs(mittel), 1)} Minuten`, mittel > 0 ? "später als geplant" : "früher als geplant"];
+}
+
+/**
+ * Ob in einer Stunde zu wenig hielt für eine Aussage: ein paar Halte in der Nacht gegen Tausende am Tag. n: Halte mit
+ * gemeldeter Zeit, meiste: die der vollsten Stunde. Ab 200 Halten sagt eine Stunde immer etwas.
+ */
+export const zuWenig = (n: number, meiste: number) => (n < 200 && n < meiste / 20) || (n < 20 && n < meiste / 3);

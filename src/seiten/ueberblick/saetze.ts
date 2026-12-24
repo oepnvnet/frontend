@@ -1,7 +1,7 @@
 // Die Sätze des Überblicks. Jede Überschrift sagt, was die Daten des Tages zeigen.
 
 import { stufe, stufeVonZehn } from "@oepnvnet/style";
-import { tag, vonZehn, zahl } from "../../lib/zeit.ts";
+import { gegenPlan, tag, vonZehn, zahl, zehntel } from "../../lib/zeit.ts";
 import { ortGlaubhaft, type Stundenwert } from "./auswertung.ts";
 import type { Stufe } from "@oepnvnet/style";
 
@@ -18,17 +18,14 @@ export function tagLang(t: string, { jetzt = new Date(), mitJahr = false } = {})
 export function satzTag(anteil: number, tagImSatz: string, { heute = false } = {}): { vor: string; zahl: string; nach: string; stufe: Stufe; von: number } {
   const von = vonZehn(anteil);
   const vor = `${tagImSatz} waren Bus und Bahn in Deutschland${heute ? " bisher" : ""} bei`;
-  if (von >= 10) return { vor, zahl: "fast allen", nach: "Halten pünktlich.", stufe: "gut", von: 10 };
-  if (von <= 0) return { vor, zahl: "weniger als 1 von 10", nach: "Halten pünktlich.", stufe: "schlecht", von: 0 };
-  return { vor, zahl: `${von} von 10`, nach: "Halten pünktlich.", stufe: stufeVonZehn(von), von };
+  return { vor, zahl: zehntel(anteil), nach: "Halten pünktlich.", stufe: stufeVonZehn(von), von };
 }
 
 /** Die mittlere Verspätung im Satz: { vor, fett, nach }; null, wenn sie fehlt. */
 export function satzMittel(mittel: number | null | undefined) {
   if (mittel == null || !Number.isFinite(mittel)) return null;
-  const vor = "Im Schnitt kamen sie";
-  if (Math.abs(mittel) < 0.05) return { vor, fett: "pünktlich", nach: "an." };
-  return { vor, fett: `${zahl(Math.abs(mittel), 1)} Minuten`, nach: mittel > 0 ? "später als geplant." : "früher als geplant." };
+  const [fett, rest] = gegenPlan(mittel);
+  return { vor: "Im Schnitt kamen sie", fett, nach: `${rest}.` };
 }
 
 // Stunden mit weniger Halten als dieser Anteil der vollsten Stunde zählen nicht für die Aussage (meist die Nacht)

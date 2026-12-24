@@ -2,8 +2,9 @@
 
 import { prozent, stufe } from "@oepnvnet/style";
 import { mitWert, type Auswahl } from "../../lib/auswahl.ts";
-import { gross, tag, tagImSatz, zahl as deutsch, type Zeitraum } from "../../lib/zeit.ts";
+import { gegenPlan, gross, tag, tagImSatz, zahl as deutsch, type Zeitraum } from "../../lib/zeit.ts";
 import { linienName } from "../linie/linie.ts";
+import { linieGenannt, zugGesagt } from "../../lib/zuege.ts";
 import { wertZiel } from "../erkunden/erkunden.ts";
 import { pfad, type Frage } from "../../lib/weg.svelte.ts";
 import type { Kreuzzelle, Verlaufswert } from "@oepnvnet/style";
@@ -174,7 +175,7 @@ export function wasWort(auswahl: Auswahl) {
     const l = linienName(w);
     return kurz.filter((k) => k === l.kurz).length > 1 && l.betreiber ? `${l.kurz} (${l.betreiber})` : l.kurz;
   };
-  const werte = ist.flatMap((b) => b.werte.map((w) => (b.dimension === "linie" ? name(w) : w)));
+  const werte = ist.flatMap((b) => b.werte.map((w) => (b.dimension === "linie" ? linieGenannt(name(w)) : b.dimension === "zugnummer" ? zugGesagt(w) : w)));
   if (!werte.length) return "";
   return werte.length <= 2 ? werte.join(" und ") : `${werte.slice(0, 2).join(", ")} und ${werte.length - 2} weitere`;
 }
@@ -192,7 +193,7 @@ export function kopfAbfrage(a: Abfrageantwort | null | undefined, auswahl: Auswa
   const n = Math.round(w);
   switch (a!.kennzahl?.schluessel) {
     case "puenktlichkeit": return [[`${vorn} waren Bus und Bahn bei `], [`${n} von 100 Halten`, stufe(w)], [" pünktlich."]];
-    case "mittel": return [[`${vorn} kamen Bus und Bahn im Schnitt `], [`${deutsch(w, 1)} Minuten`, ""], [" später als geplant."]];
+    case "mittel": return [[`${vorn} kamen Bus und Bahn im Schnitt `], [gegenPlan(w)[0], ""], [` ${gegenPlan(w)[1]}.`]];
     case "p90": return [[`${vorn} waren Bus und Bahn bei 9 von 10 Halten höchstens `], [`${deutsch(w, 1)} Minuten`, ""], [" zu spät."]];
     case "ausfall": return [[`${vorn} fielen `], [`${deutsch(w, 1)} von 100 Halten`, ""], [" aus."]];
     case "echtzeitanteil": return [[`${vorn} wurde für `], [`${n} von 100 Halten`, ""], [" die tatsächliche Zeit gemeldet."]];
@@ -228,7 +229,7 @@ export function beispielFragen(b: Partial<ReturnType<typeof beispiele>> | null |
   const aus: { titel: string; beispiel: string; href: string }[] = [];
   if (l1) aus.push({ titel: "Wie pünktlich ist eine Linie?", beispiel: `${linienName(l1).kurz} gestern, Stunde für Stunde`, href: pfad("abfrage", { von: gestern, bis: gestern, je: "stunde", linie: l1 }) });
   if (b?.bahnhof) aus.push({ titel: "Wie pünktlich ist ein Bahnhof?", beispiel: `${b.bahnhof} in der letzten Woche, je Verkehrsmittel`, href: pfad("abfrage", { von: woche, bis: gestern, je: "verkehrsmittel", bahnhof: b.bahnhof }) });
-  if (b?.zug) aus.push({ titel: "Mein Zug", beispiel: `${b.zug} in den letzten vier Wochen, Tag für Tag`, href: pfad("abfrage", { von: monat, bis: gestern, je: "tag", zugnummer: b.zug }) });
+  if (b?.zug) aus.push({ titel: "Mein Zug", beispiel: `${zugGesagt(b.zug)} in den letzten vier Wochen, Tag für Tag`, href: pfad("abfrage", { von: monat, bis: gestern, je: "tag", zugnummer: b.zug }) });
   if (l1 && l2) aus.push({ titel: "Zwei Linien vergleichen", beispiel: `${nenne(l1)} und ${nenne(l2)} in der letzten Woche`, href: pfad("abfrage", { von: woche, bis: gestern, je: "linie", linie: [l1, l2] }) });
   aus.push({ titel: "Wann ist es am schlimmsten?", beispiel: "Stunde und Wochentag in den letzten vier Wochen", href: pfad("abfrage", { von: monat, bis: gestern, je: "stunde,wochentag" }) });
   aus.push({ titel: "Wo ist es am schlimmsten?", beispiel: "Bundesland und Verkehrsmittel gestern", href: pfad("abfrage", { von: gestern, bis: gestern, je: "bundesland,verkehrsmittel" }) });

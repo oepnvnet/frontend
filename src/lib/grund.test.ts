@@ -1,7 +1,8 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { csv, hole, holeEinmal } from "./daten.ts";
 import { ausAltemAnker, geh, lies, pfad, setze, weg } from "./weg.svelte.ts";
-import { ausschnitt, fenster, gewaehlterTag, gross, tag, tagImSatz, vonZehn, zahl } from "./zeit.ts";
+import { ausschnitt, fenster, gewaehlterTag, gross, tag, gegenPlan, tagImSatz, vonZehn, zahl, zehntel } from "./zeit.ts";
 import { teilweise } from "./testhilfe.ts";
 
 const antwort = (status: number, text: string) => ({ ok: status >= 200 && status < 300, status, text: async () => text });
@@ -84,7 +85,7 @@ describe("weg", () => {
   it("lässt Vorgaben und leere Werte aus der Adresse", () => {
     expect(pfad("erkunden", { kennzahl: "puenktlichkeit", toleranz: "5", gattung: [] })).toBe("/erkunden");
     expect(pfad("verbindung", { von: "Kassel Hbf", nach: "Göttingen", tage: "werktag", ab: "6", bis: "9" })).toBe("/verbindung?von=Kassel+Hbf&nach=G%C3%B6ttingen");
-    expect(pfad("lage", { verkehr: "zug,sbahn,stadtbahn,bus", wissen: "ist", zeit: "" })).toBe("/lage");
+    expect(pfad("lage", { verkehr: "zug,sbahn", wissen: "ist", zeit: "" })).toBe("/lage");
     expect(pfad("ueberblick", { tag: "" })).toBe("/");
   });
 
@@ -180,5 +181,14 @@ describe("zeit", () => {
     expect(gross(950)).toBe("950");
     expect(vonZehn(90.1)).toBe(9);
     expect(vonZehn(84.9)).toBe(8);
+  });
+
+  it("sagt nur dann „allen“, wenn keiner zu spät war", () => {
+    expect([100, 97, 90.1, 3].map((a) => zehntel(a))).toEqual(["allen", "fast allen", "9 von 10", "weniger als 1 von 10"]);
+    expect(zehntel(96, { nominativ: true })).toBe("fast alle");
+  });
+
+  it("nennt eine negative Verspätung früher", () => {
+    expect([2.34, -0.5, 0.01].map((m) => gegenPlan(m).join(" "))).toEqual(["2,3 Minuten später als geplant", "0,5 Minuten früher als geplant", "pünktlich an"]);
   });
 });
