@@ -1,7 +1,8 @@
 // Misst, wie weit sich die Seite verschiebt, während jemand zwischen allen Seiten wechselt und jede Wahl anklickt.
 // Gezählt wird jede Verschiebung (Layout Shift), auch die direkt nach einem Klick, die der Browser sonst verzeiht:
 // Nichts soll springen, wenn eine Seite wechselt, ein Knopf gedrückt wird oder Daten ankommen. Nur Marken in Grafiken
-// (Säulen, die mit neuen Daten wachsen) zählen nicht.
+// (Säulen, die mit neuen Daten wachsen) und Wörter, die in einem neuen Satz anders umbrechen, während der Absatz stehen
+// bleibt, zählen nicht.
 //
 //   npm run dev                                   (oder npm run build && npx vite preview)
 //   node werkzeug/verschiebung.ts http://localhost:5173
@@ -14,7 +15,7 @@ import { inBahnen } from "./bahnen.ts";
 /** Eine Verschiebung, wie der Browser sie meldet (Layout Instability API). */
 interface Quelle { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }
 type Verschiebung = PerformanceEntry & { value: number; sources?: Quelle[] };
-type Messfenster = Window & { __verschiebungen?: { wert: number; wer: string[] }[] };
+type Messfenster = Window & { __verschiebungen?: { wert: number; wer: string[] }[]; __absaetze?: Map<Element, number> };
 
 const GRENZE = 0.02;
 const BASIS = (process.argv[2] ?? "http://localhost:5173").replace(/\/$/, "");
@@ -61,8 +62,14 @@ const beobachte = (seite: Page) => seite.addInitScript(() => {
       const element = (n: Node | null) => (n?.nodeType === 3 ? n.parentElement : n as Element | null);
       const grafik = (n: Node | null) => element(n)?.closest?.("svg, .saeulen, [role='img']");
       const gleich = (x: Quelle) => (["x", "y", "width", "height"] as const).every((k) => Math.abs(x.previousRect[k] - x.currentRect[k]) < 0.5);
+      // Ein Wort in einem Absatz, der noch dort beginnt, wo er vor dem Schritt begann
+      const imSatz = (n: Node | null) => {
+        const absatz = element(n)?.closest?.("h1, h2, p"), vorher = absatz && (window as Messfenster).__absaetze?.get(absatz);
+        return !!absatz && absatz !== n && vorher != null && Math.abs(vorher - absatz.getBoundingClientRect().top - scrollY) < 0.5;
+      };
+      const zaehltNicht = (x: Quelle) => !!grafik(x.node) || imSatz(x.node);
       const q = e.sources ?? [];
-      if (q.some((x) => grafik(x.node)) && q.every((x) => gleich(x) || grafik(x.node))) continue;
+      if (q.some(zaehltNicht) && q.every((x) => gleich(x) || zaehltNicht(x))) continue;
       const wer = (e.sources ?? []).map((q) => {
         const n = q.node as Element | null;
         if (!n || !n.tagName) return "?";
@@ -85,7 +92,10 @@ async function gehe(gang: Schritt[]) {
   const zeilen: string[] = [];
   let schlechte = 0;
   for (const s of gang) {
-    await seite.evaluate(() => { (window as Messfenster).__verschiebungen = []; }).catch(() => {});
+    await seite.evaluate(() => {
+      (window as Messfenster).__verschiebungen = [];
+      (window as Messfenster).__absaetze = new Map([...document.querySelectorAll("h1, h2, p")].map((a) => [a, a.getBoundingClientRect().top + scrollY]));
+    }).catch(() => {});
     try {
       if (s.adresse) {
         await seite.goto(BASIS + s.adresse, { waitUntil: "domcontentloaded" });

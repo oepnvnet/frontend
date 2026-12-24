@@ -77,7 +77,7 @@
 <div class="auswahl">
   <div class="zeile">
     <div class="suche"><Suche bind:wert={text} platzhalter="Ort, Linie oder Halt" name="Ort, Linie oder Halt suchen" {gruppen} {hinweis} onsuche={suche} onwahl={nimm} /></div>
-    <div class="zeit"><Liste name="" aria-label="Zeitraum" optionen={ZEITEN} wert={zeitArt} onwahl={waehleZeit} /></div>
+    <div class="zeit" class:eigen={zeitArt === "zeitraum"}><Liste name="" aria-label="Zeitraum" optionen={ZEITEN} wert={zeitArt} onwahl={waehleZeit} /></div>
     {#if je}
       <div class="je"><Liste name="" aria-label="Aufteilen nach" optionen={[KEINE, ...aufteilbar]} wert={auswahl.je[0] ?? ""}
         onwahl={(w) => setze({ je: [w, ...auswahl.je.slice(1)].filter(Boolean).join(",") })} /></div>
@@ -134,5 +134,7 @@
     .suche { flex-basis: 100%; max-width: none; }
     /* Zeitraum und Aufteilung behalten genug Breite für ihren Text; Filter rückt sonst in die nächste Zeile */
     .zeit, .je { flex: 1 1 140px; }
+    /* „18.12. bis 21.12.“ braucht die ganze Zeile */
+    .zeit.eigen { flex-basis: 100%; }
   }
 </style>

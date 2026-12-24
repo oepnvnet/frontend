@@ -51,7 +51,12 @@ function befunde() {
     if (n.parentElement.closest("script, style, [popover], dialog:not([open])")) continue;
     const r = document.createRange();
     r.selectNodeContents(n);
-    for (const k of r.getClientRects()) {
+    // Der Kasten eines Texts ist so hoch wie die Schrift mit Ober- und Unterlänge. In enger Zeile (die großen Ziffern des
+    // Zählers) ragt er über die Zeile hinaus, ohne dass dort etwas zu sehen ist: gezählt wird höchstens die Zeile
+    const zeile = parseFloat(getComputedStyle(n.parentElement).lineHeight);
+    for (const kasten of r.getClientRects()) {
+      const zuHoch = zeile > 0 ? Math.max(0, kasten.height - zeile) / 2 : 0;
+      const k = new DOMRect(kasten.x, kasten.y + zuHoch, kasten.width, kasten.height - 2 * zuHoch);
       const g = geschnitten(n.parentElement, k);
       if (g.width > 1 && g.height > 1) texte.push({ el: n.parentElement, k: g, text: n.textContent!.trim().slice(0, 40), voll: k });
     }
