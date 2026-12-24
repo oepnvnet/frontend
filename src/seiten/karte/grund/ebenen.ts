@@ -20,7 +20,9 @@ export const SCHRIFT = { normal: ["Poppins-Regular"], mittel: ["Poppins-Medium"]
 /** Wo die Glyphen liegen; der Stand im Namen, weil /assets/ für immer zwischengespeichert wird */
 export const GLYPHEN = "/assets/kartenschrift-1/{fontstack}/{range}.pbf";
 
-const NAME: Ausdruck = ["coalesce", ["get", "name:de"], ["get", "name"]];
+// Orte in anderer Schrift (script: „Cyrillic“, „Greek“) mit ihrem englischen Namen: für ihre Buchstaben liegen keine
+// Glyphen bei der Seite, und lesen könnte sie hier kaum jemand. Ohne beides bleibt der Punkt ohne Namen
+const NAME: Ausdruck = ["coalesce", ["get", "name:de"], ["case", ["has", "script"], ["get", "name:en"], ["get", "name"]]];
 const zoom = (...stufen: number[]) => ["interpolate", ["exponential", 1.5], ["zoom"], ...stufen] as Ausdruck;
 /**
  * Breite je Zoom, die sich nach einer Eigenschaft unterscheidet (MapLibre erlaubt den Zoom nur ganz außen): wahl ist
