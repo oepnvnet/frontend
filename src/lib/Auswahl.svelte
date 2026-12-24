@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Datumswahl, Fenster, Knopf, Liste, Schalter, Suche, Wahl } from "@oepnvnet/style";
   import { gewaehltText, KENNZAHL_NAMEN, verkehrAus, mitWert, parameter, TOLERANZEN, zeitraeume, zeitraumArt, zeitraumName, type Auswahl } from "./auswahl.ts";
-  import { hole } from "./daten.ts";
+  import { baueSuche, type Suchart } from "./suchlauf.ts";
   import { setze, weg } from "./weg.svelte.ts";
   import { BEGINN, tag } from "./zeit.ts";
   import type { Suchgruppe } from "@oepnvnet/style";
@@ -37,41 +37,22 @@
 
   // Eine Suche für alles, was man wählen kann; die Art ergibt sich aus der Gruppe des Treffers
   interface Treffer { wert: string; name: string }
-  const ARTEN = [["bahnhof", "Halte"], ["gemeinde", "Orte"], ["linie", "Linien"]];
+  const art = (dimension: string, name: string): Suchart<Treffer> => ({ dimension, name, je: 5, eintrag: (w) => ({ wert: `${dimension}\n${w.wert}`, name: w.wert }) });
   let text = $state("");
   let gruppen = $state<Suchgruppe<Treffer>[]>([]);
-  let hinweis = $state<{ art: "fehler" | "sache"; text: string } | null>(null);
-  let uhr: ReturnType<typeof setTimeout>, lauf = 0;
-
-  const wertVon = <T,>(a: PromiseSettledResult<T>) => (a.status === "fulfilled" ? a.value : undefined);
-
-  function suche(t: string) {
-    clearTimeout(uhr);
-    const meiner = ++lauf;
-    hinweis = null;
-    if (t.trim().length < 2) { gruppen = []; return; }
-    uhr = setTimeout(async () => {
-      const zeit = auswahl.von ? { von: auswahl.von, bis: auswahl.bis } : { von: tag(-1), bis: tag(0) };
-      const frage = (dimension: string) => hole("/editor/werte", { dimension, suche: t.trim(), frage: { kennzahl: auswahl.kennzahl, ...zeit, filter: [] } });
-      const antworten = await Promise.allSettled(ARTEN.map(([d]) => frage(d)));
-      if (meiner !== lauf) return;
-      gruppen = ARTEN.map(([dimension, name], i) => ({
-        name,
-        eintraege: (wertVon(antworten[i])?.werte ?? []).slice(0, 5).map((w) => ({ wert: `${dimension}\n${w.wert}`, name: w.wert })),
-      })).filter((g) => g.eintraege.length);
-      if (!gruppen.length) {
-        const fehler = antworten.find((a) => a.status === "rejected");
-        hinweis = fehler ? { art: "fehler", text: fehler.reason.message } : { art: "sache", text: `Nichts gefunden zu „${t.trim()}“. Schreib es anders oder gib weniger Buchstaben ein.` };
-      }
-    }, 250);
-  }
+  let hinweis = $state("");
+  const suche = baueSuche<Treffer>({
+    arten: [art("bahnhof", "Halte"), art("gemeinde", "Orte"), art("linie", "Linien")],
+    frage: () => ({ kennzahl: auswahl.kennzahl, ...(auswahl.von ? { von: auswahl.von, bis: auswahl.bis } : { von: tag(-1), bis: tag(0) }), filter: [] }),
+    melde: (g, h) => { gruppen = g; hinweis = h; },
+  });
 
   function nimm(e: Treffer) {
     const [dimension, wert] = e.wert.split("\n");
     setze(mitWert(weg.frage, dimension, "ist", wert));
     text = "";
     gruppen = [];
-    hinweis = null;
+    hinweis = "";
   }
 
   // Aufteilen (Abfrage): eine Dimension in der Zeile, weitere hinter Filter
@@ -95,7 +76,7 @@
 
 <div class="auswahl">
   <div class="zeile">
-    <div class="suche"><Suche bind:wert={text} platzhalter="Ort, Linie oder Halt" name="Ort, Linie oder Halt suchen" {gruppen} hinweis={hinweis?.text ?? ""} onsuche={suche} onwahl={nimm} /></div>
+    <div class="suche"><Suche bind:wert={text} platzhalter="Ort, Linie oder Halt" name="Ort, Linie oder Halt suchen" {gruppen} {hinweis} onsuche={suche} onwahl={nimm} /></div>
     <div class="zeit"><Liste name="" aria-label="Zeitraum" optionen={ZEITEN} wert={zeitArt} onwahl={waehleZeit} /></div>
     {#if je}
       <div class="je"><Liste name="" aria-label="Aufteilen nach" optionen={[KEINE, ...aufteilbar]} wert={auswahl.je[0] ?? ""}

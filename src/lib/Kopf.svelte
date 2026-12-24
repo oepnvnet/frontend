@@ -1,10 +1,12 @@
 <script lang="ts">
   import { Kopf } from "@oepnvnet/style";
-  import { hole, holeEinmal } from "./daten.ts";
-  import { ARTEN, gruppenAus, ziel } from "./kopfsuche.ts";
+  import { holeEinmal } from "./daten.ts";
+  import { ARTEN, ziel } from "./kopfsuche.ts";
+  import { baueSuche } from "./suchlauf.ts";
   import Teilen from "./Teilen.svelte";
   import { geh, weg } from "./weg.svelte.ts";
   import { tag } from "./zeit.ts";
+  import type { Suchgruppe } from "@oepnvnet/style";
 
   /**
    * Der Kopf jeder Seite aus @oepnvnet/style: die Seiten, „Mehr“ mit den Ansichten für Fachleute, die
@@ -29,26 +31,9 @@
   // Ein Ort gehört zum Überblick
   const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
 
-  let gruppen = $state<ReturnType<typeof gruppenAus>>([]);
+  let gruppen = $state<Suchgruppe<{ wert: string; name: string }>[]>([]);
   let hinweis = $state("");
-  let uhr: ReturnType<typeof setTimeout>, lauf = 0;
-
-  function suche(text: string) {
-    clearTimeout(uhr);
-    const meiner = ++lauf;
-    hinweis = "";
-    if (text.trim().length < 2) { gruppen = []; return; }
-    uhr = setTimeout(async () => {
-      const frage = { von: tag(-1), bis: tag(0) };
-      const antworten = await Promise.allSettled(ARTEN.map(([dimension]) => hole("/editor/werte", { dimension, suche: text.trim(), frage })));
-      if (meiner !== lauf) return;
-      gruppen = gruppenAus(antworten.map((a) => (a.status === "fulfilled" ? a.value : null)));
-      if (!gruppen.length) {
-        const fehler = antworten.find((a) => a.status === "rejected");
-        hinweis = fehler ? fehler.reason.message : `Nichts gefunden zu „${text.trim()}“. Schreib es anders oder gib weniger Buchstaben ein.`;
-      }
-    }, 250);
-  }
+  const suche = baueSuche({ arten: ARTEN, frage: () => ({ von: tag(-1), bis: tag(0) }), melde: (g, h) => { gruppen = g; hinweis = h; } });
 </script>
 
 <Kopf eintraege={EINTRAEGE} mehr={MEHR} {aktuell} {gruppen} {hinweis} onsuche={suche} onwahl={(e) => geh(ziel(e, weg.frage))}>

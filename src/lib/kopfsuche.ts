@@ -1,24 +1,15 @@
 // Die Suche im Kopf: Halte, Orte, Linien und Züge in einer Liste. Was sie findet und wohin ein Treffer führt.
 
 import { pfad, type Frage } from "./weg.svelte.ts";
-import type { Wert } from "./antworten.ts";
+import { zugGesagt } from "./zuege.ts";
+import type { Suchart } from "./suchlauf.ts";
 
-/** Die Gruppen der Suche: Dimension beim Server und Name der Gruppe. */
-export const ARTEN: [dimension: string, name: string][] = [["bahnhof", "Halte"], ["gemeinde", "Orte"], ["linie", "Linien"], ["zugnummer", "Züge"]];
+const art = (dimension: string, name: string): Suchart<{ wert: string; name: string }> => ({
+  dimension, name, je: 4, eintrag: (w) => ({ wert: `${dimension}\n${w.wert}`, name: dimension === "zugnummer" ? zugGesagt(w.wert) : w.wert }),
+});
 
-/** So viele Treffer zeigt jede Gruppe. */
-export const JE_GRUPPE = 4;
-
-/**
- * Formt die Antworten von /editor/werte (je Art eine, in der Reihenfolge von ARTEN; fehlende sind null) zu den
- * Gruppen der Suche. Der Wert eines Eintrags trägt die Art: "bahnhof\nKöln Hbf".
- */
-export function gruppenAus(antworten: ({ werte: Wert[] } | null | undefined)[]) {
-  return ARTEN.map(([art, name], i) => ({
-    name,
-    eintraege: (antworten[i]?.werte ?? []).slice(0, JE_GRUPPE).map((w) => ({ wert: `${art}\n${w.wert}`, name: w.wert })),
-  })).filter((g) => g.eintraege.length);
-}
+/** Die Gruppen der Suche; der Wert eines Eintrags trägt seine Art: "bahnhof\nKöln Hbf". */
+export const ARTEN = [art("bahnhof", "Halte"), art("gemeinde", "Orte"), art("linie", "Linien"), art("zugnummer", "Züge")];
 
 /**
  * Wohin ein Treffer führt: Halte und Orte, Linien und Züge auf ihre Seite.
