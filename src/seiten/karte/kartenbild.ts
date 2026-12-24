@@ -1,4 +1,4 @@
-// Die Karte selbst: MapLibre mit dem eigenen Kartengrund, die Fahrzeuge als WebGL-Ebene, das Laden der Kacheln und
+// Die Karte selbst: MapLibre mit dem eigenen Kartengrund, die Fahrzeuge in einer eigenen Fläche darüber, das Laden der Kacheln und
 // die Schleife, die in jedem Bild die Lage rechnet. Wird erst auf der Seite /karte geladen (MapLibre ist groß).
 
 import { Map as Karte, addProtocol, setWorkerUrl, type ErrorEvent, type FitBoundsOptions, type GeoJSONSource, type PointLike } from "maplibre-gl";
@@ -8,7 +8,7 @@ import arbeiter from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { Flotte } from "./flotte.ts";
 import { Lader, type HoleKachel, type Laderzustand } from "./lader.ts";
 import { STUFEN, breiteAus, dekodiere, laengeAus, mercatorX, mercatorY } from "./kacheln.ts";
-import { fahrzeugEbene, rgb, type Zeichnerfarben } from "./zeichner.ts";
+import { baueZeichner, matrixEbene, rgb, type Matrix, type Zeichnerfarben } from "./zeichner.ts";
 import { faerbe, farbenDerSeite, linieAus, stil, wegeGeoJSON, zellenGeoJSON } from "./grundkarte.ts";
 import { QUELLE } from "./grund/ebenen.ts";
 import type { Fahrzeugklasse } from "@oepnvnet/style";
@@ -37,6 +37,8 @@ export const STUFENTAKT_MS = 5000;
 export const WEGE_MAX = 6000;
 /** So weit (Bildpunkte) um ein Fahrzeug trifft ein Klick oder Tippen */
 const TREFFER_PX = 14;
+/** Punkte, die so nah beieinander liegen, verdecken sich: ein Klick kann nicht wissen, welcher gemeint ist */
+const VERDECKT_PX = 6;
 
 /** Zahlen zum laufenden Stand; gezaehlt: Fahrzeuge, die bei diesem Zoom nur als Fleck stehen. */
 export interface Kartenstand { stand: number; naechster: number; fahrzeuge: number; gezaehlt: number; stufe: Kartenstufe | null }
@@ -45,7 +47,8 @@ export type Melde = (...ereignis:
   | [art: "zustand", wert: { zustand: Laderzustand; satz: string; stufe?: Kartenstufe | null }]
   | [art: "bewegt", wert: { lon: number; lat: number; zoom: number; verschoben: boolean }]
   | [art: "gewaehlt" | "gewaehlt-neu", wert: Kartenfahrzeug | null]
-  | [art: "zeige", wert: { daten: Kartenfahrzeug } | null]
+  | [art: "mehrere", wert: Kartenfahrzeug[]]
+  | [art: "zeige", wert: { daten: Kartenfahrzeug; weitere: number } | null]
   | [art: "stand", wert: Kartenstand]
   | [art: "grund", wert: "da" | "fehlt"]) => void;
 interface Kartenoptionen {
@@ -56,7 +59,8 @@ export type Kartenbild = ReturnType<typeof baueKarte>;
 /**
  * Baut die Karte in behaelter. kacheln: Adresse des Kartengrunds (pmtiles://…) oder null. ansicht: { mitte, zoom }
  * aus der Adresse oder null. melde(ereignis, wert): "zustand" (Lader), "bewegt" ({ lon, lat, zoom, verschoben }),
- * "gewaehlt" (Fahrzeug oder null), "zeige" (Fahrzeug unter dem Zeiger oder null), "stand" (Zahlen), "grund"
+ * "gewaehlt" (Fahrzeug oder null), "mehrere" (ein Klick traf mehrere übereinander), "zeige" (Fahrzeug unter dem Zeiger
+ * und wie viele es verdeckt, oder null), "stand" (Zahlen), "grund"
  * ("da" oder "fehlt": ob der Kartengrund lädt).
  */
 export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, hole, klassen, weniger, melde }: Kartenoptionen) {
@@ -96,29 +100,47 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
 
   const farbenFuerZeichner = (): Zeichnerfarben => ({ stufen: [farben.gut, farben.zaeh, farben.schlecht, farben.tinte3].map(rgb), grund: rgb(farben.grund), tinte: rgb(farben.tinte) });
   let zeichnerFarben = farbenFuerZeichner();
-  const ebene = fahrzeugEbene(flotte, {
+  const flaeche = document.createElement("canvas");
+  Object.assign(flaeche.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none" });
+  const zeichner = baueZeichner(flaeche, flotte, {
     farben: () => zeichnerFarben,
     // Kleiner weit draußen, größer nah dran
     groesse: () => Math.min(1.7, Math.max(0.6, 0.75 + (karte.getZoom() - 5) * 0.12)),
-    vorBild: () => {
-      // Der Bezugspunkt folgt der Mitte nur in großen Schritten: Jeder Wechsel schreibt alle Lagen neu
-      const c = karte.getCenter();
-      const cx = mercatorX(c.lng), cy = mercatorY(c.lat), schritt = 0.25 / 2 ** karte.getZoom();
-      if (Math.abs(cx - bezug[0]) > schritt || Math.abs(cy - bezug[1]) > schritt) bezug = [cx, cy];
-      const jetzt = Date.now();
-      // Bei weniger Bewegung nur in Stufen weiter
-      if (!wenigerBewegung || jetzt - zuletztGerechnet >= STUFENTAKT_MS - 50 || flotte.version !== zuletztVersion) {
-        const b = karte.getBounds();
-        const rand = 0.2 * (mercatorX(b.getEast()) - mercatorX(b.getWest()));
-        flotte.rechne(jetzt, { mx: bezug[0], my: bezug[1], sanft: !wenigerBewegung, bereich: [mercatorX(b.getWest()) - rand, mercatorY(b.getNorth()) - rand, mercatorX(b.getEast()) + rand, mercatorY(b.getSouth()) + rand] });
-        zuletztGerechnet = jetzt;
-        zuletztVersion = flotte.version;
-      } else {
-        flotte.verschiebe(bezug[0], bezug[1]);
-      }
-      return bezug;
-    },
   });
+  karte.getCanvasContainer().append(flaeche);
+  const passeFlaeche = () => { const c = karte.getCanvas(); if (flaeche.width !== c.width) flaeche.width = c.width; if (flaeche.height !== c.height) flaeche.height = c.height; };
+
+  /** Rechnet, wo jedes Fahrzeug gerade ist, und gibt den Punkt zurück, auf den sich die Lagen beziehen. */
+  function rechneLage() {
+    // Der Bezugspunkt folgt der Mitte nur in großen Schritten: Jeder Wechsel schreibt alle Lagen neu
+    const c = karte.getCenter();
+    const cx = mercatorX(c.lng), cy = mercatorY(c.lat), schritt = 0.25 / 2 ** karte.getZoom();
+    if (Math.abs(cx - bezug[0]) > schritt || Math.abs(cy - bezug[1]) > schritt) bezug = [cx, cy];
+    const jetzt = Date.now();
+    // Bei weniger Bewegung nur in Stufen weiter
+    if (!wenigerBewegung || jetzt - zuletztGerechnet >= STUFENTAKT_MS - 50 || flotte.version !== zuletztVersion) {
+      const b = karte.getBounds();
+      const rand = 0.2 * (mercatorX(b.getEast()) - mercatorX(b.getWest()));
+      flotte.rechne(jetzt, { mx: bezug[0], my: bezug[1], sanft: !wenigerBewegung, bereich: [mercatorX(b.getWest()) - rand, mercatorY(b.getNorth()) - rand, mercatorX(b.getEast()) + rand, mercatorY(b.getSouth()) + rand] });
+      zuletztGerechnet = jetzt;
+      zuletztVersion = flotte.version;
+    } else {
+      flotte.verschiebe(bezug[0], bezug[1]);
+    }
+    return bezug;
+  }
+
+  // Zeichnet MapLibre ein Bild, zeichnen die Fahrzeuge im selben Bild mit derselben Matrix mit: so sitzen sie beim Ziehen
+  // und Zoomen fest auf der Straße. Steht die Karte, zeichnet nur diese Fläche neu, mit der letzten Matrix.
+  let matrix: Matrix | null = null, zuletztGezeichnet = 0;
+  function zeichneFahrzeuge() {
+    if (!matrix) return;
+    passeFlaeche();
+    zeichner.zeichne(matrix, rechneLage());
+    zuletztGezeichnet = performance.now();
+    rueckeSchild();
+  }
+  const ebene = matrixEbene((m) => { matrix = Float64Array.from(m); zeichneFahrzeuge(); });
   let zuletztVersion = -1;
 
   karte.on("load", () => {
@@ -179,7 +201,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     quelle("wege")?.setData(flotte.wege.size <= WEGE_MAX ? wegeGeoJSON(flotte.wege) : { type: "FeatureCollection", features: [] });
     quelle("zellen")?.setData(zellenGeoJSON(flotte.zellen, gezeigteKlassen));
     zuletztVersion = -1;
-    karte.triggerRepaint();
+    zeichneFahrzeuge();
     const imBild = flotte.liste.length;
     const gezaehlt = flotte.zellen.reduce((s, z) => s + gezeigteKlassen.reduce((t, k) => t + (z.klassen?.[k] ?? 0), 0), 0);
     melde("stand", { stand: flotte.stand, naechster: lader.faellig, fahrzeuge: imBild, gezaehlt, stufe: lader.plan.stufe });
@@ -190,15 +212,16 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   function bild() {
     schleife = 0;
     if (!sichtbar) return;
-    karte.triggerRepaint();
+    // Hat die Karte in diesem Bild selbst gezeichnet, sind die Fahrzeuge schon dabei
+    if (performance.now() - zuletztGezeichnet > 6) zeichneFahrzeuge();
     schleife = requestAnimationFrame(bild);
   }
   function starte() {
     stoppe();
     if (!sichtbar) return;
     if (wenigerBewegung) {
-      karte.triggerRepaint();
-      stufenUhr = setInterval(() => karte.triggerRepaint(), STUFENTAKT_MS);
+      zeichneFahrzeuge();
+      stufenUhr = setInterval(zeichneFahrzeuge, STUFENTAKT_MS);
     } else schleife = requestAnimationFrame(bild);
   }
   function stoppe() {
@@ -223,33 +246,34 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   karte.on("zoomstart", (e) => { if (e.originalEvent) verschoben = true; });
 
   // ---------- Zeigen und Wählen ----------
+  // Das nächste Fahrzeug und alle, die mit ihm auf einem Punkt liegen; leer, wenn keins nah genug ist
   function unter(punkt: PointLike) {
-    const z = karte.getZoom();
-    const p = karte.unproject(punkt);
-    const grenze = TREFFER_PX / (512 * 2 ** z);
-    return flotte.naechstes(mercatorX(p.lng), mercatorY(p.lat), grenze);
+    const pixel = 1 / (512 * 2 ** karte.getZoom()), p = karte.unproject(punkt);
+    const f = flotte.naechstes(mercatorX(p.lng), mercatorY(p.lat), TREFFER_PX * pixel);
+    return f?.x == null ? [] : flotte.nahe(f.x, f.y, VERDECKT_PX * pixel);
   }
   karte.on("click", (e) => {
-    const f = unter(e.point);
-    waehle(f?.id ?? null);
-    melde("gewaehlt", f?.daten ?? null);
+    const treffer = unter(e.point);
+    if (treffer.length > 1) { waehle(null); melde("mehrere", treffer.map((f) => f.daten)); return; }
+    waehle(treffer[0]?.id ?? null);
+    melde("gewaehlt", treffer[0]?.daten ?? null);
   });
   let zeigeBild = 0;
   karte.on("mousemove", (e) => {
     cancelAnimationFrame(zeigeBild);
     zeigeBild = requestAnimationFrame(() => {
-      const f = unter(e.point);
+      const treffer = unter(e.point), f = treffer[0];
       karte.getCanvas().style.cursor = f ? "pointer" : "";
       if ((f?.id ?? null) === anker.id) return;
       anker.id = f?.id ?? null;
-      melde("zeige", f ? { daten: f.daten } : null);
+      melde("zeige", f ? { daten: f.daten, weitere: treffer.length - 1 } : null);
     });
   });
   karte.on("mouseout", () => { anker.id = null; melde("zeige", null); });
 
   // ---------- Schilder an Fahrzeugen ----------
-  // Ein Schild (das Element über der Karte) steht an seinem Fahrzeug: In jedem gezeichneten Bild, nachdem MapLibre und
-  // die Fahrzeugebene gezeichnet haben, rückt es an die Stelle, an der das Fahrzeug in eben diesem Bild steht. So geht
+  // Ein Schild (das Element über der Karte) steht an seinem Fahrzeug: In jedem gezeichneten Bild, gleich nach den
+  // Fahrzeugen, rückt es an die Stelle, an der das Fahrzeug in eben diesem Bild steht. So geht
   // es beim Ziehen, Zoomen und Fahren mit, ohne ein Bild hinterher zu sein.
   const anker: { id: string | null; element: HTMLElement | null } = { id: null, element: null };
   function rueckeSchild() {
@@ -261,7 +285,6 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     el.style.visibility = "";
     el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
   }
-  karte.on("render", rueckeSchild);
 
   function lageVon(id: string): Punkt | null {
     const f = flotte.fahrzeuge.get(id);
@@ -270,7 +293,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
 
   function waehle(id: string | null) {
     flotte.waehle(id);
-    karte.triggerRepaint();
+    zeichneFahrzeuge();
   }
 
   /** Zeichnet die Fahrt des gewählten Fahrzeugs (Antwort von /karte/fahrzeug) oder nichts. jetzt: Sekunden. */
@@ -299,7 +322,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     farben = farbenDerSeite();
     zeichnerFarben = farbenFuerZeichner();
     if (karte.isStyleLoaded()) faerbe(karte, farben);
-    karte.triggerRepaint();
+    zeichneFahrzeuge();
   }
   const waechter = new MutationObserver(neuFaerben);
   waechter.observe(document.documentElement, { attributes: true, attributeFilter: ["data-modus"] });
@@ -332,6 +355,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
       waechter.disconnect();
       dunkel.removeEventListener("change", neuFaerben);
       document.removeEventListener("visibilitychange", sichtwechsel);
+      zeichner.weg();
       karte.remove();
     },
   };

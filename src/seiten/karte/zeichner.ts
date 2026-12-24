@@ -1,4 +1,4 @@
-// Zeichnet die Fahrzeuge als eigene Ebene in MapLibre: ein Punkt je Fahrzeug, alle in einem Aufruf an die
+// Zeichnet die Fahrzeuge in einer eigenen Fläche über MapLibre: ein Punkt je Fahrzeug, alle in einem Aufruf an die
 // Grafikkarte. Gefüllt in der Farbe der Verspätung, ohne Echtzeit nur ein Ring, das gewählte mit dunklem Rand.
 // Ein heller Rand in der Farbe des Grunds trennt Punkte, die sich überlappen.
 
@@ -78,54 +78,51 @@ export function rgb(text: string): Rgb {
   return m ? m.slice(0, 3).map((x) => +x / 255) as Rgb : [0.5, 0.5, 0.5];
 }
 
+/** Die Matrix der Karte (Mercator 0 bis 1 → Bild), spaltenweise. */
+export type Matrix = ArrayLike<number>;
+
 /**
- * Die Ebene für MapLibre. flotte liefert lage (x, y relativ zum Bezugspunkt, Deckkraft) und aussehen (Halbmesser,
- * Art). vorBild(bezug) läuft vor jedem Zeichnen und rechnet die Lage; bezug ist der Mercator-Punkt, auf den sich
- * die Lage bezieht (die Mitte der Karte, damit die Zahlen auch nah herangezoomt genau bleiben).
+ * Zeichnet die Fahrzeuge in eine eigene Fläche über der Karte. So muss MapLibre Straßen und Namen nur neu zeichnen, wenn
+ * sich die Karte bewegt, nicht in jedem Bild, in dem ein Fahrzeug weiterrückt. flotte liefert lage (x, y relativ zum
+ * Bezugspunkt, Deckkraft) und aussehen (Halbmesser, Art). zeichne(matrix, bezug): bezug ist der Mercator-Punkt, auf den sich
+ * die Lage bezieht (nahe der Mitte der Karte, damit die Zahlen auch nah herangezoomt genau bleiben).
  */
-export function fahrzeugEbene(flotte: Flotte, { vorBild, farben, groesse }: { vorBild: () => [number, number]; farben: () => Zeichnerfarben; groesse: () => number }): CustomLayerInterface {
-  let gl: WebGL2RenderingContext, programm: WebGLProgram, puffer: WebGLBuffer, aussehenPuffer: WebGLBuffer, vao: WebGLVertexArrayObject;
+export function baueZeichner(flaeche: HTMLCanvasElement, flotte: Flotte, { farben, groesse }: { farben: () => Zeichnerfarben; groesse: () => number }) {
+  const gl = flaeche.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false })!;
+  if (!gl) throw new Error("WebGL2 fehlt.");
+  const programm = gl.createProgram(), matrix = new Float32Array(16);
+  gl.attachShader(programm, baue(gl, gl.VERTEX_SHADER, ECKEN));
+  gl.attachShader(programm, baue(gl, gl.FRAGMENT_SHADER, FLAECHE));
+  gl.linkProgram(programm);
+  if (!gl.getProgramParameter(programm, gl.LINK_STATUS)) throw new Error("Shader der Karte: " + gl.getProgramInfoLog(programm));
+  const ort = (n: string) => gl.getUniformLocation(programm, n);
+  const orte = { matrix: ort("u_matrix"), pixel: ort("u_pixel"), groesse: ort("u_groesse"), farben: ort("u_farben"), grund: ort("u_grund"), tinte: ort("u_tinte") };
+  const puffer = gl.createBuffer(), aussehenPuffer = gl.createBuffer(), vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const zahlen = (name: string, anzahl: number, schritt: number, ab: number) => {
+    const a = gl.getAttribLocation(programm, name);
+    gl.enableVertexAttribArray(a);
+    gl.vertexAttribPointer(a, anzahl, gl.FLOAT, false, schritt, ab);
+  };
+  gl.bindBuffer(gl.ARRAY_BUFFER, puffer);
+  zahlen("a_lage", 2, 12, 0);
+  zahlen("a_deckkraft", 1, 12, 8);
+  gl.bindBuffer(gl.ARRAY_BUFFER, aussehenPuffer);
+  zahlen("a_aussehen", 2, 8, 0);
+  gl.useProgram(programm);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   let version = -1, kapazitaet = 0;
-  const orte: Record<string, WebGLUniformLocation | null> = {};
-  const matrix = new Float64Array(16);
+
   return {
-    id: "fahrzeuge",
-    type: "custom",
-    renderingMode: "2d",
-    onAdd(_karte, kontext) {
-      gl = kontext as WebGL2RenderingContext;
-      programm = gl.createProgram();
-      gl.attachShader(programm, baue(gl, gl.VERTEX_SHADER, ECKEN));
-      gl.attachShader(programm, baue(gl, gl.FRAGMENT_SHADER, FLAECHE));
-      gl.linkProgram(programm);
-      if (!gl.getProgramParameter(programm, gl.LINK_STATUS)) throw new Error("Shader der Karte: " + gl.getProgramInfoLog(programm));
-      for (const n of ["u_matrix", "u_pixel", "u_groesse", "u_farben", "u_grund", "u_tinte"]) orte[n] = gl.getUniformLocation(programm, n);
-      puffer = gl.createBuffer();
-      aussehenPuffer = gl.createBuffer();
-      vao = gl.createVertexArray();
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, puffer);
-      const lage = gl.getAttribLocation(programm, "a_lage"), deck = gl.getAttribLocation(programm, "a_deckkraft");
-      gl.enableVertexAttribArray(lage);
-      gl.vertexAttribPointer(lage, 2, gl.FLOAT, false, 12, 0);
-      gl.enableVertexAttribArray(deck);
-      gl.vertexAttribPointer(deck, 1, gl.FLOAT, false, 12, 8);
-      gl.bindBuffer(gl.ARRAY_BUFFER, aussehenPuffer);
-      const aus = gl.getAttribLocation(programm, "a_aussehen");
-      gl.enableVertexAttribArray(aus);
-      gl.vertexAttribPointer(aus, 2, gl.FLOAT, false, 8, 0);
-      gl.bindVertexArray(null);
-    },
-    render(_kontext, eingabe) {
-      const bezug = vorBild();
+    zeichne(m: Matrix, bezug: [number, number]) {
+      gl.viewport(0, 0, flaeche.width, flaeche.height);
+      gl.clear(gl.COLOR_BUFFER_BIT);
       const n = flotte.anzahl;
       if (!n) return;
-      // Matrix der Karte (Mercator 0 bis 1 → Bild) mal Verschiebung zum Bezugspunkt, in doppelter Genauigkeit gerechnet
-      const m = eingabe.defaultProjectionData?.mainMatrix ?? eingabe.modelViewProjectionMatrix;
-      for (let i = 0; i < 16; i++) matrix[i] = m[i];
+      // Matrix der Karte mal Verschiebung zum Bezugspunkt, in doppelter Genauigkeit gerechnet
+      for (let i = 0; i < 12; i++) matrix[i] = m[i];
       for (let r = 0; r < 4; r++) matrix[12 + r] = m[r] * bezug[0] + m[4 + r] * bezug[1] + m[12 + r];
-      gl.useProgram(programm);
-      gl.bindVertexArray(vao);
       if (flotte.kapazitaet !== kapazitaet) {
         kapazitaet = flotte.kapazitaet;
         gl.bindBuffer(gl.ARRAY_BUFFER, puffer);
@@ -142,17 +139,21 @@ export function fahrzeugEbene(flotte: Flotte, { vorBild, farben, groesse }: { vo
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, flotte.aussehen, 0, n * 2);
       }
       const f = farben();
-      gl.uniformMatrix4fv(orte.u_matrix, false, Float32Array.from(matrix));
-      gl.uniform1f(orte.u_pixel, devicePixelRatio || 1);
-      gl.uniform1f(orte.u_groesse, groesse());
-      gl.uniform3fv(orte.u_farben, f.stufen.flat());
-      gl.uniform3fv(orte.u_grund, f.grund);
-      gl.uniform3fv(orte.u_tinte, f.tinte);
+      gl.uniformMatrix4fv(orte.matrix, false, matrix);
+      gl.uniform1f(orte.pixel, devicePixelRatio || 1);
+      gl.uniform1f(orte.groesse, groesse());
+      gl.uniform3fv(orte.farben, f.stufen.flat());
+      gl.uniform3fv(orte.grund, f.grund);
+      gl.uniform3fv(orte.tinte, f.tinte);
       gl.drawArrays(gl.POINTS, 0, n);
-      gl.bindVertexArray(null);
     },
-    onRemove() {
-      gl?.deleteBuffer(puffer); gl?.deleteBuffer(aussehenPuffer); gl?.deleteVertexArray(vao); gl?.deleteProgram(programm);
-    },
+    /** Gibt die Grafikkarte frei; ein Browser hält nur wenige solcher Flächen zugleich. */
+    weg() { gl.getExtension("WEBGL_lose_context")?.loseContext(); },
   };
 }
+
+/** Eine Ebene für MapLibre, die nichts zeichnet, sondern in jedem Bild der Karte deren Matrix weitergibt. */
+export const matrixEbene = (melde: (matrix: Matrix) => void): CustomLayerInterface => ({
+  id: "fahrzeuge", type: "custom", renderingMode: "2d",
+  render: (_kontext, eingabe) => melde(eingabe.defaultProjectionData?.mainMatrix ?? eingabe.modelViewProjectionMatrix),
+});

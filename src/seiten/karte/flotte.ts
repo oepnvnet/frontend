@@ -260,6 +260,17 @@ export class Flotte {
   }
 
   /** Das Fahrzeug, dessen Mittelpunkt dem Punkt (Mercator) am nächsten liegt, höchstens grenze entfernt. */
+  /** Alle Fahrzeuge höchstens `grenze` von einem Punkt entfernt, das nächste zuerst: an einem Bahnhof liegen mehrere übereinander. */
+  nahe(x: number, y: number, grenze: number): Fahrzeug[] {
+    const treffer: [d2: number, f: Fahrzeug][] = [];
+    for (const f of this.liste) {
+      if (f.geht != null || f.x == null) continue;
+      const d2 = (f.x - x) ** 2 + (f.y - y) ** 2;
+      if (d2 <= grenze * grenze) treffer.push([d2, f]);
+    }
+    return treffer.sort((a, b) => a[0] - b[0]).map(([, f]) => f);
+  }
+
   naechstes(x: number, y: number, grenze: number) {
     let best: Fahrzeug | null = null, d2 = grenze * grenze;
     for (const f of this.liste) {
