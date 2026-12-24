@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/svelte";
 import Tagwahl from "./Tagwahl.svelte";
@@ -29,4 +30,11 @@ it("nimmt den heutigen Tag aus dem Kalender als Heute", async () => {
   await fireEvent.input(feld, { target: { value: `${t}.${m}.${j}` } });
   await fireEvent.change(feld);
   expect(location.search).toBe("");
+});
+
+it("sagt, dass ein Tag in der Zukunft noch kommt, statt still heute zu zeigen", () => {
+  geh("/ort/Köln?tag=2099-01-05");
+  render(Tagwahl);
+  expect(screen.getByRole("status").textContent).toBe("Der 5. Januar 2099 kommt erst noch. Hier siehst du heute.");
+  expect(screen.getByRole("radio", { name: "Heute" }).getAttribute("aria-checked")).toBe("true");
 });

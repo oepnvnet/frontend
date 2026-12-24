@@ -1,16 +1,19 @@
 <script lang="ts">
   import { Datumswahl, Wahl } from "@oepnvnet/style";
   import { setze, weg } from "./weg.svelte.ts";
-  import { BEGINN, gewaehlterTag, tag, tagGewaehlt } from "./zeit.ts";
+  import { BEGINN, gewaehlterTag, tag, tagGewaehlt, tagImSatz, tagKommt } from "./zeit.ts";
 
   /**
    * Wählt den Tag, um den es auf der Seite geht: gestern, heute (die letzten 24 Stunden) oder ein Datum aus dem
-   * Kalender daneben. Der Tag steht in der Adresse; „Heute“ ist die Vorgabe und steht nicht darin.
+   * Kalender daneben. Nennt die Adresse einen Tag, der noch kommt, sagt eine Zeile, dass die Seite heute zeigt. Der Tag steht in der Adresse; „Heute“ ist die Vorgabe und steht nicht darin.
    */
   const OPTIONEN = [{ wert: "gestern", name: "Gestern" }, { wert: "heute", name: "Heute" }];
 
   const gewaehlt = $derived(gewaehlterTag(weg.frage));
   const art = $derived(!tagGewaehlt(weg.frage) ? "heute" : gewaehlt === tag(-1) ? "gestern" : "datum");
+
+  // „Der 5. Januar 2027 kommt erst noch.“
+  const kommt = $derived(tagKommt(weg.frage) ? `${tagImSatz(weg.frage.tag as string).replace(/^Am/, "Der")} kommt erst noch. Hier siehst du heute.` : "");
 
   function waehle(a: string) {
     if (a === "gestern") setze({ tag: tag(-1) });
@@ -27,8 +30,10 @@
     <Datumswahl name="" wert={art === "datum" ? gewaehlt : ""} min={BEGINN} max={tag(0)} platzhalter="Datum" onwahl={nimmDatum} />
   </div>
 </div>
+{#if kommt}<p class="kommt" role="status">{kommt}</p>{/if}
 
 <style>
   .tagwahl { flex-wrap: nowrap; }
+  .kommt { flex-basis: 100%; margin-top: var(--a-2); font-size: var(--t-klein); color: var(--tinte-2); }
   .datum { flex: 0 1 188px; min-width: 0; }
 </style>
