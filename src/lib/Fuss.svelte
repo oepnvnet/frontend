@@ -11,6 +11,7 @@
    * Der Fuß jeder Seite: die Seiten als Halte einer Linie bis zur Bahnhofsuhr (Linie aus @oepnvnet/style), darunter drei
    * Spalten: was gesammelt ist, mit dem Zähler, der mit der Rate des Servers weiterläuft, woher die Daten kommen (mit den
    * Lizenzen, die die Quellen verlangen), und dass der Code offen ist, mit oepnv.net auf Bluesky und Instagram.
+   * Dort steht auch der eine Verweis zur Seite /api.
    * Ein Verweis führt zum Code: auf oepnv.net zu allen Projekten auf GitHub, bei anderen Betreibern zum Code ihrer
    * laufenden Version (codeAdresse). „Betrieben mit oepnv.net“ verlangt die NOTICE des Servers von allen, die die
    * Software für andere betreiben; auf oepnv.net selbst sagt der Satz darunter dasselbe.
@@ -102,6 +103,7 @@
           <p>Betrieben mit <Verweis href="https://github.com/oepnvnet/server" target="_blank" rel="noopener">oepnv.net</Verweis>.</p>
         {/if}
         <p>oepnv.net ist freie Software. Jeder darf den Code lesen, prüfen und selbst betreiben <span class="ganz">(Lizenz AGPL-3.0).</span></p>
+        <p><Verweis href="/api">Daten für eigene Programme</Verweis></p>
         <p><Verweis href={code} target="_blank" rel="noopener">Code auf GitHub</Verweis></p>
         <p class="sozial">
           {#each SOZIAL as s (s.symbol)}
