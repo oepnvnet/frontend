@@ -145,7 +145,10 @@ export interface Anlagen {
 export interface Anlagenuebersicht {
   stand: string; typen: { typ: Anlagentyp; mehrzahl: string; gesamt: number; aus: number }[] | null;
   /** bis_h 0: alles darüber */
-  seit_stufen: { bis_h: number; anzahl: number }[] | null; dauer_mitte_h: number | null; dauer_dreiviertel_h: number | null;
+  seit_stufen: { bis_h: number; anzahl: number }[] | null;
+  /** Wie viele schon standen, als die Aufzeichnung begann; sie fehlen in seit_stufen. */
+  seit_beginn?: number; aufzeichnung_ab?: string;
+  dauer_mitte_h: number | null; dauer_dreiviertel_h: number | null;
   bahnhoefe: { bahnhof: string; ausfaelle: number; anlagen: number; aus: number; stunden: number }[] | null;
   aus: { id: string; typ: Anlagentyp; bahnhof: string; beschreibung: string; grund: string; seit?: number; seit_beginn?: boolean; ende?: number; stunden: number; ausfaelle: number; aus: boolean }[];
 }
@@ -256,13 +259,13 @@ export interface Kartengrund { datei: string; stand: string; basemap: string }
 
 export interface Reiseort { eingabe: string; name: string; lat: number; lon: number; herkunft: string }
 /** Zeiten „07:42“; ist_* null ohne gemeldete Zeit. */
-export interface Reiseabschnitt { linie: string; von: string; nach: string; soll_ab: string; soll_an: string; ist_ab: string | null; ist_an: string | null; ausfall: boolean }
+export interface Reiseabschnitt { linie: string; von: string; nach: string; soll_ab: string; soll_an: string; ist_ab: string | null; ist_an: string | null; ausfall: boolean; nummer?: string }
 /**
  * Eine Abfahrtszeit an einem Tag. soll_min null: keine Verbindung im Plan; ist_min null: nicht angekommen, mit
  * ohne_echtzeit unbekannt. riss: der Halt, an dem der Plan riss.
  */
 export interface Reisefahrt {
-  tag: string; zug_ab?: string; linie?: string; soll_min: number | null; ist_min: number | null; umstiege: number; gerissen: boolean; grund?: string;
+  tag: string; zug_ab?: string; linie?: string; nummer?: string; soll_min: number | null; ist_min: number | null; umstiege: number; gerissen: boolean; grund?: string;
   ohne_echtzeit?: boolean; abschnitte?: Reiseabschnitt[]; riss?: string;
 }
 export type Tagesart = "werktag" | "samstag" | "sonntag" | "alle";

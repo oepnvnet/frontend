@@ -29,7 +29,7 @@ const abfahrt = (zug: string, linie: string, soll: number, mehr: Spaeter[], mitU
   }),
 });
 const antwort = (...abf: Reiseabfahrt[]) => ({ tagesart: "werktag" as const, tage: TAGE3, von: { name: "Köln Hbf" }, nach: { name: "Koblenz Hbf" }, abfahrten: abf });
-const reihe = (a: ReturnType<typeof antwort>) => ordne(abfahrten(a), a.tage.length).map((z) => z.ab);
+const reihe = (a: ReturnType<typeof antwort>) => ordne(abfahrten(a)).map((z) => z.ab);
 
 describe("Rangfolge", () => {
   it("ordnet nach pünktlichen Tagen, dann nach der üblichen, dann nach der spätesten Verspätung, dann nach der Abfahrt", () => {
@@ -42,6 +42,18 @@ describe("Rangfolge", () => {
       abfahrt("08:47", "RE5", 70, [2, 4, 4]), // genau wie 08:32: die frühere Abfahrt zuerst
     );
     expect(reihe(a)).toEqual(["07:53", "08:32", "08:47", "06:32", "08:03", "06:03"]);
+  });
+
+  it("stellt fünf von fünf Tagen vor drei von drei und sagt, wo Zeiten fehlen", () => {
+    const tage = ["2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"];
+    const fahrten = (zug: string, linie: string, mehr: (number | null)[]) => ({ ab: zug, fahrten: tage.map((tag, i) => ({ tag, zug_ab: zug, linie, soll_min: 10, ist_min: mehr[i] == null ? null : 10 + mehr[i]!, umstiege: 0, gerissen: false, ohne_echtzeit: mehr[i] == null })) });
+    const a = { tagesart: "werktag" as const, tage, von: { name: "Alexanderplatz" }, nach: { name: "Zoo" }, abfahrten: [fahrten("06:00", "RE1", [0, null, 0, null, 0]), fahrten("06:15", "S5", [1, 1, 2, 1, 1])] };
+    const zeilen = abfahrten(a);
+    const k = kopf(zeilen, a, F);
+    expect(k.beste).toEqual(["06:15 S5"]);
+    expect(k.warum).toBe("Damit kamst du an allen 5 Werktagen pünktlich und ohne Umstieg in Zoo an.");
+    expect(text(zeileSatz(zeilen[0], "werktag"))).toBe("Immer wie geplant um 06:10 da. Für 2 Werktage fehlen die Zeiten.");
+    expect(kopf(zeilen.slice(0, 1), a, F).warum).toBe("Damit kamst du an allen 3 Werktagen mit gemeldeten Zeiten pünktlich und ohne Umstieg in Zoo an.");
   });
 
   it("nimmt bei sonst gleichen Abfahrten die ohne Umstieg zuerst", () => {
@@ -60,7 +72,7 @@ describe("Rangfolge", () => {
 
   it("stellt Züge, die an weniger als der Hälfte der Tage fuhren, hinter gleich pünktliche und empfiehlt sie nicht", () => {
     const zeilen = abfahrten(KOELN);
-    expect(ordne(zeilen, 13).map((z) => z.schluessel)).toEqual(["06:32 RE5", "06:15 RB24", "06:01 S19", "06:07 S11", "06:53 IC 55", "06:03 RE8"]);
+    expect(ordne(zeilen).map((z) => z.schluessel)).toEqual(["06:32 RE5", "06:15 RB24", "06:01 S19", "06:07 S11", "06:53 IC 55", "06:03 RE8"]);
     const ohne = { ...KOELN, abfahrten: KOELN.abfahrten.filter((x) => !["06:15", "06:30"].includes(x.ab)) };
     expect(kopf(abfahrten(ohne), ohne, F).beste).toEqual(["06:53 IC 55"]);
   });
@@ -91,7 +103,7 @@ describe("Überschrift", () => {
     const a = antwort(abfahrt("06:32", "RE5", 69, [1, 4, 5]), abfahrt("07:53", "ICE 91", 55, [0, 0, 1]), abfahrt("06:03", "RE8", 96, [13, 20, 48]));
     const k = kopf(abfahrten(a), teilweise(a), F);
     expect(k.art).toBe("beste");
-    expect(text(k.teile)).toBe("Am verlässlichsten fährst du um 07:53 mit dem ICE 91 oder um 06:32 mit dem RE5.");
+    expect(text(k.teile)).toBe("Am verlässlichsten fährst du um 07:53 mit dem ICE oder um 06:32 mit dem RE5.");
     expect(k.teile[1]).toEqual(["07:53", "gut"]);
     expect(k.warum).toBe("Mit beiden kamst du an allen 3 Werktagen pünktlich und ohne Umstieg in Koblenz Hbf an.");
     expect(k.beste).toEqual(["07:53 ICE 91", "06:32 RE5"]);

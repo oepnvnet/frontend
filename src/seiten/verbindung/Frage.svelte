@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Knopf, Liste, Zeitfenster } from "@oepnvnet/style";
   import Ortssuche from "../../lib/Ortssuche.svelte";
-  import { pruefeFelder, TAGESARTEN, type Reisefrage } from "./frage.ts";
+  import { gestellt, pruefeFelder, TAGESARTEN, type Reisefrage } from "./frage.ts";
   import type { Tagesart } from "../../lib/antworten.ts";
 
   interface Props {
@@ -26,7 +26,8 @@
 
   $effect(() => {
     ({ von, nach, tage, vonH, bisH } = frage);
-    fehler = { von: "", nach: "" };
+    // Steht in der Adresse zweimal derselbe Ort, sagt es das Feld gleich; Fehlendes meldet erst „Prüfen“
+    fehler = gestellt(frage) ? pruefeFelder(frage.von, frage.nach) : { von: "", nach: "" };
   });
 
   const id = $props.id();
@@ -66,6 +67,8 @@
   @media (max-width: 860px) {
     .frage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: var(--a-4); }
     .frage > :global(:last-child) { justify-self: start; }
+    /* Stehen die Felder untereinander, macht eine Meldung sich Platz (zwei Zeilen), statt die nächste Beschriftung zu verdecken */
+    .ort:has(:global([aria-invalid="true"])) { padding-bottom: 40px; }
   }
   @media (max-width: 560px) {
     .frage { grid-template-columns: minmax(0, 1fr); }

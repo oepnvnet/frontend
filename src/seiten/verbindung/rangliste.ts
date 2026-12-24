@@ -25,17 +25,22 @@ export const wort = (tagesart: Tagesart | undefined) => TAGE_WORT[tagesart!] ?? 
 const minuten = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const spaeter = (z: Abfahrt) => (z.meist == null ? Infinity : Math.max(0, z.meist - z.plan));
 const spaetestens = (z: Abfahrt) => (z.laengste == null || z.nie ? Infinity : Math.max(0, z.laengste - z.plan));
-// Fuhr an weniger als der Hälfte der Tage: kommt für die Empfehlung nicht in Frage und steht hinter gleich guten
+// Fuhr an weniger als der Hälfte der Tage: kommt für die Empfehlung nicht in Frage
 const selten = (z: Abfahrt, tage: number) => z.n < Math.ceil(tage / 2);
 
+// Wie gut eine Abfahrt belegt ist: 5 von 5 Tagen sagen mehr als 3 von 3. Als wären je ein pünktlicher und ein
+// unpünktlicher Tag schon dabei (Regel von Laplace): 3 von 3 ergibt 0,8, 5 von 5 0,86, 4 von 5 0,71.
+const belegt = (z: Abfahrt) => (z.puenktlich + 1) / (z.n + 2);
+const FOLGE: Record<Gruppenart, number> = { immer: 0, meist: 1, oft: 2 };
+
 /**
- * Die Zeilen nach Verlässlichkeit: wer an einem Tag den Anschluss verpasste, steht hinter allen ohne; dann der Anteil
- * pünktlicher Tage, dann ob er an genug Tagen fuhr, dann wie viel später er meist ankam, dann wie spät höchstens, dann
- * die mit weniger Umstiegen, zuletzt die Abfahrt.
+ * Die Zeilen nach Verlässlichkeit: wer an einem Tag den Anschluss verpasste, steht hinter allen ohne; dann die Gruppe
+ * (gruppe()), dann der Anteil pünktlicher Tage samt ihrer Zahl (belegt), dann wie viel später er meist ankam, dann wie spät
+ * höchstens, dann die mit weniger Umstiegen, zuletzt die Abfahrt.
  */
-export function ordne(zeilen: Abfahrt[], tage: number) {
+export function ordne(zeilen: Abfahrt[]) {
   return [...zeilen].sort((a, b) =>
-    Number(a.verpasst > 0) - Number(b.verpasst > 0) || b.anteil - a.anteil || Number(selten(a, tage)) - Number(selten(b, tage))
+    Number(a.verpasst > 0) - Number(b.verpasst > 0) || FOLGE[gruppe(a)] - FOLGE[gruppe(b)] || belegt(b) - belegt(a)
     || spaeter(a) - spaeter(b) || spaetestens(a) - spaetestens(b) || a.umsteigen - b.umsteigen || a.minute - b.minute);
 }
 
@@ -57,7 +62,7 @@ export const GRUPPEN_STUFE: Record<Gruppenart, Stufe> = { immer: "gut", meist: "
  */
 export function gruppen(zeilen: Abfahrt[], tage: number, tagesart: Tagesart) {
   const [, viele] = wort(tagesart);
-  const geordnet = ordne(zeilen, tage);
+  const geordnet = ordne(zeilen);
   const aus: { art: Gruppenart; titel: string; zeilen: Abfahrt[] }[] = [];
   for (const art of ["immer", "meist", "oft"] as const) {
     const hier = geordnet.filter((z) => gruppe(z) === art);
@@ -107,7 +112,7 @@ export function kopf(zeilen: Abfahrt[], antwort: Reiseantwort, f: Pick<Reisefrag
     const erst = tage === 1 ? `Bisher gibt es erst Daten von einem ${eins}.` : `Bisher gibt es erst Daten von ${tage} ${viele}.`;
     return { art: "wenige", teile: [[erst, ""]], warum: "", beste: [] };
   }
-  const kandidaten = ordne(zeilen.filter((z) => z.meist != null), tage);
+  const kandidaten = ordne(zeilen.filter((z) => z.meist != null));
   const genug = kandidaten.filter((z) => !selten(z, tage));
   const liste = genug.length ? genug : kandidaten;
   const erste = liste[0];
@@ -116,7 +121,7 @@ export function kopf(zeilen: Abfahrt[], antwort: Reiseantwort, f: Pick<Reisefrag
   const teile: Stufenstueck[] = [["Am verlässlichsten fährst du um ", ""]];
   beste.forEach((z, i) => {
     if (i) teile.push([" oder um ", ""]);
-    teile.push([z.ab, stufe(z.anteil * 100)], [` mit ${mitLinien(z.linie)}`, ""]);
+    teile.push([z.ab, stufe(z.anteil * 100)], [` mit ${mitLinien(z.name)}`, ""]);
   });
   teile.push([".", ""]);
   return { art: "beste", teile, warum: warumSatz(beste, tage, antwort.tagesart, nach), beste: beste.map((z) => z.schluessel) };
@@ -126,7 +131,9 @@ export function kopf(zeilen: Abfahrt[], antwort: Reiseantwort, f: Pick<Reisefrag
 function warumSatz(beste: Abfahrt[], tage: number, tagesart: Tagesart | undefined, nach: string) {
   const [, viele, nominativ] = wort(tagesart);
   const { puenktlich: p, n } = beste[0];
-  const wie = p === n && n === tage ? `an allen ${n} ${viele}` : p === 0 ? `an keinem der ${n} ${nominativ}` : `an ${p} von ${n} ${viele}`;
+  // Fehlen an manchen Tagen die Zeiten, stützt sich der Satz auf weniger Tage als der Hinweis darunter: er sagt es
+  const alle = n === tage, mit = beste.some((b) => b.unbekannt) ? " mit gemeldeten Zeiten" : "";
+  const wie = p === n && (alle || mit) ? `an allen ${n} ${viele}${mit}` : p === 0 ? `an keinem der ${n} ${nominativ}${mit}` : `an ${p} von ${n} ${viele}${mit}`;
   const direkt = beste.every((b) => !b.umsteigen);
   return `${beste.length === 2 ? "Mit beiden" : "Damit"} kamst du ${wie} pünktlich${direkt ? " und ohne Umstieg" : ""} in ${nach} an.`;
 }
@@ -148,6 +155,12 @@ export function wenigeTage(antwort: Reiseantwort) {
 
 type Zeilenstueck = [text: string, art: "fett" | "schlecht" | ""];
 
+// „ Für 2 Werktage fehlen die Zeiten.“: ohne das passt „3 von 3 pünktlich“ nicht zu fünf Tagen Grundlage
+function ohneZeiten(z: Abfahrt, tagesart: Tagesart) {
+  const [eins, , nominativ] = wort(tagesart);
+  return z.unbekannt ? ` Für ${z.unbekannt === 1 ? `einen ${eins}` : `${z.unbekannt} ${nominativ}`} fehlen die Zeiten.` : "";
+}
+
 /**
  * Der Satz einer Zeile zur Ankunft, in Teilen [[Text, "fett" | "schlecht" | ""]]:
  * „Meist 07:45 da statt 07:41, nie später als 07:46.“, „Meist wie geplant um 08:47 da, nie später als 08:49.“,
@@ -162,7 +175,7 @@ export function zeileSatz(z: Abfahrt, tagesart: Tagesart): Zeilenstueck[] {
   const teile: Zeilenstueck[] = [];
   const immer = z.laengste! <= z.plan;
   if (z.meist <= z.plan) {
-    if (immer && !z.nie) return [[`Jeden ${eins} wie geplant um `, ""], [planAn, "fett"], [" da.", ""]];
+    if (immer && !z.nie) return [[z.unbekannt ? "Immer wie geplant um " : `Jeden ${eins} wie geplant um `, ""], [planAn, "fett"], [` da.${ohneZeiten(z, tagesart)}`, ""]];
     teile.push(["Meist wie geplant um ", ""], [planAn, "fett"], [" da", ""]);
   } else {
     teile.push(["Meist ", ""], [meistAn, "fett"], [` da statt ${planAn}`, ""]);
@@ -172,7 +185,7 @@ export function zeileSatz(z: Abfahrt, tagesart: Tagesart): Zeilenstueck[] {
     else teile.push([`, nie später als ${spaetAn}`, ""]);
   }
   if (z.nie) teile.push([`, an ${z.nie === 1 ? `einem ${eins}` : `${z.nie} ${viele}`} gar nicht`, ""]);
-  teile.push([".", ""]);
+  teile.push([`.${ohneZeiten(z, tagesart)}`, ""]);
   return teile;
 }
 
@@ -212,7 +225,7 @@ export function verpasstText(z: Abfahrt, tagesart: Tagesart) {
 /** Für Vorleser: die ganze Zeile in einem Satz, die Marke eingeschlossen. */
 export function zeileVorlesen(z: Abfahrt, tagesart: Tagesart) {
   const { anzahl, spanne } = zeileZahlen(z);
-  return [z.ab, z.linie, umstiegText(z), zeileSatz(z, tagesart).map(([t]) => t).join(""), verpasstText(z, tagesart), `${anzahl}, ${spanne}`].filter(Boolean).join(". ").replace(/\.\./g, ".");
+  return [z.ab, z.name, umstiegText(z), zeileSatz(z, tagesart).map(([t]) => t).join(""), verpasstText(z, tagesart), `${anzahl}, ${spanne}`].filter(Boolean).join(". ").replace(/\.\./g, ".");
 }
 
 /**

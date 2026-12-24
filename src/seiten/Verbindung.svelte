@@ -2,6 +2,7 @@
   import { Fenster, Hinweis, Knopf, Leer, Strecke } from "@oepnvnet/style";
   import { geh, pfad, setze, weg } from "../lib/weg.svelte.ts";
   import Nachfahren from "./verbindung/Nachfahren.svelte";
+  import Reiseorte from "./verbindung/Reiseorte.svelte";
   import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.ts";
   import { gemerkt, merke, vergiss } from "./verbindung/strecken.ts";
   import { holeEinmal } from "../lib/daten.ts";
@@ -10,7 +11,7 @@
   import Beispiele from "./verbindung/Beispiele.svelte";
   import Frage from "./verbindung/Frage.svelte";
   import { abfahrten, type Abfahrt } from "./verbindung/abfahrten.ts";
-  import { adresse, BEISPIEL, gestellt, leseFrage, serverFrage, type Reisefrage } from "./verbindung/frage.ts";
+  import { adresse, BEISPIEL, gestellt, leseFrage, pruefeFelder, serverFrage, type Reisefrage } from "./verbindung/frage.ts";
   import { anfang, holeReisezeiten, schreite, tageStand, type Rechenstand } from "./verbindung/rechnung.ts";
   import { grundlage } from "./verbindung/saetze.ts";
   import { kopf, TAGE_WORT, wenigeTage, type Reisekopf } from "./verbindung/rangliste.ts";
@@ -46,6 +47,8 @@
     const eigen: Reisefrage = JSON.parse(schluessel);
     const f = gestellt(eigen) ? eigen : BEISPIEL;
     versuch;
+    // Start und Ziel sind gleich: das Feld sagt es, zu rechnen gibt es nichts
+    if (gestellt(eigen) && pruefeFelder(eigen.von, eigen.nach).nach) { lauf = { zustand: "leer" }; angekommen = true; return; }
     // Eine neue Frage bricht die alte ab; auf dem Server rechnet sie weiter und landet im Zwischenspeicher
     const steuerung = new AbortController();
     let stand = anfang();
@@ -137,6 +140,7 @@
     {:else if lauf.zustand === "fertig"}
       {@const d = lauf}
       <div class="kopfsatz">
+        {#if !beispiel && d.antwort.von?.name && d.antwort.nach?.name}<Reiseorte von={d.antwort.von} nach={d.antwort.nach} />{/if}
         <h2>{#each d.satz.teile as [text, stufe]}{#if stufe}<span class={stufe}>{text}</span>{:else}{text}{/if}{/each}</h2>
         {#if d.satz.warum}<p class="warum">{d.satz.warum}</p>{/if}
         {#if d.wenige && d.satz.art !== "keine"}<Hinweis art="vorsicht">{d.wenige}</Hinweis>{/if}
@@ -157,7 +161,7 @@
         <SoGerechnet>
           <p>{grundlage(d.antwort)}</p>
           <p>oepnv.net fährt jede Abfahrt in der gewählten Zeit an jedem dieser Tage nach, mit den tatsächlichen Zeiten aller Züge und Umstiege. Pünktlich heißt: höchstens 5 Minuten später am Ziel als im Fahrplan.</p>
-          <p>Oben stehen die Abfahrten, die am häufigsten pünktlich waren; bei Gleichstand die, die meist weniger zu spät kam, dann die, deren schlechtester Tag besser war. Wer an einem Tag den Anschluss verpasste, steht hinter allen anderen. Der Ring ist die Ankunft laut Plan, der Punkt die übliche, der Strich reicht bis zur spätesten. Die Farben der Tage sind die der Abfahrtstafel: grün pünktlich, gelb bis 9 Minuten später, rot ab 10 Minuten.</p>
+          <p>Oben stehen die Abfahrten, die am häufigsten pünktlich waren; eine, die an fünf von fünf Tagen pünktlich war, steht vor einer mit drei von drei. Bei Gleichstand steht vorn, wer meist weniger zu spät kam, dann, wer am schlechtesten Tag weniger zu spät kam. Wer an einem Tag den Anschluss verpasste, steht hinter allen anderen. Der Ring ist die Ankunft laut Plan, der Punkt die übliche, der Strich reicht bis zur spätesten. Die Farben der Tage sind die der Abfahrtstafel: grün pünktlich, gelb bis 9 Minuten später, rot ab 10 Minuten.</p>
         </SoGerechnet>
       {/if}
     {/if}

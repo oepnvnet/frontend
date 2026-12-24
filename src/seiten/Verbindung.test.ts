@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/svelte";
 import Verbindung from "./Verbindung.svelte";
@@ -26,7 +27,7 @@ it("rechnet ohne eigene Frage das Beispiel und sagt, dass es eins ist", async ()
 });
 
 it("zeigt die Tage als Halte der Strecke und danach die Antwort", async () => {
-  const ergebnis = { von: "Köln Hbf", nach: "Koblenz Hbf", tagesart: "werktag", tage: ["2026-12-14", "2026-12-15"], hinweise: [], abfahrten: [
+  const ergebnis = { von: { eingabe: "Köln Hbf", name: "Köln Hbf" }, nach: { eingabe: "Koblenz Hbf", name: "Koblenz Hauptbahnhof" }, tagesart: "werktag", tage: ["2026-12-14", "2026-12-15"], hinweise: [], abfahrten: [
     { ab: "06:30", fahrten: [{ tag: "2026-12-14", zug_ab: "06:32", linie: "RE5", soll_min: 70, ist_min: 70 }, { tag: "2026-12-15", zug_ab: "06:32", linie: "RE5", soll_min: 70, ist_min: 72 }] },
   ] };
   let gib: ((antwort: Response) => void) | undefined;
@@ -45,4 +46,16 @@ it("zeigt die Tage als Halte der Strecke und danach die Antwort", async () => {
   // Die Antwort kommt, sobald die Scheibe am letzten Halt ist
   await vi.waitFor(() => expect(container.querySelector<HTMLElement>(".antwort h2")).not.toBeNull(), { timeout: 4500 });
   expect(container.querySelector<HTMLElement>('[role="progressbar"]')).toBeNull();
+  // Von wo nach wo gerechnet wurde, steht dabei
+  expect(container.querySelector(".orte")!.textContent.trim()).toBe("Köln Hbf → Koblenz Hauptbahnhof");
 }, 8000);
+
+it("rechnet nicht, wenn in der Adresse Start und Ziel gleich sind, und sagt es am Feld", async () => {
+  const fetch = vi.fn(() => new Promise(() => {}));
+  vi.stubGlobal("fetch", fetch);
+  geh("/verbindung?von=K%C3%B6ln+Hbf&nach=K%C3%B6ln+Hbf");
+  const { container } = render(Verbindung);
+  expect(await screen.findByText("Start und Ziel sind gleich. Wähl ein anderes Ziel.")).toBeTruthy();
+  expect(container.querySelector('[role="progressbar"]')).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});
