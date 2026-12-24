@@ -93,6 +93,9 @@ export function pfad(seite: Weg["seite"], ...rest: (string | Angaben)[]): string
 /** Ein Wert der Frage als Liste, gleich ob er einmal oder mehrmals in der Adresse steht. */
 export const liste = (w: string | string[] | null | undefined): string[] => (leer(w) ? [] : Array.isArray(w) ? w : [w!]);
 
+/** Ein Wert der Frage als Text: der erste, wenn der Parameter mehrmals in der Adresse steht. */
+export const einer = (w: Frage[string]): string | undefined => (Array.isArray(w) ? w[0] : w);
+
 const ort = typeof location === "undefined" ? "/" : location.pathname + location.search;
 
 /** Der aktuelle Stand: { seite, teile, frage }. In Bausteinen lesbar, ändert sich mit `geh`. */

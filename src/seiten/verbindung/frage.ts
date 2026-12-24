@@ -2,7 +2,7 @@
 // Vorgaben (werktags, 6 bis 9 Uhr) stehen nicht darin. GET /reise/zeiten nennt die Stunden von_h und bis_h.
 
 import type { Tagesart } from "../../lib/antworten.ts";
-import type { Frage } from "../../lib/weg.svelte.ts";
+import { einer, type Frage } from "../../lib/weg.svelte.ts";
 
 /** Eine Frage der Reiseseite; vonH und bisH: Stunden der Abfahrt. */
 export interface Reisefrage { von: string; nach: string; tage: Tagesart; vonH: number; bisH: number }
@@ -17,14 +17,14 @@ export const TAGESARTEN: { wert: Tagesart; name: string }[] = [
 
 const VORGABE = { tage: "werktag", vonH: 6, bisH: 9 } as const;
 
-const stunde = (s: Frage[string]) => (/^\d{1,2}$/.test((s ?? "") as string) ? Number(s) : null);
+const stunde = (s: string | undefined) => (/^\d{1,2}$/.test(s ?? "") ? Number(s) : null);
 
 /** Liest die Frage aus der Adresse: { von, nach, tage, vonH, bisH }. Fehlendes oder Unsinniges ersetzt die Vorgabe. */
 export function leseFrage(q: Frage = {}): Reisefrage {
-  const tage = TAGESARTEN.some((t) => t.wert === q.tage) ? q.tage as Tagesart : VORGABE.tage;
-  let vonH = stunde(q.ab), bisH = stunde(q.bis);
+  const tage = TAGESARTEN.find((t) => t.wert === einer(q.tage))?.wert ?? VORGABE.tage;
+  let vonH = stunde(einer(q.ab)), bisH = stunde(einer(q.bis));
   if (vonH == null || bisH == null || vonH > 23 || bisH > 24 || vonH >= bisH) ({ vonH, bisH } = VORGABE);
-  return { von: ((q.von ?? "") as string).trim(), nach: ((q.nach ?? "") as string).trim(), tage, vonH, bisH };
+  return { von: (einer(q.von) ?? "").trim(), nach: (einer(q.nach) ?? "").trim(), tage, vonH, bisH };
 }
 
 /** Die Strecke, deren Antwort die Seite zeigt, bevor jemand fragt: werktags von 6 bis 9 Uhr. */

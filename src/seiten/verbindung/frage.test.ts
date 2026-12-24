@@ -25,3 +25,7 @@ describe("frage", () => {
     expect(pruefeFelder("Köln Hbf", "Bonn Hbf")).toEqual({ von: "", nach: "" });
   });
 });
+
+it("nimmt den ersten Wert, wenn ein Parameter zweimal in der Adresse steht", () => {
+  expect(leseFrage({ von: ["Köln Hbf", "Bonn Hbf"], nach: "Koblenz Hbf", tage: ["samstag", "alle"] })).toMatchObject({ von: "Köln Hbf", nach: "Koblenz Hbf", tage: "samstag" });
+});

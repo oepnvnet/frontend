@@ -3,7 +3,7 @@
 // (ohne: alle); fahrzeug: das gewählte. Ohne mitte und zoom zeigt die Karte ganz Deutschland.
 
 import type { Fahrzeugklasse } from "@oepnvnet/style";
-import type { Frage } from "../../lib/weg.svelte.ts";
+import { einer, type Frage } from "../../lib/weg.svelte.ts";
 
 export type Verkehr = "alle" | "zug" | "sbahn" | "stadtbahn" | "bus";
 /** Ein Punkt als [Länge, Breite] in Grad. */
@@ -25,7 +25,6 @@ export interface Kartenansicht { mitte: Punkt | null; zoom: number | null; verke
 
 /** Liest die Frage der Adresse: { mitte: [lon, lat] | null, zoom | null, verkehr, fahrzeug | null }. */
 export function ansichtAus(frage: Frage = {}): Kartenansicht {
-  const einer = (w: Frage[string]) => (Array.isArray(w) ? w[0] : w);
   const [lat, lon] = String(einer(frage.mitte) ?? "").split(",").map(zahl);
   const gueltig = lat != null && lon != null && Math.abs(lat) <= 85 && Math.abs(lon) <= 180;
   const zoom = zahl(einer(frage.zoom));
