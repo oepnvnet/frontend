@@ -4,14 +4,14 @@
   import { ladend } from "./ladend.svelte.ts";
 
   interface Props {
-    frage: () => T | Promise<T>;
+    frage: (signal: AbortSignal) => T | Promise<T>;
     zeilen?: number;
     children?: Snippet<[T]>;
   }
 
   /**
    * Zeigt Daten, sobald sie da sind. `frage`: eine Funktion, die ein Versprechen liefert; liest sie Zustand,
-   * lädt der Baustein bei jeder Änderung neu. Solange es lädt, bleibt das Bisherige stehen, und dauert es länger, läuft
+   * lädt der Baustein bei jeder Änderung neu. `signal` bricht ab, wenn die Antwort niemand mehr braucht. Solange es lädt, bleibt das Bisherige stehen, und dauert es länger, läuft
    * oben auf der Seite die Ladelinie (ladend.neu); deshalb gehört alles, was der Inhalt sagt, in die Antwort. Ein Gerüst kommt
    * erst, wenn es länger als 300 ms dauert und noch nichts da ist. `zeilen`: Höhe des Gerüsts.
    * Inhalt: {#snippet children(daten)}. Ein Fehler steht als Satz mit „Noch einmal versuchen“.
@@ -44,18 +44,19 @@
   $effect(() => {
     versuch;
     let aktuell = true;
+    const steuerung = new AbortController();
     // untrack: dass Daten ankommen, darf dieses Laden nicht noch einmal auslösen
     if (untrack(() => daten) === undefined) warte(true);
     const uhr = setTimeout(() => { if (aktuell) langsam = true; }, 300);
     fehler = null;
     // frage läuft hier im Effekt, damit der Zustand, den sie liest, ein neues Laden auslöst
     let antwort: Promise<T>;
-    try { antwort = Promise.resolve(frage()); } catch (e) { antwort = Promise.reject(e); }
+    try { antwort = Promise.resolve(frage(steuerung.signal)); } catch (e) { antwort = Promise.reject(e); }
     antwort.then(
       (d) => { if (aktuell) { daten = d; langsam = false; warte(false); } },
       (e) => { if (aktuell && e.name !== "AbortError") { fehler = e; daten = undefined; langsam = false; warte(false); } },
     ).finally(() => clearTimeout(uhr));
-    return () => { aktuell = false; clearTimeout(uhr); };
+    return () => { aktuell = false; clearTimeout(uhr); steuerung.abort(); };
   });
 </script>
 

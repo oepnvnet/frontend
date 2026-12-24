@@ -52,12 +52,17 @@ const offen = new Map<string, Promise<unknown>>();
 
 /**
  * Wie `hole`, merkt sich aber die Antwort je Frage für diese Sitzung. Für Antworten, die sich am selben Tag
- * nicht ändern (ein abgeschlossener Tag, ein Verzeichnis). Ein Fehler wird nicht gemerkt.
+ * nicht ändern (ein abgeschlossener Tag, ein Verzeichnis). Ein Fehler wird nicht gemerkt, eine abgebrochene Frage auch nicht.
  */
-export function holeEinmal<A extends Adresse>(adresse: A, frage?: object): Promise<AntwortAuf<A>> {
+export function holeEinmal<A extends Adresse>(adresse: A, frage?: object, { signal }: Holoptionen = {}): Promise<AntwortAuf<A>> {
   const schluessel = adresse + "\n" + (frage === undefined ? "" : JSON.stringify(frage));
   if (!offen.has(schluessel)) {
-    offen.set(schluessel, hole(adresse, frage).catch((e) => { offen.delete(schluessel); throw e; }));
+    const antwort: Promise<unknown> = hole(adresse, frage, { signal });
+    offen.set(schluessel, antwort);
+    // Sofort vergessen, nicht erst mit dem Fehler: wer gleich noch einmal fragt, bekäme sonst die abgebrochene Antwort
+    const weg = () => { if (offen.get(schluessel) === antwort) offen.delete(schluessel); };
+    signal?.addEventListener("abort", weg);
+    antwort.then(() => signal?.removeEventListener("abort", weg), weg);
   }
   return offen.get(schluessel) as Promise<AntwortAuf<A>>;
 }

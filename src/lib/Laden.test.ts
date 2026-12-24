@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/svelte";
 import { createRawSnippet, flushSync } from "svelte";
 import Laden from "./Laden.svelte";
+import { holeEinmal } from "./daten.ts";
 import { ladend } from "./ladend.svelte.ts";
 
 afterEach(cleanup);
@@ -53,4 +54,23 @@ it("meldet in ladend.neu, solange etwas Neues das Bisherige ersetzt und es dauer
   gib("neu");
   await new Promise((r) => setTimeout(r, 0));
   expect(ladend.neu).toBe(0);
+});
+
+it("bricht die Frage ab, wenn der Teil verschwindet; dieselbe Frage fragt danach neu", async () => {
+  const signale: AbortSignal[] = [];
+  vi.stubGlobal("fetch", (_: string, { signal }: { signal: AbortSignal }) => {
+    signale.push(signal);
+    return new Promise((_, nein) => signal.addEventListener("abort", () => nein(new DOMException("weg", "AbortError"))));
+  });
+  const teil = { frage: (signal: AbortSignal) => holeEinmal("/start/live", undefined, { signal }), children: createRawSnippet(() => ({ render: () => "<p></p>" })) };
+  const { unmount } = render(Laden, teil);
+  flushSync();
+  unmount();
+  expect(signale[0].aborted).toBe(true);
+  // Sofort danach, noch bevor der Abbruch durch ist
+  render(Laden, teil);
+  flushSync();
+  expect(signale).toHaveLength(2);
+  expect(signale[1].aborted).toBe(false);
+  vi.unstubAllGlobals();
 });
