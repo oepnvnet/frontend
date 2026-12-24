@@ -2,11 +2,15 @@
 // sobald sie da ist: Halte kommen in Zehntelsekunden, Züge brauchen Sekunden. Kopf, Auswahl und Ortssuche nehmen ihn.
 
 import { hole } from "./daten.ts";
+import { mitUmlauten } from "./ortssuche.ts";
 import type { Wert } from "./antworten.ts";
 import type { Suchgruppe, Sucheintrag } from "@oepnvnet/style";
 
-/** Eine Gruppe der Suche. dimension: die Art beim Server, name: die Überschrift, je: höchstens so viele Treffer. */
-export interface Suchart<E> { dimension: string; name: string; je: number; eintrag: (w: Wert, alle: Wert[]) => E }
+/**
+ * Eine Gruppe der Suche. dimension: die Art beim Server, name: die Überschrift, je: höchstens so viele Treffer. umlaute:
+ * „koeln“ findet auch „Köln“.
+ */
+export interface Suchart<E> { dimension: string; name: string; je: number; umlaute?: boolean; eintrag: (w: Wert, alle: Wert[]) => E }
 
 /** So lange wartet die Suche nach dem letzten Buchstaben, und so lange, bis sie sagt, was noch lädt (Millisekunden). */
 export const RUHE = 250, LAEDT_NACH = 500;
@@ -46,9 +50,13 @@ export function baueSuche<E extends Sucheintrag>({ arten, frage, melde }: Lauf<E
     };
     const geduld = setTimeout(() => { langsam = true; zeige(); }, LAEDT_NACH);
     steuerung.signal.addEventListener("abort", () => clearTimeout(geduld));
-    arten.forEach(({ dimension }, i) => {
-      hole("/editor/werte", { dimension, suche: text, frage: frage() }, { signal: steuerung.signal }).then(
-        (d) => { stand[i] = d.werte ?? []; },
+    arten.forEach(({ dimension, umlaute }, i) => {
+      const frag = (suche: string) => hole("/editor/werte", { dimension, suche, frage: frage() }, { signal: steuerung.signal }).then((d) => d.werte ?? []);
+      const anders = umlaute ? mitUmlauten(text) : text;
+      const treffer = anders === text ? frag(text)
+        : Promise.all([frag(anders), frag(text)]).then(([a, b]) => [...a, ...b.filter((w) => !a.some((x) => x.wert === w.wert))]);
+      treffer.then(
+        (werte) => { stand[i] = werte; },
         (e: Error) => { stand[i] = "fehlt"; satz ||= e.message; },
       ).then(() => { if (!stand.includes("laedt")) clearTimeout(geduld); zeige(); });
     });

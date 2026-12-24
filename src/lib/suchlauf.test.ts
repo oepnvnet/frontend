@@ -17,7 +17,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function baue() {
   const stand: { gruppen: Suchgruppe[]; hinweis: string; meldungen: number } = { gruppen: [], hinweis: "", meldungen: 0 };
-  const art = (dimension: string, name: string) => ({ dimension, name, je: 2, eintrag: (w: { wert: string }) => ({ name: w.wert }) });
+  const art = (dimension: string, name: string) => ({ dimension, name, je: 2, umlaute: dimension === "bahnhof", eintrag: (w: { wert: string }) => ({ name: w.wert }) });
   const suche = baueSuche({ arten: [art("bahnhof", "Halte"), art("zugnummer", "Züge")], frage: () => ({}), melde: (g, h) => { stand.gruppen = g; stand.hinweis = h; stand.meldungen++; } });
   const kurz = () => stand.gruppen.map((g) => `${g.name}: ${g.eintraege.map((e) => e.name).join(",")}${g.hinweis ?? ""}`);
   return { stand, suche, kurz };
@@ -59,4 +59,15 @@ it("nennt den Grund einmal, wenn gar nichts lädt", async () => {
   for (const k of ["bahnhof köln", "zugnummer köln"]) offen[k].gib(503, { fehler: "Gerade fragen sehr viele." });
   await vi.advanceTimersByTimeAsync(0);
   expect(stand).toMatchObject({ gruppen: [], hinweis: "Gerade fragen sehr viele." });
+});
+
+it("sucht Halte ohne Umlaute getippt auch mit Umlauten, jeden Treffer einmal", async () => {
+  const { suche, kurz } = baue();
+  suche("koeln");
+  await vi.advanceTimersByTimeAsync(RUHE);
+  expect(Object.keys(offen).sort()).toEqual(["bahnhof koeln", "bahnhof köln", "zugnummer koeln"]);
+  offen["bahnhof koeln"].gib(200, { werte: [{ wert: "Köln Koelnmesse" }, { wert: "Köln Hbf" }] });
+  offen["bahnhof köln"].gib(200, { werte: [{ wert: "Köln Hbf" }] });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(kurz()).toEqual(["Halte: Köln Hbf,Köln Koelnmesse"]);
 });

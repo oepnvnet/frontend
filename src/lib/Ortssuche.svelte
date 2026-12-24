@@ -20,7 +20,7 @@
   let gruppen = $state<Suchgruppe<Treffer>[]>([]);
   let hinweis = $state("");
   const suche = baueSuche<Treffer>({
-    arten: [{ dimension: "bahnhof", name: "Halte", je: 8, eintrag: (w, alle) => ({ wert: w.wert, name: w.wert, zusatz: ortZusatz(w, alle) }) }],
+    arten: [{ dimension: "bahnhof", name: "Halte", je: 8, umlaute: true, eintrag: (w, alle) => ({ wert: w.wert, name: w.wert, zusatz: ortZusatz(w, alle) }) }],
     frage: () => ({ von: tag(-1), bis: tag(-1) }),
     melde: (g, h) => { gruppen = g; hinweis = h; },
   });

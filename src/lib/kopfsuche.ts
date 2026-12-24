@@ -5,7 +5,7 @@ import { zugGesagt } from "./zuege.ts";
 import type { Suchart } from "./suchlauf.ts";
 
 const art = (dimension: string, name: string): Suchart<{ wert: string; name: string }> => ({
-  dimension, name, je: 4, eintrag: (w) => ({ wert: `${dimension}\n${w.wert}`, name: dimension === "zugnummer" ? zugGesagt(w.wert) : w.wert }),
+  dimension, name, je: 4, umlaute: dimension === "bahnhof" || dimension === "gemeinde", eintrag: (w) => ({ wert: `${dimension}\n${w.wert}`, name: dimension === "zugnummer" ? zugGesagt(w.wert) : w.wert }),
 });
 
 /** Die Gruppen der Suche; der Wert eines Eintrags trägt seine Art: "bahnhof\nKöln Hbf". */

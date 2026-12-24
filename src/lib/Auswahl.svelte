@@ -37,7 +37,7 @@
 
   // Eine Suche für alles, was man wählen kann; die Art ergibt sich aus der Gruppe des Treffers
   interface Treffer { wert: string; name: string }
-  const art = (dimension: string, name: string): Suchart<Treffer> => ({ dimension, name, je: 5, eintrag: (w) => ({ wert: `${dimension}\n${w.wert}`, name: w.wert }) });
+  const art = (dimension: string, name: string): Suchart<Treffer> => ({ dimension, name, je: 5, umlaute: dimension !== "linie", eintrag: (w) => ({ wert: `${dimension}\n${w.wert}`, name: w.wert }) });
   let text = $state("");
   let gruppen = $state<Suchgruppe<Treffer>[]>([]);
   let hinweis = $state("");
