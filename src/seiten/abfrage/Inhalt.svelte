@@ -138,7 +138,8 @@
     {#snippet children(fragen)}
       <ul>
         {#each fragen as f (f.titel)}
-          <li><a href={f.href}><b>{f.titel}</b><span>{f.beispiel}</span></a></li>
+          <!-- Die Antwort steht ganz oben -->
+          <li><a href={f.href} onclick={() => scrollTo(0, 0)}><b>{f.titel}</b><span>{f.beispiel}</span></a></li>
         {/each}
       </ul>
     {/snippet}
