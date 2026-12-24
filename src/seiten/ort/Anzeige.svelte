@@ -1,18 +1,25 @@
-<script>
+<script lang="ts">
   import { Rundknopf } from "@oepnvnet/style";
-  import { hole } from "../../lib/daten.js";
-  import { anzeigeAdresse, anzeigeZeilen, naechsteZeit, TAKT, uhrzeit, ZEILEN } from "./anzeige.js";
-  import { tafelAdresse } from "./tafel.js";
+  import { hole } from "../../lib/daten.ts";
+  import { anzeigeAdresse, anzeigeZeilen, naechsteZeit, TAKT, uhrzeit, ZEILEN, type Anzeigezeile } from "./anzeige.ts";
+  import { tafelAdresse, type Tafelwahl, type Verkehrswahl } from "./tafel.ts";
+
+  interface Props {
+    ort: string;
+    art: Tafelwahl["art"];
+    verkehr: Verkehrswahl;
+    onzu?: () => void;
+  }
 
   /**
    * Die Tafel im Vollbild, groß wie am Bahnsteig: die nächsten Abfahrten oder Ankünfte ab jetzt, jede halbe Minute frisch.
    * ort, art ("ab", "an"), verkehr wie auf der Ortsseite. onzu(): die Anzeige ist zu (Knopf, Esc oder Ende des Vollbilds).
    * Wo der Browser kein Vollbild kann, liegt sie über der ganzen Seite. Der Bildschirm bleibt an, solange sie offen ist.
    */
-  let { ort, art, verkehr, onzu } = $props();
+  let { ort, art, verkehr, onzu }: Props = $props();
 
-  let flaeche = $state();
-  let zeilen = $state(null);
+  let flaeche = $state<HTMLElement>();
+  let zeilen = $state<Anzeigezeile[] | null>(null);
   let fehler = $state("");
   let uhr = $state(uhrzeit());
 
@@ -27,7 +34,7 @@
       fehler = "";
     } catch (e) {
       // Die letzten Zeilen bleiben stehen; der Satz sagt, dass sie nicht frisch sind
-      fehler = e.message;
+      fehler = (e as Error).message;
     }
   }
 
@@ -39,7 +46,7 @@
   });
 
   $effect(() => {
-    let sperre = null, offen = true;
+    let sperre: WakeLockSentinel | null = null, offen = true;
     const voll = flaeche?.requestFullscreen?.();
     voll?.catch?.(() => {});
     const wechsel = () => { if (!document.fullscreenElement) onzu?.(); };
@@ -53,7 +60,7 @@
     };
   });
 
-  function taste(e) {
+  function taste(e: KeyboardEvent) {
     if (e.key === "Escape") onzu?.();
   }
 </script>

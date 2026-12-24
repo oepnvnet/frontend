@@ -1,10 +1,10 @@
-<script>
+<script lang="ts">
   import { Kopf } from "@oepnvnet/style";
-  import { hole, holeEinmal } from "./daten.js";
-  import { ARTEN, gruppenAus, ziel } from "./kopfsuche.js";
+  import { hole, holeEinmal } from "./daten.ts";
+  import { ARTEN, gruppenAus, ziel } from "./kopfsuche.ts";
   import Teilen from "./Teilen.svelte";
-  import { geh, weg } from "./weg.svelte.js";
-  import { tag } from "./zeit.js";
+  import { geh, weg } from "./weg.svelte.ts";
+  import { tag } from "./zeit.ts";
 
   /**
    * Der Kopf jeder Seite aus @oepnvnet/style: die Seiten, „Mehr“ mit den Ansichten für Fachleute, die
@@ -29,11 +29,11 @@
   // Ein Ort gehört zum Überblick
   const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
 
-  let gruppen = $state([]);
+  let gruppen = $state<ReturnType<typeof gruppenAus>>([]);
   let hinweis = $state("");
-  let uhr, lauf = 0;
+  let uhr: ReturnType<typeof setTimeout>, lauf = 0;
 
-  function suche(text) {
+  function suche(text: string) {
     clearTimeout(uhr);
     const meiner = ++lauf;
     hinweis = "";

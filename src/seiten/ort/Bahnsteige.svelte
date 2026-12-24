@@ -1,14 +1,19 @@
-<script>
+<script lang="ts">
   import { Symbol } from "@oepnvnet/style";
+  import type { Bahnsteigzeile, Zustand } from "./zugang.ts";
+
+  interface Props {
+    zeilen: Bahnsteigzeile[];
+  }
 
   /**
    * Je Bahnsteig eine Zeile: das Gleis, ein Kreis für den Aufzug und einer für die Rolltreppe in der Farbe
-   * ihres Zustands, darüber in Worten, was ausfiel. zeilen: aus bahnsteige() in zugang.js.
+   * ihres Zustands, darüber in Worten, was ausfiel. zeilen: aus bahnsteige() in zugang.ts.
    */
-  let { zeilen } = $props();
+  let { zeilen }: Props = $props();
 
   const WORT = { gut: "lief durchgehend", zaeh: "zeitweise außer Betrieb", schlecht: "den ganzen Tag außer Betrieb", unbekannt: "Zustand unbekannt" };
-  const titel = (typ, z) => (z ? `${typ}: ${z.text || WORT[z.stufe]}` : "");
+  const titel = (typ: string, z: Zustand | null) => (z ? `${typ}: ${z.text || WORT[z.stufe]}` : "");
 </script>
 
 <div class="steige" role="list">

@@ -1,10 +1,10 @@
-<script>
+<script lang="ts">
   import { Balkenliste, Knopf, Leer, Liste, Tagesverlauf, Verlauf, ZehnPunkte, Zurueck } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
-  import { holeEinmal } from "../lib/daten.js";
-  import { weg } from "../lib/weg.svelte.js";
-  import { linieAuswerten, linienfrage, linienName, richtungen, zeitraum } from "./linie/linie.js";
+  import { holeEinmal } from "../lib/daten.ts";
+  import { weg } from "../lib/weg.svelte.ts";
+  import { linieAuswerten, linienfrage, linienName, richtungen, zeitraum } from "./linie/linie.ts";
 
   /**
    * Eine Linie über die letzten vier Wochen: wie pünktlich, Tag für Tag, und wo auf ihrer Strecke sie Verspätung

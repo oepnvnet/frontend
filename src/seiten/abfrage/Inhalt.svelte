@@ -1,25 +1,30 @@
-<script>
+<script lang="ts">
   import { Balkenliste, Hinweis, Knopf, Kreuztabelle, Tagesverlauf, Verlauf } from "@oepnvnet/style";
   import Auswahl from "../../lib/Auswahl.svelte";
   import Laden from "../../lib/Laden.svelte";
   import SoGerechnet from "../../lib/SoGerechnet.svelte";
-  import { wasWort } from "./abfrage.js";
-  import { leseAuswahl, serverAuswahl } from "../../lib/auswahl.js";
-  import { hole, holeEinmal } from "../../lib/daten.js";
-  import { weg } from "../../lib/weg.svelte.js";
-  import { fenster } from "../../lib/zeit.js";
-  import { dimLabel } from "../erkunden/erkunden.js";
+  import { wasWort } from "./abfrage.ts";
+  import { leseAuswahl, serverAuswahl } from "../../lib/auswahl.ts";
+  import { hole, holeEinmal } from "../../lib/daten.ts";
+  import { weg } from "../../lib/weg.svelte.ts";
+  import { fenster } from "../../lib/zeit.ts";
+  import { dimLabel } from "../erkunden/erkunden.ts";
   import {
     abfrage, alsCsv, beispiele, beispielFragen, beispielQuelleICE, beispielQuelleRE, besteLinien, besteSatz, bildJe, csvName,
     gezeichnet, kopfAbfrage, linienFrage, pivotFrage,
-  } from "./abfrage.js";
+  } from "./abfrage.ts";
+  import type { Abfrageantwort, Verzeichnis } from "../../lib/antworten.ts";
+
+  interface Props {
+    vz: Verzeichnis;
+  }
 
   /**
    * Abfrage mit geladenem Verzeichnis (vz). Zuerst die Antwort als Satz und als Bild; ohne Eingabe der Tag in
    * Deutschland Stunde für Stunde und die pünktlichsten und unpünktlichsten Linien. Darunter Fragen zum Ausprobieren,
    * jede mit einem Beispiel aus den Daten. Methode, CSV und SQL liegen hinter „So wurde gerechnet“.
    */
-  let { vz } = $props();
+  let { vz }: Props = $props();
 
   let sqlOffen = $state(false);
   const auswahl = $derived(leseAuswahl(weg.frage, { dimensionen: vz.dimensionen.map((d) => d.schluessel), kennzahlen: vz.kennzahlen.map((k) => k.schluessel) }));
@@ -29,7 +34,7 @@
   // Eine Frage je Auswahl; Antwort oben und Rest unten bekommen dieselbe Antwort
   const frage = $derived.by(() => {
     const a = auswahl, nurTag = schlicht;
-    let antwort;
+    let antwort: Promise<{ d: Abfrageantwort; mitFenster: boolean; linien: ReturnType<typeof besteLinien> | null }> | undefined;
     return () => (antwort ??= (async () => {
       const mitFenster = !a.von && (await fenster({}, holeEinmal));
       const basis = serverAuswahl(a, mitFenster);
@@ -48,7 +53,7 @@
     return beispielFragen(beispiele(ice, re));
   };
 
-  function speichere(text, name) {
+  function speichere(text: string, name: string) {
     const l = document.createElement("a");
     l.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
     l.download = name;
@@ -69,7 +74,7 @@
       const text = await hole("/erkunden/pivot", f);
       speichere("﻿" + text, `oepnv-net-zahlen-${f.dimensionen.join("-")}-${a.von || "heute"}${a.bis && a.bis !== a.von ? "-" + a.bis : ""}.csv`);
     } catch (e) {
-      pivotFehler = e.message;
+      pivotFehler = (e as Error).message;
     } finally {
       pivotLaedt = false;
     }

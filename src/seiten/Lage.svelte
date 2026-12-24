@@ -1,27 +1,28 @@
-<script>
+<script lang="ts">
   import { Balkenliste, Knopf, Regler, Verlauf, Wahl } from "@oepnvnet/style";
   import Auswerten from "../lib/Auswerten.svelte";
   import Laden from "../lib/Laden.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
-  import { hole, holeEinmal } from "../lib/daten.js";
-  import { setze, weg } from "../lib/weg.svelte.js";
-  import { gewaehlterTag, tag as tagVon, tagImSatz } from "../lib/zeit.js";
-  import { entstehungZeilen, lageAdresse, lageSatz, minuteAus, stundenDesTags, tagFrage, ursachenZeilen, uhrzeit, zusammen } from "./lage/lage.js";
+  import { hole, holeEinmal } from "../lib/daten.ts";
+  import { setze, weg } from "../lib/weg.svelte.ts";
+  import { gewaehlterTag, tag as tagVon, tagImSatz } from "../lib/zeit.ts";
+  import { entstehungZeilen, lageAdresse, lageSatz, minuteAus, stundenDesTags, tagFrage, ursachenZeilen, uhrzeit, zusammen } from "./lage/lage.ts";
+  import type { Kartenkonfig } from "../lib/antworten.ts";
 
   /**
    * Lage: wie es zu einer Uhrzeit bei Zügen und S-Bahnen aussah. Zuerst der Satz zum Zeitpunkt, darunter der Tag
    * Stunde für Stunde (ein Klick auf eine Stunde wählt sie), warum es hakte und wo Verspätung dazukam.
    * Tag und Uhrzeit stehen in der Adresse; der Regler schreibt die Uhrzeit erst beim Loslassen hinein.
    */
-  const WISSEN = [{ wert: "ist", name: "Tatsächlich" }, { wert: "stand", name: "Angezeigt" }];
+  const WISSEN: { wert: "ist" | "stand"; name: string }[] = [{ wert: "ist", name: "Tatsächlich" }, { wert: "stand", name: "Angezeigt" }];
 
   const tag = $derived(gewaehlterTag(weg.frage));
   const heute = $derived(tag === tagVon(0));
   const wissen = $derived(weg.frage.wissen === "stand" ? "stand" : "ist");
   const minute = $derived(minuteAus(weg.frage.zeit, tag));
   // Während des Ziehens zeigt der Regler seine Zeit, gefragt wird erst beim Loslassen
-  let gezogen = $state(null);
+  let gezogen = $state<number | null>(null);
   const angezeigt = $derived(gezogen ?? minute);
 
   $effect(() => { document.title = "Lage zu jeder Uhrzeit | oepnv.net"; });
@@ -29,7 +30,7 @@
   const frageLage = $derived.by(() => {
     const t = tag, m = minute, w = wissen, lies = heute ? hole : holeEinmal;
     return async () => {
-      const [konfig, d] = await Promise.all([holeEinmal("/karte/konfig").catch(() => ({})), lies(lageAdresse(t, m, w))]);
+      const [konfig, d] = await Promise.all([holeEinmal("/karte/konfig").catch((): Partial<Kartenkonfig> => ({})), lies(lageAdresse(t, m, w))]);
       return { m, satz: lageSatz(zusammen(d), m, konfig.fenster_min ?? 30) };
     };
   });
@@ -45,7 +46,7 @@
     };
   });
 
-  function lass(e) {
+  function lass(e: Event & { currentTarget: HTMLInputElement }) {
     gezogen = null;
     setze({ zeit: uhrzeit(Number(e.currentTarget.value)) });
   }

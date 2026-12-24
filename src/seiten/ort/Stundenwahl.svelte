@@ -1,12 +1,19 @@
-<script>
+<script lang="ts">
   import { Tagesverlauf } from "@oepnvnet/style";
+  import type { Stunde } from "./kopf.ts";
+
+  interface Props {
+    werte: Stunde[];
+    gewaehlt: number;
+    onwahl: (stelle: number) => void;
+  }
 
   /**
    * Der Tagesverlauf des Orts, dessen Säulen drei Stunden für die Tafel wählen.
-   * werte: 24 Stunden aus stunden() in kopf.js. gewaehlt: die Stelle der ersten der drei. onwahl(stelle).
+   * werte: 24 Stunden aus stunden() in kopf.ts. gewaehlt: die Stelle der ersten der drei. onwahl(stelle).
    * Stunden ohne Halte mit Echtzeit gibt er als leer weiter. ab: die Stunde der ersten Säule.
    */
-  let { werte, gewaehlt, onwahl } = $props();
+  let { werte, gewaehlt, onwahl }: Props = $props();
 
   const saeulen = $derived(werte.map((w) => (w.leer ? null : { anteil: w.anteil, last: w.last })));
 </script>

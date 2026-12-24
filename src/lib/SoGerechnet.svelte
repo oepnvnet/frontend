@@ -1,11 +1,17 @@
-<script>
+<script lang="ts">
   import { Symbol } from "@oepnvnet/style";
+  import type { Snippet } from "svelte";
+
+  interface Props {
+    children?: Snippet;
+    titel?: string;
+  }
 
   /**
    * „So wurde gerechnet“ am Ende einer Seite: zu, bis jemand es öffnet. Darin stehen Methode, Grundlage und
    * Werkzeuge (CSV, SQL), damit die Seite selbst nur sagt, was los ist. children: der Inhalt.
    */
-  let { children, titel = "So wurde gerechnet" } = $props();
+  let { children, titel = "So wurde gerechnet" }: Props = $props();
 </script>
 
 <details class="gerechnet">

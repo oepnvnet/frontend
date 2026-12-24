@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
   import Stoerung from "../lib/Stoerung.svelte";
 
   // Die Karte lädt erst, wenn jemand sie öffnet: Sie bringt MapLibre und den Grund der Karte mit.

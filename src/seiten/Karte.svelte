@@ -1,14 +1,18 @@
-<script>
+<script lang="ts">
   import { onMount, tick, untrack } from "svelte";
   import { Fahrzeuglegende, Knopf, Rundknopf, Suche, Wahl } from "@oepnvnet/style";
-  import { hole, holeEinmal } from "../lib/daten.js";
-  import { setze, weg } from "../lib/weg.svelte.js";
+  import { hole, holeEinmal } from "../lib/daten.ts";
+  import { setze, weg } from "../lib/weg.svelte.ts";
   import Fahrzeugtafel from "./karte/Fahrzeugtafel.svelte";
-  import { VERKEHR, ansichtAus, frageAus } from "./karte/adresse.js";
-  import { verlaufZuGrob } from "./karte/kacheln.js";
-  import { suchgruppen } from "./karte/suche.js";
-  import { name, verspaetungText } from "./karte/worte.js";
+  import { VERKEHR, ansichtAus, frageAus, type Verkehr } from "./karte/adresse.ts";
+  import { verlaufZuGrob } from "./karte/kacheln.ts";
+  import { suchgruppen, type Suchort, type Treffer } from "./karte/suche.ts";
+  import { name, verspaetungText } from "./karte/worte.ts";
   import orteAdresse from "./karte/orte.json?url";
+  import type { Fahrzeugdetail, Fahrzeugkopf, Kartenfahrzeug, Kartengrund } from "../lib/antworten.ts";
+  import type { Serverfehler } from "../lib/typen.ts";
+  import type { Kartenbild, Kartenstand, Melde } from "./karte/kartenbild.ts";
+  import type { Laderzustand } from "./karte/lader.ts";
 
   /**
    * Die Karte: jeder Bus und jede Bahn, die gerade fährt, auf ihrem Weg. Über der Karte Suche, Wahl der Fahrzeuge
@@ -17,23 +21,23 @@
 
   const start = ansichtAus(weg.frage);
   let verkehr = $state(start.verkehr);
-  let behaelter = $state();
-  let bild = $state.raw(null); // kartenbild.js, sobald geladen
-  let orte = null; // Orte für die Suche, erst beim ersten Suchen geladen
+  let behaelter = $state<HTMLElement>();
+  let bild = $state.raw<Kartenbild | null>(null); // kartenbild.ts, sobald geladen
+  let orte: Suchort[] | null = null; // Orte für die Suche, erst beim ersten Suchen geladen
 
-  let zustand = $state("laedt"); // laedt, bereit, rechnet, fehlt, fehler, start (MapLibre lädt)
+  let zustand = $state<Laderzustand | "kaputt">("laedt"); // laedt, bereit, rechnet, fehlt, fehler, start (MapLibre lädt)
   let satz = $state("");
-  let stand = $state(null); // { stand, fahrzeuge, gezaehlt, stufe }
+  let stand = $state<Kartenstand | null>(null);
   let grundFehlt = $state(false); // Straßen und Orte im Hintergrund laden nicht
-  let zeiger = $state(null); // Fahrzeug unter dem Mauszeiger
-  let schild = $state(); // das Element mit seinem Namen; kartenbild.js rückt es in jedem Bild an das Fahrzeug
-  let gewaehlt = $state(null); // { id, daten }
-  let detail = $state(null);
+  let zeiger = $state<{ daten: Kartenfahrzeug } | null>(null); // Fahrzeug unter dem Mauszeiger
+  let schild = $state<HTMLElement>(); // das Element mit seinem Namen; kartenbild.ts rückt es in jedem Bild an das Fahrzeug
+  let gewaehlt = $state<{ id: string; daten: Fahrzeugkopf } | null>(null);
+  let detail = $state<Fahrzeugdetail | null>(null);
   let detailFehler = $state("");
   let jetzt = $state(Date.now() / 1000);
 
   let suchtext = $state("");
-  let gruppen = $state([]);
+  let gruppen = $state<ReturnType<typeof suchgruppen>>([]);
   let hinweis = $state("");
 
   const weniger = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -45,13 +49,13 @@
     (async () => {
       try {
         const [modul, kacheln, konfig] = await Promise.all([
-          import("./karte/kartenbild.js"),
+          import("./karte/kartenbild.ts"),
           kartengrund(),
           holeEinmal("/karte/konfig").catch(() => null),
         ]);
         if (weg_) return;
         const stufen = konfig?.fahrzeuge?.stufen ?? null;
-        bild = modul.baueKarte(behaelter, {
+        bild = modul.baueKarte(behaelter!, {
           kacheln, ansicht: start, stufen, klassen, weniger: Boolean(weniger?.matches),
           hole: (adresse, { signal } = {}) => hole(adresse, undefined, { signal }),
           melde,
@@ -63,7 +67,7 @@
       } catch (e) {
         console.error(e);
         zustand = "kaputt";
-        satz = /WebGL/i.test(String(e?.message)) ? "Dein Browser kann die Karte nicht zeichnen (WebGL fehlt oder ist ausgeschaltet)." : "Die Karte lässt sich gerade nicht laden. Lade die Seite neu.";
+        satz = /WebGL/i.test(String((e as Error | null)?.message)) ? "Dein Browser kann die Karte nicht zeichnen (WebGL fehlt oder ist ausgeschaltet)." : "Die Karte lässt sich gerade nicht laden. Lade die Seite neu.";
       }
     })();
     const wechsel = () => bild?.weniger(Boolean(weniger?.matches));
@@ -72,21 +76,22 @@
   });
 
   /** Die Datei des Kartengrunds (stand.json nennt die aktuelle) als Adresse für MapLibre, oder null. */
-  async function kartengrund() {
+  async function kartengrund(): Promise<string | null> {
     try {
       const a = await fetch("/kartengrund/stand.json");
       if (!a.ok) return null;
-      const { datei } = await a.json();
+      const { datei }: Kartengrund = await a.json();
       return /^[\w.-]+\.pmtiles$/.test(datei) ? `pmtiles://${location.origin}/kartengrund/${datei}` : null;
     } catch {
       return null;
     }
   }
 
-  // Das Schild am Fahrzeug unter dem Zeiger: kartenbild.js stellt es in jedem Bild an seine Stelle
+  // Das Schild am Fahrzeug unter dem Zeiger: kartenbild.ts stellt es in jedem Bild an seine Stelle
   $effect(() => { bild?.schild(schild ?? null); });
 
-  function melde(art, wert) {
+  const melde: Melde = (...ereignis) => {
+    const [art, wert] = ereignis;
     if (art === "zustand") {
       if (zustand === "fehlt" && wert.zustand !== "bereit") return;
       zustand = wert.zustand; satz = wert.satz ?? "";
@@ -105,9 +110,9 @@
     }
     else if (art === "gewaehlt") { if (wert) waehle(wert); else schliesse(); }
     else if (art === "gewaehlt-neu" && wert && gewaehlt) gewaehlt = { id: gewaehlt.id, daten: wert };
-  }
+  };
 
-  function waehle(daten) {
+  function waehle(daten: Kartenfahrzeug) {
     if (gewaehlt?.id === daten.id) return;
     gewaehlt = { id: daten.id, daten };
     detail = null; detailFehler = "";
@@ -117,7 +122,7 @@
     ladeDetail(daten.id);
   }
 
-  async function waehleNachId(id, passen) {
+  async function waehleNachId(id: string, passen: boolean) {
     const d = await ladeDetail(id, true);
     if (!d) return;
     gewaehlt = { id, daten: d };
@@ -131,21 +136,21 @@
   }
 
   let detailLauf = 0;
-  let detailZoom = null; // Zoom, für den der Verlauf der gewählten Fahrt geholt ist
-  async function ladeDetail(id, erstes = false) {
+  let detailZoom: number | null = null; // Zoom, für den der Verlauf der gewählten Fahrt geholt ist
+  async function ladeDetail(id: string, erstes = false): Promise<Fahrzeugdetail | null> {
     const meiner = ++detailLauf;
     try {
       const zoom = Math.round(bild?.karte.getZoom() ?? 10);
       // schon beim Fragen merken: Jeder Schritt des Mausrads endet eine Bewegung, sonst fragte jeder noch einmal
       detailZoom = zoom;
-      const d = await hole(`/karte/fahrzeug?${new URLSearchParams({ id, zoom })}`);
+      const d = await hole(`/karte/fahrzeug?${new URLSearchParams({ id, zoom: String(zoom) })}`);
       if (meiner !== detailLauf || (!erstes && gewaehlt?.id !== id)) return null;
       detail = d; detailFehler = "";
       bild?.zeigeFahrt(d, Date.now() / 1000);
       return d;
     } catch (e) {
       if (meiner !== detailLauf) return null;
-      detailFehler = e.status === 404 ? "Diese Fahrt ist zu Ende oder fährt heute nicht." : e.message;
+      detailFehler = (e as Serverfehler).status === 404 ? "Diese Fahrt ist zu Ende oder fährt heute nicht." : (e as Serverfehler).message;
       if (erstes) setze({ fahrzeug: "" }, { ersetzen: true });
       return null;
     }
@@ -188,15 +193,15 @@
     });
   });
 
-  function waehleVerkehr(w) {
+  function waehleVerkehr(w: Verkehr) {
     verkehr = w;
-    bild?.klassen(VERKEHR.find((v) => v.wert === w).klassen);
+    bild?.klassen(VERKEHR.find((v) => v.wert === w)!.klassen);
     setze({ verkehr: w === "alle" ? "" : w }, { ersetzen: true });
   }
 
   // ---------- Suche ----------
-  let orteLaden = null;
-  function suche(text) {
+  let orteLaden: Promise<void> | null = null;
+  function suche(text: string) {
     if (!orte && text.trim().length >= 2) {
       // Die Orte kommen beim ersten Suchen; bis dahin findet die Suche Halte und Linien
       orteLaden ??= fetch(orteAdresse).then((a) => a.json()).then((d) => { orte = d.orte; if (suchtext.trim() === text.trim()) suche(text); }).catch(() => { orteLaden = null; });
@@ -204,14 +209,14 @@
     gruppen = suchgruppen(text, { orte: orte ?? [], halte: bild?.flotte.halte, fahrzeuge: bild?.flotte.fahrzeuge });
     hinweis = text.trim().length >= 2 && !gruppen.length ? `Nichts gefunden zu „${text.trim()}“. Halte und Linien findet die Suche im gezeigten Ausschnitt, Orte überall.` : "";
   }
-  function waehleTreffer(e) {
+  function waehleTreffer(e: Treffer) {
     const [art, wert] = String(e.wert).split("\n");
     if (art === "ort" || art === "halt") {
       const [lon, lat, zoom] = wert.split(",").map(Number);
       bild?.fliege({ center: [lon, lat], zoom });
     } else if (art === "fahrzeug") {
       const f = bild?.flotte.fahrzeuge.get(wert);
-      if (f) { waehle(f.daten); const l = bild.lageVon(wert); if (l) bild.fliege({ center: l, zoom: Math.max(bild.karte.getZoom(), 12) }); }
+      if (f) { waehle(f.daten); const l = bild!.lageVon(wert); if (l) bild!.fliege({ center: l, zoom: Math.max(bild!.karte.getZoom(), 12) }); }
     }
     suchtext = "";
     gruppen = [];
@@ -246,7 +251,7 @@
 
     {#if zeiger && !gewaehlt}
       <div class="zeiger" bind:this={schild}>
-        <b>{zeigerText}</b><span class={zeigerSpaet.stufe}>{zeigerSpaet.stufe === "ohne" ? "nach Fahrplan" : zeigerSpaet.text}</span>
+        <b>{zeigerText}</b><span class={zeigerSpaet!.stufe}>{zeigerSpaet!.stufe === "ohne" ? "nach Fahrplan" : zeigerSpaet!.text}</span>
       </div>
     {/if}
 

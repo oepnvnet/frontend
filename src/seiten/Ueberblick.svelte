@@ -1,19 +1,22 @@
-<script>
+<script lang="ts">
   import { Band, Deutschlandkarte, Knopf, Leer, Rangliste, Tagesverlauf, ZehnPunkte } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
-  import { hole, holeEinmal } from "../lib/daten.js";
-  import { geh, setze, weg } from "../lib/weg.svelte.js";
-  import { ausschnitt, fenster, gewaehlterTag, tag, tagGewaehlt, tagImSatz } from "../lib/zeit.js";
+  import { hole, holeEinmal } from "../lib/daten.ts";
+  import { geh, setze, weg } from "../lib/weg.svelte.ts";
+  import { ausschnitt, fenster, gewaehlterTag, tag, tagGewaehlt, tagImSatz } from "../lib/zeit.ts";
   import Linien from "./ueberblick/Linien.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
-  import { ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ } from "./ueberblick/auswertung.js";
-  import { satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.js";
+  import { ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ, type Tagesauswertung, type Vergleichsort } from "./ueberblick/auswertung.ts";
+  import { satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.ts";
 
   /**
    * Überblick über einen Tag in Deutschland: wie viele Halte pünktlich waren, woraus sich der Tag zusammensetzt,
    * wie er verlief und wie es in den großen Orten aussah. Der Tag steht in der Adresse.
    */
+
+  /** Was die Seite zum Tag dazu weiß. orte: die Orte oder warum sie fehlen; beginn: erster Tag der Aufzeichnung, nur ohne Daten. */
+  interface Umstaende { tag: string; heute: boolean; fenster: boolean; orte: Vergleichsort[] | { fehler: string }; beginn?: string | null }
 
   const gewaehlt = $derived(gewaehlterTag(weg.frage));
   // Zählt hoch, wenn die Orte nach einem Fehler neu geladen werden sollen
@@ -24,7 +27,7 @@
   const frage = $derived(frageFuer(gewaehlt, !tagGewaehlt(weg.frage), nochmal));
 
   // „Heute“ sind die letzten 24 Stunden, sobald der Server sie kennt; bis dahin der laufende Kalendertag
-  function frageFuer(t, heuteGewaehlt) {
+  function frageFuer(t: string, heuteGewaehlt: boolean, _versuch: number) {
     // Ein abgeschlossener Tag ändert sich nicht mehr und wird für die Sitzung gemerkt, der laufende nicht
     const heute = t === tag(0);
     const holen = heute ? hole : holeEinmal;
@@ -32,13 +35,13 @@
       const mitFenster = await fenster(heuteGewaehlt ? {} : { tag: t }, holeEinmal);
       const zeit = { ...ausschnitt(t, mitFenster), filter: [] };
       const dimensionen = mitFenster ? ["tag", "stunde"] : ["stunde"];
-      const pivot = (toleranz) => holen("/erkunden/pivot", { ...zeit, toleranz_min: toleranz, dimensionen });
+      const pivot = (toleranz: number) => holen("/erkunden/pivot", { ...zeit, toleranz_min: toleranz, dimensionen });
       const [p5, p15, orte] = await Promise.all([
         pivot(TOLERANZ),
         pivot(SPAET).catch(() => null), // ohne ihn zeigt das Band die Verspätungen in einem Teil
-        holen("/erkunden/orte", { ...zeit, toleranz_min: TOLERANZ }).then(orteAuswerten, (e) => ({ fehler: e.message })),
+        holen("/erkunden/orte", { ...zeit, toleranz_min: TOLERANZ }).then((o) => orteAuswerten(o), (e: Error) => ({ fehler: e.message })),
       ]);
-      const d = { tag: t, heute: heute && !mitFenster, fenster: mitFenster, ...tagAuswerten(p5, p15, { fortlaufend: mitFenster }), orte };
+      const d: Tagesauswertung & Umstaende = { tag: t, heute: heute && !mitFenster, fenster: mitFenster, ...tagAuswerten(p5, p15, { fortlaufend: mitFenster }), orte };
       if (d.leer && !heute) {
         const verzeichnis = await holeEinmal("/erkunden/verzeichnis").catch(() => null);
         d.beginn = verzeichnis?.datenstand?.von ?? null;
@@ -47,7 +50,7 @@
     };
   }
 
-  const zumOrt = (ort) => geh(ortAdresse(ort, weg.frage.tag));
+  const zumOrt = (ort: Pick<Vergleichsort, "name" | "roh">) => geh(ortAdresse(ort, weg.frage.tag));
 
   $effect(() => {
     document.title = tagGewaehlt(weg.frage)
@@ -78,7 +81,8 @@
         {@const satz = satzTag(d.anteil, d.fenster ? "In den letzten 24 Stunden" : tagImSatz(d.tag), { heute: d.heute })}
         {@const mittel = satzMittel(d.mittel)}
         {@const verlauf = satzVerlauf(d.verlauf, d.anteil, { heute: d.heute, fenster: d.fenster })}
-        {@const orte = d.orte.fehler ? [] : d.orte}
+        {@const orte = Array.isArray(d.orte) ? d.orte : []}
+        {@const ortefehler = Array.isArray(d.orte) ? "" : d.orte.fehler}
         <!-- Links Satz, Teile, Tagesverlauf und Rangliste untereinander, rechts oben die Karte; auf dem Telefon steht die
              Karte gleich unter dem Satz -->
         <div class="raster">
@@ -86,7 +90,7 @@
             <h1>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</h1>
             <ZehnPunkte von={satz.von} />
           </div>
-          {#if !d.orte.fehler && orte.length}
+          {#if !ortefehler && orte.length}
             <div class="karte"><Deutschlandkarte {orte} onwahl={zumOrt} /></div>
           {/if}
           <div class="teile lauf">
@@ -99,9 +103,9 @@
               <Tagesverlauf werte={d.verlauf} ab={d.fenster ? d.verlauf[0].stunde : 0} />
             </section>
           {/if}
-          {#if d.orte.fehler}
+          {#if ortefehler}
             <section class="orte-teil">
-              <Leer titel={d.orte.fehler} fehler>
+              <Leer titel={ortefehler} fehler>
                 {#snippet aktion()}<Knopf art="zweit" onclick={() => nochmal++}>Noch einmal versuchen</Knopf>{/snippet}
               </Leer>
             </section>

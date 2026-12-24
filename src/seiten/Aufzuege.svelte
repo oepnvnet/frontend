@@ -1,8 +1,8 @@
-<script>
+<script lang="ts">
   import { Balkenliste } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
-  import { hole } from "../lib/daten.js";
-  import { uebersicht } from "./aufzuege/aufzuege.js";
+  import { hole } from "../lib/daten.ts";
+  import { uebersicht } from "./aufzuege/aufzuege.ts";
 
   /**
    * Aufzüge und Rolltreppen der DB in ganz Deutschland: wie viele gerade stillstehen, was davon am längsten, und an

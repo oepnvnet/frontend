@@ -5,6 +5,7 @@ Die Oberfläche von [oepnv.net](https://oepnv.net): Svelte 5 auf den Bausteinen 
 ```bash
 npm install
 npm run dev     # Seite unter localhost:5173, Daten von oepnv.net
+npm run check   # Typen prüfen (svelte-check)
 npm test
 npm run build   # statische Dateien in dist/, die der Server ausliefert
 ```
@@ -17,7 +18,7 @@ OEPNV_SERVER=http://localhost:8080 npm run dev
 
 Die Karte ohne Server mit Fahrzeugen (vor Version 0.11.0): `OEPNV_KARTE=beispiel` erfindet Fahrzeuge zwischen echten Orten (`OEPNV_KARTE_ANZAHL`, Vorgabe 8000), `OEPNV_KARTE=aufnahme` spielt eine Auskunft mit Aufnahme ab einem Zeitpunkt ab, als liefe sie jetzt (`OEPNV_KARTE_SERVER`, `OEPNV_KARTE_ZEIT`). Beides gibt es nur beim Entwickeln.
 
-Den Hintergrund der Karte (Land, Wasser, Straßen, Gleise, Namen) liest MapLibre aus einer PMTiles-Datei unter `/kartengrund/`, die der Server einmal im Monat aus OpenStreetMap neu holt (`deploy/karte` im Server). Beim Entwickeln kommt sie von `OEPNV_SERVER`, oder aus einer eigenen Datei: `OEPNV_KARTENGRUND=auszug.pmtiles`, etwa ein kleiner Ausschnitt von `pmtiles extract https://build.protomaps.com/<Tag>.pmtiles auszug.pmtiles --bbox=9.7,53.4,10.3,53.7`. Die Farben stehen in `src/seiten/karte/grund/` (hell und dunkel), die Schrift der Namen liegt als Glyphen in `public/assets/kartenschrift-1`. Die Orte der Suche (GeoBasis-DE / BKG) baut `node werkzeug/orte.js`. Ob Schilder über der Karte beim Ziehen und Zoomen an ihrem Ort bleiben, prüft `npm run pruefe:kartenanker -- http://localhost:5173`, ob eine gewählte Fahrt beim Heranzoomen ihren feineren Verlauf holt `npm run pruefe:kartenverlauf -- http://localhost:5173`, ob die Tafel das gewählte Fahrzeug nicht verdeckt und ihre Halte mittig auf der Linie sitzen `npm run pruefe:kartentafel -- http://localhost:5173` (alle mit `OEPNV_KARTE=beispiel`).
+Den Hintergrund der Karte (Land, Wasser, Straßen, Gleise, Namen) liest MapLibre aus einer PMTiles-Datei unter `/kartengrund/`, die der Server einmal im Monat aus OpenStreetMap neu holt (`deploy/karte` im Server). Beim Entwickeln kommt sie von `OEPNV_SERVER`, oder aus einer eigenen Datei: `OEPNV_KARTENGRUND=auszug.pmtiles`, etwa ein kleiner Ausschnitt von `pmtiles extract https://build.protomaps.com/<Tag>.pmtiles auszug.pmtiles --bbox=9.7,53.4,10.3,53.7`. Die Farben stehen in `src/seiten/karte/grund/` (hell und dunkel), die Schrift der Namen liegt als Glyphen in `public/assets/kartenschrift-1`. Die Orte der Suche (GeoBasis-DE / BKG) baut `node werkzeug/orte.ts`. Ob Schilder über der Karte beim Ziehen und Zoomen an ihrem Ort bleiben, prüft `npm run pruefe:kartenanker -- http://localhost:5173`, ob eine gewählte Fahrt beim Heranzoomen ihren feineren Verlauf holt `npm run pruefe:kartenverlauf -- http://localhost:5173`, ob die Tafel das gewählte Fahrzeug nicht verdeckt und ihre Halte mittig auf der Linie sitzen `npm run pruefe:kartentafel -- http://localhost:5173` (alle mit `OEPNV_KARTE=beispiel`).
 
 ## Was wo liegt
 
@@ -25,11 +26,12 @@ Den Hintergrund der Karte (Land, Wasser, Straßen, Gleise, Namen) liest MapLibre
 |---|---|
 | `src/seiten` | je Seite ein Baustein: Überblick, Ort, Karte, Reise, Zahlen, Erkunden, Abfrage, Lage |
 | `src/lib` | was die Seiten teilen: Daten holen, Adresse, Auswahl, Tage und Zahlen, Kopfleiste |
+| `src/lib/antworten.ts` | die Typen der Server-Antworten, je Adresse einer; ändert der Server eine Antwort, ändert sich diese Datei mit |
 | `public` | Dateien, die unverändert ausgeliefert werden |
 
 ## Adressen
 
-Die Seite ist der Pfad, die Wahl steht als lesbare Parameter dahinter. Vorgaben fehlen in der Adresse; ohne `tag` gilt „Heute“. Lesen und Schreiben übernimmt `src/lib/weg.svelte.js`.
+Die Seite ist der Pfad, die Wahl steht als lesbare Parameter dahinter. Vorgaben fehlen in der Adresse; ohne `tag` gilt „Heute“. Lesen und Schreiben übernimmt `src/lib/weg.svelte.ts`.
 
 | Adresse | Seite |
 |---|---|

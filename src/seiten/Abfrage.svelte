@@ -1,7 +1,7 @@
-<script>
+<script lang="ts">
   import Auswerten from "../lib/Auswerten.svelte";
   import Laden from "../lib/Laden.svelte";
-  import { holeEinmal } from "../lib/daten.js";
+  import { holeEinmal } from "../lib/daten.ts";
   import Inhalt from "./abfrage/Inhalt.svelte";
 
   /**

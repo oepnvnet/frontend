@@ -1,10 +1,10 @@
-<script>
+<script lang="ts">
   import { Leer, Rangliste, Verlauf, ZehnPunkte, Zurueck } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
-  import { holeEinmal } from "../lib/daten.js";
-  import { geh, pfad, weg } from "../lib/weg.svelte.js";
-  import { zugAuswerten, zugfrage } from "./zug/zug.js";
+  import { holeEinmal } from "../lib/daten.ts";
+  import { geh, pfad, weg } from "../lib/weg.svelte.ts";
+  import { zugAuswerten, zugfrage } from "./zug/zug.ts";
 
   /**
    * Ein Zug (Linie und Nummer der Fahrt) über die letzten vier Wochen: wie pünktlich, an welchen Halten er am meisten

@@ -1,9 +1,17 @@
-<script>
+<script lang="ts">
   import { Datumswahl, Fenster, Knopf, Liste, Schalter, Suche, Wahl } from "@oepnvnet/style";
-  import { gewaehltText, KENNZAHL_NAMEN, verkehrAus, mitWert, ohneWert, parameter, TOLERANZEN, zeitraeume, zeitraumArt, zeitraumName } from "./auswahl.js";
-  import { hole } from "./daten.js";
-  import { setze, weg } from "./weg.svelte.js";
-  import { BEGINN, tag } from "./zeit.js";
+  import { gewaehltText, KENNZAHL_NAMEN, verkehrAus, mitWert, parameter, TOLERANZEN, zeitraeume, zeitraumArt, zeitraumName, type Auswahl } from "./auswahl.ts";
+  import { hole } from "./daten.ts";
+  import { setze, weg } from "./weg.svelte.ts";
+  import { BEGINN, tag } from "./zeit.ts";
+  import type { Suchgruppe } from "@oepnvnet/style";
+  import type { Bedingung, Verzeichnis } from "./antworten.ts";
+
+  interface Props {
+    verzeichnis: Verzeichnis;
+    auswahl: Auswahl;
+    je?: boolean;
+  }
 
   /**
    * Die Auswahl über Erkunden und Abfrage in einer Zeile: eine Suche nach Halt, Ort oder Linie, der Zeitraum und
@@ -12,9 +20,9 @@
    * ein Klick nimmt es heraus. Ihr Platz ist immer da, damit darunter nichts springt.
    * verzeichnis: /erkunden/verzeichnis. auswahl: aus leseAuswahl(). je: die Abfrage teilt auf (Liste in der Zeile).
    */
-  let { verzeichnis, auswahl, je = false } = $props();
+  let { verzeichnis, auswahl, je = false }: Props = $props();
 
-  const dimName = (k) => (k === "gattung" ? "Zugart" : verzeichnis.dimensionen.find((d) => d.schluessel === k)?.name ?? k);
+  const dimName = (k: string) => (k === "gattung" ? "Zugart" : verzeichnis.dimensionen.find((d) => d.schluessel === k)?.name ?? k);
 
   // Zeitraum: die Vorgaben als eine Liste; ein eigener Zeitraum steht als weitere Option darin
   const zeitArt = $derived(zeitraumArt(auswahl));
@@ -22,31 +30,34 @@
     ...zeitraeume().map(({ wert, name }) => ({ wert, name })),
     ...(zeitArt === "zeitraum" ? [{ wert: "zeitraum", name: zeitraumName(auswahl) }] : []),
   ]);
-  function waehleZeit(w) {
+  function waehleZeit(w: string) {
     const z = zeitraeume().find((x) => x.wert === w);
     if (z) setze({ von: z.von, bis: z.bis });
   }
 
   // Eine Suche für alles, was man wählen kann; die Art ergibt sich aus der Gruppe des Treffers
+  interface Treffer { wert: string; name: string }
   const ARTEN = [["bahnhof", "Halte"], ["gemeinde", "Orte"], ["linie", "Linien"]];
   let text = $state("");
-  let gruppen = $state([]);
-  let hinweis = $state(null);
-  let uhr, lauf = 0;
+  let gruppen = $state<Suchgruppe<Treffer>[]>([]);
+  let hinweis = $state<{ art: "fehler" | "sache"; text: string } | null>(null);
+  let uhr: ReturnType<typeof setTimeout>, lauf = 0;
 
-  function suche(t) {
+  const wertVon = <T,>(a: PromiseSettledResult<T>) => (a.status === "fulfilled" ? a.value : undefined);
+
+  function suche(t: string) {
     clearTimeout(uhr);
     const meiner = ++lauf;
     hinweis = null;
     if (t.trim().length < 2) { gruppen = []; return; }
     uhr = setTimeout(async () => {
       const zeit = auswahl.von ? { von: auswahl.von, bis: auswahl.bis } : { von: tag(-1), bis: tag(0) };
-      const frage = (dimension) => hole("/editor/werte", { dimension, suche: t.trim(), frage: { kennzahl: auswahl.kennzahl, ...zeit, filter: [] } });
+      const frage = (dimension: string) => hole("/editor/werte", { dimension, suche: t.trim(), frage: { kennzahl: auswahl.kennzahl, ...zeit, filter: [] } });
       const antworten = await Promise.allSettled(ARTEN.map(([d]) => frage(d)));
       if (meiner !== lauf) return;
       gruppen = ARTEN.map(([dimension, name], i) => ({
         name,
-        eintraege: (antworten[i].value?.werte ?? []).slice(0, 5).map((w) => ({ wert: `${dimension}\n${w.wert}`, name: w.wert })),
+        eintraege: (wertVon(antworten[i])?.werte ?? []).slice(0, 5).map((w) => ({ wert: `${dimension}\n${w.wert}`, name: w.wert })),
       })).filter((g) => g.eintraege.length);
       if (!gruppen.length) {
         const fehler = antworten.find((a) => a.status === "rejected");
@@ -55,7 +66,7 @@
     }, 250);
   }
 
-  function nimm(e) {
+  function nimm(e: Treffer) {
     const [dimension, wert] = e.wert.split("\n");
     setze(mitWert(weg.frage, dimension, "ist", wert));
     text = "";
@@ -79,7 +90,7 @@
   const wahlen = $derived(auswahl.bedingungen.filter((b) => b.dimension !== "bereich"));
 
   // Eine Wahl ausschließen oder wieder einschließen: der Wert wechselt zwischen `x` und `nicht_x`
-  const umschalten = (b, w, aus) => setze(mitWert(weg.frage, b.dimension, aus ? "ist_nicht" : "ist", w));
+  const umschalten = (b: Bedingung, w: string, aus: boolean) => setze(mitWert(weg.frage, b.dimension, aus ? "ist_nicht" : "ist", w));
 </script>
 
 <div class="auswahl">
@@ -107,7 +118,7 @@
     <span class="name">Verkehr</span>
     <Wahl optionen={VERKEHR} wert={verkehr} name="Verkehr" onwahl={(w) => setze({ bereich: w, nicht_bereich: "" })} />
   </div>
-  <Datumswahl name="Eigener Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} min={BEGINN} max={tag(0)} onwahl={({ von, bis }) => von && bis && setze({ von, bis })} />
+  <Datumswahl name="Eigener Zeitraum" bereich von={auswahl.von} bis={auswahl.bis} min={BEGINN} max={tag(0)} onwahl={({ von, bis }) => { if (von && bis) setze({ von, bis }); }} />
   {#if je}
     {#each [1, 2] as i (i)}
       {#if auswahl.je.length >= i}

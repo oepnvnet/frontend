@@ -1,17 +1,23 @@
-<script>
-  import { pfad } from "../../lib/weg.svelte.js";
+<script lang="ts">
+  import { pfad } from "../../lib/weg.svelte.ts";
   import { prozent, stufe } from "@oepnvnet/style";
-  import { messe } from "./messe.js";
-  import { BILD, MASSE, punktbild } from "./verkehrsmittel.js";
+  import { messe } from "./messe.ts";
+  import { BILD, MASSE, punktbild, type Massname, type Verkehrsmittel } from "./verkehrsmittel.ts";
+
+  interface Props {
+    liste: Verkehrsmittel[];
+    tag?: string;
+    mass?: Massname;
+  }
 
   /**
    * Jedes Verkehrsmittel ein Punkt: nach rechts wie pünktlich, nach oben das gewählte Maß (Fahrten, Strecke je Fahrt
    * und Abstand der Halte in Zehnerstufen, Tempo gleichmäßig).
-   * liste: aus verkehrsmittel() in verkehrsmittel.js. mass: Schlüssel aus MASSE.
+   * liste: aus verkehrsmittel() in verkehrsmittel.ts. mass: Schlüssel aus MASSE.
    */
-  let { liste, tag = "", mass = "fahrten" } = $props();
+  let { liste, tag = "", mass = "fahrten" }: Props = $props();
   // Jedes Verkehrsmittel führt nach Erkunden, mit seinen Gattungen und dem Tag (ohne Tag: heute)
-  const ziel = (p) => pfad("erkunden", { von: tag, bis: tag, gattung: p.gattungen });
+  const ziel = (p: Verkehrsmittel) => pfad("erkunden", { von: tag, bis: tag, gattung: p.gattungen });
 
   const m = $derived(MASSE[mass] ?? MASSE.fahrten);
 
@@ -26,7 +32,7 @@
     schrift;
     if (!leinwand) return undefined;
     leinwand.font = `600 13px ${getComputedStyle(document.body).fontFamily}`;
-    return (t) => leinwand.measureText(t).width + 2;
+    return (t: string) => leinwand.measureText(t).width + 2;
   });
   const bild = $derived(punktbild(liste, mass, B, breite));
   const H = $derived(bild.H);

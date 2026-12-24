@@ -1,13 +1,20 @@
-<script>
+<script lang="ts">
   import { Verweis } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
   import Anschluesse from "./Anschluesse.svelte";
   import Bahnsteige from "./Bahnsteige.svelte";
-  import { holeAnschluesse, holeZugang } from "./fragen.js";
-  import { feedAdresse } from "./linien.js";
+  import { holeAnschluesse, holeZugang } from "./fragen.ts";
+  import { feedAdresse } from "./linien.ts";
+  import type { Holen } from "../../lib/daten.ts";
+
+  interface Props {
+    halt: string;
+    tag: string;
+    lies: Holen;
+  }
 
   /** Der Weg zum Gleis und die Anschlüsse an einem Bahnhof. halt: sein Name, tag, lies wie auf der Ortsseite. */
-  let { halt, tag, lies } = $props();
+  let { halt, tag, lies }: Props = $props();
 
   // Laden ruft die Frage erst nach einem Takt; jede Frage liest ihre Werte hier, damit eine Änderung neu lädt
   const frageZugang = $derived.by(() => { const l = lies, h = halt, t = tag; return () => holeZugang(l, h, t); });

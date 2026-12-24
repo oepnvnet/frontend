@@ -1,14 +1,14 @@
-<script>
+<script lang="ts">
   import { Rundknopf } from "@oepnvnet/style";
   import Abfahrt from "./Abfahrt.svelte";
   import Laden from "../../lib/Laden.svelte";
-  import { holeEinmal } from "../../lib/daten.js";
-  import { pfad } from "../../lib/weg.svelte.js";
-  import { abfahrten } from "./abfahrten.js";
-  import { adresse, leseFrage, serverFrage, TAGESARTEN } from "./frage.js";
-  import { lies, vergiss } from "./strecken.js";
-  import { holeReisezeiten } from "./rechnung.js";
-  import { GRUPPEN_STUFE, gruppe, kopf } from "./rangliste.js";
+  import { holeEinmal } from "../../lib/daten.ts";
+  import { pfad } from "../../lib/weg.svelte.ts";
+  import { abfahrten } from "./abfahrten.ts";
+  import { adresse, leseFrage, serverFrage, TAGESARTEN, type Reisefrage } from "./frage.ts";
+  import { lies, vergiss } from "./strecken.ts";
+  import { holeReisezeiten } from "./rechnung.ts";
+  import { GRUPPEN_STUFE, gruppe, kopf } from "./rangliste.ts";
 
   /**
    * Bevor jemand fragt: drei Strecken mit ihrer echten Antwort, werktags von 6 bis 9 Uhr. Die Strecken hat der Server
@@ -17,9 +17,14 @@
    * Darüber die Strecken, die sich jemand in diesem Browser gemerkt hat, mit ihrer Antwort und zum Entfernen.
    */
   let meine = $state(lies());
-  const wann = (f) => `${TAGESARTEN.find((t) => t.wert === f.tage)?.name ?? ""}, ${f.vonH} bis ${f.bisH} Uhr`;
+  const wann = (f: Reisefrage) => `${TAGESARTEN.find((t) => t.wert === f.tage)?.name ?? ""}, ${f.vonH} bis ${f.bisH} Uhr`;
   // ohne: die Strecke, deren ganze Antwort die Seite schon zeigt, steht hier nicht noch einmal
-  let { ohne = null } = $props();
+  interface Props {
+    ohne?: Pick<Reisefrage, "von" | "nach"> | null;
+  }
+
+  let { ohne = null }: Props = $props();
+  type Strecke = Reisefrage | Pick<Reisefrage, "von" | "nach">;
   const ALLE = [
     { von: "Köln Hbf", nach: "Koblenz Hbf" },
     { von: "Hamburg Hbf", nach: "Berlin Hbf" },
@@ -27,18 +32,18 @@
   ];
   const STRECKEN = $derived(ALLE.filter((s) => !(ohne && s.von === ohne.von && s.nach === ohne.nach)));
 
-  const frageFuer = (s) => async () => {
-    const f = s.vonH != null ? s : leseFrage(s);
+  const frageFuer = (s: Strecke) => async () => {
+    const f = "vonH" in s ? s : leseFrage({ ...s });
     // Je Sitzung einmal: holeEinmal merkt sich die Antwort jeder Seite der Rechnung
-    const antwort = await holeReisezeiten(serverFrage(f), { holen: (a, frage, opt) => holeEinmal(a, frage, opt) });
+    const antwort = await holeReisezeiten(serverFrage(f), { holen: (a, frage) => holeEinmal(a, frage) });
     const zeilen = abfahrten(antwort);
     const satz = kopf(zeilen, antwort, f);
-    const beste = satz.beste.map((k) => zeilen.find((z) => z.schluessel === k)).filter(Boolean);
+    const beste = satz.beste.map((k) => zeilen.find((z) => z.schluessel === k)).filter((z) => z !== undefined);
     return { satz, beste, tagesart: antwort.tagesart };
   };
 </script>
 
-{#snippet antwort(s, href)}
+{#snippet antwort(s: Strecke, href: string)}
   <Laden frage={frageFuer(s)} zeilen={2}>
     {#snippet children({ satz, beste, tagesart })}
       {#if beste.length}

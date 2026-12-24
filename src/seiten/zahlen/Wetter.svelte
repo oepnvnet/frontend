@@ -1,15 +1,23 @@
-<script>
+<script lang="ts">
   import { prozent, stufe } from "@oepnvnet/style";
-  import { messe } from "./messe.js";
+  import { messe } from "./messe.ts";
 
   /**
    * Je Stufe der Wetterwarnung eine Zeile mit einem Punkt beim Anteil pünktlicher Halte. Die senkrechte Linie
-   * markiert den Wert ohne Warnung. reihen, basis: aus wetter() in wetter.js.
+   * markiert den Wert ohne Warnung. reihen, basis: aus wetter() in wetter.ts.
    */
-  import { pfad } from "../../lib/weg.svelte.js";
+  import { pfad } from "../../lib/weg.svelte.ts";
+  import type { Wetterreihe } from "./wetter.ts";
+
+  interface Props {
+    reihen: Wetterreihe[];
+    basis: number;
+    von?: string;
+    bis?: string;
+  }
 
   /* von, bis: der Zeitraum der Zahlen; ein Klick auf eine Stufe zeigt sie in Erkunden für diesen Zeitraum */
-  let { reihen, basis, von = "", bis = "" } = $props();
+  let { reihen, basis, von = "", bis = "" }: Props = $props();
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 560);
@@ -24,13 +32,13 @@
     return { von: Math.min(60, Math.max(0, Math.floor((Math.min(...w) - 2) / 10) * 10)), bis: 100 };
   });
   const marken = $derived.by(() => {
-    const m = [];
+    const m: number[] = [];
     const schritt = B < 440 || achse.bis - achse.von > 40 ? 20 : 10;
     for (let p = achse.von; p <= achse.bis; p += schritt) m.push(p);
     return m;
   });
-  const x = (p) => L + 8 + ((p - achse.von) / (achse.bis - achse.von)) * (B - L - 8 - 52);
-  const y = (i) => O + Z * (i + 0.5);
+  const x = (p: number) => L + 8 + ((p - achse.von) / (achse.bis - achse.von)) * (B - L - 8 - 52);
+  const y = (i: number) => O + Z * (i + 0.5);
 </script>
 
 <svg use:messe={(b) => (gemessen = b)} class="bild" viewBox="0 0 {B} {H}" width="100%" role="img" aria-label="Anteil pünktlicher Halte je Stufe der Wetterwarnung">

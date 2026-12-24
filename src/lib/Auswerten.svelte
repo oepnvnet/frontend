@@ -1,6 +1,6 @@
-<script>
+<script lang="ts">
   import { Reiter } from "@oepnvnet/style";
-  import { pfad, weg } from "./weg.svelte.js";
+  import { pfad, weg, type Frage } from "./weg.svelte.ts";
 
   /**
    * Die Seiten für Fachleute als Reiter, wie die Seiten im Kopf: Erkunden, Abfrage, Lage. Erkunden und Abfrage teilen
@@ -8,7 +8,7 @@
    */
   const ziele = $derived.by(() => {
     const f = weg.frage;
-    const auswahl = weg.seite === "lage" ? { von: f.tag, bis: f.tag } : f;
+    const auswahl: Frage = weg.seite === "lage" ? { von: f.tag, bis: f.tag } : f;
     const { je, ...ohneJe } = auswahl;
     return [
       { wert: "erkunden", name: "Erkunden", href: pfad("erkunden", ohneJe) },

@@ -1,7 +1,17 @@
-<script>
+<script lang="ts">
   import { Planmarke, Wahl } from "@oepnvnet/style";
   import Abfahrt from "./Abfahrt.svelte";
-  import { GRUPPEN_STUFE, gruppe, gruppen } from "./rangliste.js";
+  import { GRUPPEN_STUFE, gruppe, gruppen } from "./rangliste.ts";
+  import type { Tagesart } from "../../lib/antworten.ts";
+  import type { Abfahrt as Abfahrtszeile } from "./abfahrten.ts";
+
+  interface Props {
+    zeilen: Abfahrtszeile[];
+    tage: number;
+    beste?: string[];
+    tagesart?: Tagesart;
+    fahrtHref?: (tag: string, ab: string) => string;
+  }
 
   /**
    * Die Abfahrten als Rangliste: „Verlässlichste zuerst“ in Gruppen mit einer Überschrift, oder „Nach Abfahrt“ ohne
@@ -9,7 +19,7 @@
    * zeilen: aus abfahrten(). tage: Zahl der Tage. beste: Schlüssel der empfohlenen Abfahrten. tagesart: werktag, samstag,
    * sonntag oder alle. fahrtHref(tag, ab): eine Abfahrt an einem Tag im Einzelnen.
    */
-  let { zeilen, tage, beste = [], tagesart = "alle", fahrtHref } = $props();
+  let { zeilen, tage, beste = [], tagesart = "alle", fahrtHref }: Props = $props();
 
   const ORDNUNG = [{ wert: "verlaesslich", name: "Verlässlichste zuerst" }, { wert: "abfahrt", name: "Nach Abfahrt" }];
   let ordnung = $state("verlaesslich");

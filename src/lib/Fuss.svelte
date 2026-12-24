@@ -1,8 +1,10 @@
-<script>
+<script lang="ts">
   import { Bahnhofsuhr, Linie, Symbol, Verweis, Zaehler } from "@oepnvnet/style";
-  import { aufzeichnung, codeAdresse, fremdBetrieben } from "./aufzeichnung.js";
-  import { hole } from "./daten.js";
-  import { weg } from "./weg.svelte.js";
+  import { aufzeichnung, codeAdresse, fremdBetrieben } from "./aufzeichnung.ts";
+  import { hole } from "./daten.ts";
+  import { weg } from "./weg.svelte.ts";
+  import type { SymbolName } from "@oepnvnet/style";
+  import type { Startzahlen } from "./antworten.ts";
 
   /**
    * Der Fuß jeder Seite: die Seiten als Halte einer Linie bis zur Bahnhofsuhr (Linie aus @oepnvnet/style), darunter drei
@@ -17,15 +19,19 @@
     { wert: "verbindung", name: "Reise", href: "/verbindung" },
     { wert: "zahlen", name: "Zahlen", href: "/zahlen" },
   ];
-  const SOZIAL = [
+  const SOZIAL: { symbol: SymbolName; name: string; href: string }[] = [
     { symbol: "bluesky", name: "oepnv.net auf Bluesky", href: "https://bsky.app/profile/oepnv.net" },
     { symbol: "instagram", name: "oepnv.net auf Instagram", href: "https://www.instagram.com/oepnvnet" },
   ];
 
   // host: wo die Seite läuft. Läuft sie nicht auf oepnv.net, betreibt sie jemand anderes mit dieser Software
-  let { host = location.hostname } = $props();
+  interface Props {
+    host?: string;
+  }
+
+  let { host = location.hostname }: Props = $props();
   const fremd = $derived(fremdBetrieben(host));
-  const code = $derived(codeAdresse(host, document.querySelector('meta[name="quellcode"]')?.content));
+  const code = $derived(codeAdresse(host, document.querySelector<HTMLMetaElement>('meta[name="quellcode"]')?.content));
 
   // Ein Ort gehört zum Überblick
   const aktuell = $derived(weg.seite === "ort" ? "ueberblick" : weg.seite);
@@ -35,8 +41,8 @@
 
   // Stand der Aufzeichnung: der Beginn und die erste Messung aus /start/zahlen, danach jede Minute und beim Zurückkehren
   // in den Reiter eine frische Zählung aus /start/live
-  let antwort = $state(null);
-  let messung = $state(null); // { wert, rate, zeit }
+  let antwort = $state<Startzahlen | null>(null);
+  let messung = $state<{ wert: number; rate: number; zeit: number } | null>(null);
   let fehlt = $state(false);
   const stand = $derived(aufzeichnung(antwort, 0));
 

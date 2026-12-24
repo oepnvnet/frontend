@@ -1,6 +1,16 @@
-<script>
+<script lang="ts">
   import { Fahrzeug, Rundknopf, stufeVerspaetung } from "@oepnvnet/style";
-  import { artName, betreiberName, halteliste, minuten, name, verspaetungText, verweis } from "./worte.js";
+  import { artName, betreiberName, halteliste, minuten, name, verspaetungText, verweis } from "./worte.ts";
+  import type { HTMLAttributes } from "svelte/elements";
+  import type { Fahrzeugdetail, Fahrzeugkopf } from "../../lib/antworten.ts";
+
+  interface Props extends HTMLAttributes<HTMLElement> {
+    fahrzeug: Fahrzeugkopf;
+    detail?: Fahrzeugdetail | null;
+    fehler?: string;
+    jetzt: number;
+    onschliessen: () => void;
+  }
 
   /**
    * Das gewählte Fahrzeug neben der Karte: Linie und Ziel, wie spät, die nächsten Halte mit Plan und erwarteter
@@ -8,7 +18,7 @@
    * fahrzeug: aus der Kachel (sofort da). detail: Antwort von /karte/fahrzeug (kommt nach), fehler: Satz, wenn sie
    * nicht kam. jetzt: Unix-Sekunden. onschliessen: schließt die Tafel.
    */
-  let { fahrzeug, detail = null, fehler = "", jetzt, onschliessen, ...rest } = $props();
+  let { fahrzeug, detail = null, fehler = "", jetzt, onschliessen, ...rest }: Props = $props();
 
   const f = $derived(detail ?? fahrzeug);
   const spaet = $derived(verspaetungText(f));

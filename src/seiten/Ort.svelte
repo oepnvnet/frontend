@@ -1,18 +1,19 @@
-<script>
+<script lang="ts">
   import { Knopf, Leer, Liste, Rundknopf, Wahl, ZehnPunkte, Zurueck } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
-  import { hole, holeEinmal } from "../lib/daten.js";
-  import { pfad, setze, weg } from "../lib/weg.svelte.js";
-  import { fenster, gewaehlterTag, tag as tagVon, tagGewaehlt } from "../lib/zeit.js";
+  import { hole, holeEinmal } from "../lib/daten.ts";
+  import { pfad, setze, weg } from "../lib/weg.svelte.ts";
+  import { fenster, gewaehlterTag, tag as tagVon, tagGewaehlt } from "../lib/zeit.ts";
   import Bahnhof from "./ort/Bahnhof.svelte";
   import Linien from "./ort/Linien.svelte";
   import Anzeige from "./ort/Anzeige.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Stundenwahl from "./ort/Stundenwahl.svelte";
   import Tafel from "./ort/Tafel.svelte";
-  import { holeOrt } from "./ort/fragen.js";
-  import { ersteStunde, stunden, stundeInDeutschland, tafelHalt, tagMitten } from "./ort/kopf.js";
+  import { holeOrt } from "./ort/fragen.ts";
+  import { ersteStunde, stunden, stundeInDeutschland, tafelHalt, tagMitten } from "./ort/kopf.ts";
+  import type { Tafelwahl, Verkehrswahl } from "./ort/tafel.ts";
 
   /**
    * Ein Ort an einem Tag: wie pünktlich, Stunde für Stunde, die Tafel, der Weg zum Gleis und die Anschlüsse.
@@ -27,13 +28,13 @@
   const lies = $derived(heute ? hole : holeEinmal);
   const zurueck = $derived(pfad("ueberblick", { tag: weg.frage.tag }));
 
-  let art = $state("ab");
+  let art = $state<Tafelwahl["art"]>("ab");
   // Die Tafel im Vollbild, nur für heute: sie zeigt, was ab jetzt fährt
   let vollbild = $state(false);
   // Wo Züge und Busse halten, zeigt die Tafel zuerst die Züge
-  let verkehr = $state("zuege");
-  const ARTEN = [{ wert: "ab", name: "Abfahrt" }, { wert: "an", name: "Ankunft" }];
-  const VERKEHRE = [{ wert: "zuege", name: "Züge" }, { wert: "strasse", name: "Bus und Tram" }, { wert: "alle", name: "Alle" }];
+  let verkehr = $state<Verkehrswahl>("zuege");
+  const ARTEN: { wert: Tafelwahl["art"]; name: string }[] = [{ wert: "ab", name: "Abfahrt" }, { wert: "an", name: "Ankunft" }];
+  const VERKEHRE: { wert: Verkehrswahl; name: string }[] = [{ wert: "zuege", name: "Züge" }, { wert: "strasse", name: "Bus und Tram" }, { wert: "alle", name: "Alle" }];
 
   // Laden ruft die Frage erst nach einem Takt; jede Frage liest ihre Werte hier, damit eine Änderung neu lädt
   // Ohne Tag in der Adresse: die letzten 24 Stunden, sobald der Server sie kennt, sonst der laufende Kalendertag

@@ -1,13 +1,19 @@
-<script>
+<script lang="ts">
   import { prozent } from "@oepnvnet/style";
-  import { messe } from "./messe.js";
-  import { beschrifteLinien, linienZiel } from "./stunden.js";
+  import { messe } from "./messe.ts";
+  import { beschrifteLinien, linienZiel, type Wochenlinie } from "./stunden.ts";
+
+  interface Props {
+    liste: Wochenlinie[];
+    von?: string;
+    bis?: string;
+  }
 
   /**
    * Der Anteil pünktlicher Halte über die Stunden des Tages, eine Linie je Teil der Woche, jede mit ihrem Namen daran.
-   * liste: aus linien() in stunden.js, in der Reihenfolge Montag bis Donnerstag, Freitag, Wochenende.
+   * liste: aus linien() in stunden.ts, in der Reihenfolge Montag bis Donnerstag, Freitag, Wochenende.
    */
-  let { liste, von = "", bis = "" } = $props();
+  let { liste, von = "", bis = "" }: Props = $props();
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 900);
@@ -21,16 +27,16 @@
     return { von, bis: 100, schritt };
   });
   const marken = $derived.by(() => {
-    const m = [];
+    const m: number[] = [];
     for (let p = achse.von; p <= achse.bis; p += achse.schritt) m.push(p);
     return m;
   });
-  const x = (h) => L + 8 + (h / 23) * (B - L - 8 - R);
-  const y = (p) => O + ((achse.bis - p) / (achse.bis - achse.von)) * (H - U - O);
+  const x = (h: number) => L + 8 + (h / 23) * (B - L - 8 - R);
+  const y = (p: number) => O + ((achse.bis - p) / (achse.bis - achse.von)) * (H - U - O);
   const STUNDEN = $derived(B < 520 ? [0, 6, 12, 18] : [0, 3, 6, 9, 12, 15, 18, 21]);
 
   // Linien, die über eine fehlende Stunde reichen, setzen dort neu an
-  const pfad = (werte) => werte.map((w, i) => `${i && werte[i - 1].stunde === w.stunde - 1 ? "L" : "M"}${x(w.stunde).toFixed(1)} ${y(w.anteil).toFixed(1)}`).join("");
+  const pfad = (werte: Wochenlinie["werte"]) => werte.map((w, i) => `${i && werte[i - 1].stunde === w.stunde - 1 ? "L" : "M"}${x(w.stunde).toFixed(1)} ${y(w.anteil).toFixed(1)}`).join("");
   const KLASSE = ["werktag", "freitag", "wochenende"];
   const namen = $derived(beschrifteLinien(liste, x, y, { links: L, rechts: B, oben: 0, unten: H - U }));
 </script>

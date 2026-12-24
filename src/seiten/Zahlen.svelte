@@ -1,23 +1,24 @@
-<script>
+<script lang="ts">
   import { Balkenliste, Leer, Wahl, prozent, stufe } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
-  import { setze, weg } from "../lib/weg.svelte.js";
-  import { gewaehlterTag, tag as tagVon, tagImSatz } from "../lib/zeit.js";
+  import { setze, weg } from "../lib/weg.svelte.ts";
+  import { gewaehlterTag, tag as tagVon, tagImSatz } from "../lib/zeit.ts";
   import Aufzeichnung from "./zahlen/Aufzeichnung.svelte";
   import Prognosen from "./zahlen/Prognosen.svelte";
   import Stunden from "./zahlen/Stunden.svelte";
   import Verkehrsmittel from "./zahlen/Verkehrsmittel.svelte";
   import Wetter from "./zahlen/Wetter.svelte";
   import Wochentage from "./zahlen/Wochentage.svelte";
-  import { holePrognosen, holeStand, holeZahlen, holeZusammenhang, rechnetNoch } from "./zahlen/fragen.js";
-  import { reihen, satzPrognosen } from "./zahlen/prognosen.js";
-  import { linien, satzStunden } from "./zahlen/stunden.js";
-  import { MASSE, drittelBild, laengen, mitStrecke, satzVerkehrsmittel, verkehrsmittel } from "./zahlen/verkehrsmittel.js";
-  import { fuerTag } from "./zahlen/text.js";
-  import { satzWetter, wetter } from "./zahlen/wetter.js";
-  import { satzWochentage, wochentage } from "./zahlen/wochentage.js";
+  import { holePrognosen, holeStand, holeZahlen, holeZusammenhang, rechnetNoch } from "./zahlen/fragen.ts";
+  import { reihen, satzPrognosen } from "./zahlen/prognosen.ts";
+  import { linien, satzStunden } from "./zahlen/stunden.ts";
+  import { MASSE, drittelBild, laengen, mitStrecke, satzVerkehrsmittel, verkehrsmittel, type Massname } from "./zahlen/verkehrsmittel.ts";
+  import { fuerTag } from "./zahlen/text.ts";
+  import { satzWetter, wetter } from "./zahlen/wetter.ts";
+  import { satzWochentage, wochentage } from "./zahlen/wochentage.ts";
+  import type { Zahlen as ServerZahlen } from "../lib/antworten.ts";
 
   /**
    * Zahlen zur Aufzeichnung: oben, wie groß sie ist, darunter einzelne Befunde aus den Daten, jeder mit seinem Bild.
@@ -32,28 +33,28 @@
   const NACHFRAGEN = 6, WARTEN = 4000;
   let nachfrage = $state(0);
   let gefragt = 0, wartet = false;
-  function vielleichtSpaeter(d) {
+  function vielleichtSpaeter(d: ServerZahlen) {
     if (!rechnetNoch(d) || wartet || gefragt >= NACHFRAGEN) return;
     wartet = true;
     gefragt++;
     setTimeout(() => { wartet = false; nachfrage++; }, WARTEN);
   }
-  const zahlenAm = (t) => holeZahlen(t).then((d) => { vielleichtSpaeter(d); return d; });
+  const zahlenAm = (t: string) => holeZahlen(t).then((d) => { vielleichtSpaeter(d); return d; });
 
   // Laden ruft die Frage nach einem Takt; jede Frage liest ihren Tag hier, damit ein anderer Tag neu lädt
   // Hat der laufende Tag noch zu wenige Fahrten, gilt der letzte volle Tag; der Satz nennt ihn
-  const verkehrAm = (t) => zahlenAm(t).then((d) => {
+  const verkehrAm = (t: string) => zahlenAm(t).then((d) => {
     const liste = verkehrsmittel(d.gattungen);
     return { tag: t, liste, strecke: mitStrecke(liste), satz: satzVerkehrsmittel(liste, tagImSatz(t), { heute: t === tagVon(0) }) };
   });
   // Wogegen die Pünktlichkeit steht (gegen= in der Adresse); ohne Strecke vom Server gibt es nur die Fahrten
-  const gegen = $derived(MASSE[weg.frage.gegen] ? weg.frage.gegen : "fahrten");
-  const WAHL = Object.entries(MASSE).map(([wert, m]) => ({ wert, name: m.wahl }));
+  const gegen = $derived<Massname>(MASSE[weg.frage.gegen as Massname] ? weg.frage.gegen as Massname : "fahrten");
+  const WAHL = (Object.entries(MASSE) as [Massname, (typeof MASSE)[Massname]][]).map(([wert, m]) => ({ wert, name: m.wahl }));
   const frageLaengen = $derived.by(() => {
     const t = tag;
     nachfrage;
     return async () => {
-      const am = (x) => zahlenAm(x).then((d) => ({
+      const am = (x: string) => zahlenAm(x).then((d) => ({
         tag: x,
         l: laengen(d.laengen_stufen, tagImSatz(x), { heute: x === tagVon(0) }),
         drittel: drittelBild(d.drittel, tagImSatz(x), { heute: x === tagVon(0) }),
@@ -92,9 +93,9 @@
       return w ? { w, satz: satzWetter(w) } : null;
     });
   });
-  const prognosenAm = (t) => holePrognosen(t).then((d) => {
+  const prognosenAm = (t: string) => holePrognosen(t).then((d) => {
     const r = reihen(d);
-    return r ? { reihen: r, satz: satzPrognosen(d, tagImSatz(t)) } : null;
+    return r ? { reihen: r, satz: satzPrognosen(d, tagImSatz(t))! } : null;
   });
   const fragePrognosen = $derived.by(() => {
     const t = tag;
@@ -121,7 +122,7 @@
         {#snippet children(d)}
           {#if d.satz}
             {@const mass = d.strecke ? gegen : "fahrten"}
-            {@const s = satzVerkehrsmittel(d.liste, tagImSatz(d.tag), { heute: d.tag === tagVon(0), mass })}
+            {@const s = satzVerkehrsmittel(d.liste, tagImSatz(d.tag), { heute: d.tag === tagVon(0), mass })!}
             <h2>{s.titel}</h2>
             <p class="satz">{s.satz}</p>
             {#if d.strecke}

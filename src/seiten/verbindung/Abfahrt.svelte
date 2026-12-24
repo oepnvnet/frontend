@@ -1,6 +1,20 @@
-<script>
+<script lang="ts">
   import { Planmarke, Symbol, Tagestreifen } from "@oepnvnet/style";
-  import { streifen, umstiegKlappte, umstiegText, verpasstText, zeileSatz, zeileZahlen } from "./rangliste.js";
+  import { streifen, umstiegKlappte, umstiegText, verpasstText, zeileSatz, zeileZahlen } from "./rangliste.ts";
+  import type { Stufe } from "@oepnvnet/style";
+  import type { Tagesart } from "../../lib/antworten.ts";
+  import type { Abfahrt } from "./abfahrten.ts";
+
+  interface Props {
+    z: Abfahrt;
+    tagesart?: Tagesart;
+    stufe?: Stufe;
+    empfohlen?: boolean;
+    offen?: boolean;
+    onumschalten?: () => void;
+    href?: string;
+    fahrtHref?: (tag: string, ab: string) => string;
+  }
 
   /**
    * Eine Abfahrt als Zeile: links die Abfahrt (empfohlene in der gelben Scheibe), daneben Linie, Umstieg und ein Satz
@@ -10,7 +24,7 @@
    * offen, onumschalten: ob der Tagestreifen offen ist. href: statt aufzuklappen dorthin führen (Beispiele).
    * fahrtHref(tag, ab): eine Abfahrt an einem Tag im Einzelnen.
    */
-  let { z, tagesart = "alle", stufe = "gut", empfohlen = false, offen = false, onumschalten, href = "", fahrtHref } = $props();
+  let { z, tagesart = "alle", stufe = "gut", empfohlen = false, offen = false, onumschalten, href = "", fahrtHref }: Props = $props();
 
   const id = $props.id();
   const satz = $derived(zeileSatz(z, tagesart));

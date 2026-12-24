@@ -1,19 +1,20 @@
-<script>
+<script lang="ts">
   import { Fenster, Hinweis, Knopf, Leer, Strecke } from "@oepnvnet/style";
-  import { geh, pfad, setze, weg } from "../lib/weg.svelte.js";
+  import { geh, pfad, setze, weg } from "../lib/weg.svelte.ts";
   import Nachfahren from "./verbindung/Nachfahren.svelte";
-  import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.js";
-  import { gemerkt, merke, vergiss } from "./verbindung/strecken.js";
-  import { holeEinmal } from "../lib/daten.js";
+  import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.ts";
+  import { gemerkt, merke, vergiss } from "./verbindung/strecken.ts";
+  import { holeEinmal } from "../lib/daten.ts";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Beispiele from "./verbindung/Beispiele.svelte";
   import Frage from "./verbindung/Frage.svelte";
-  import { abfahrten } from "./verbindung/abfahrten.js";
-  import { adresse, BEISPIEL, gestellt, leseFrage, serverFrage } from "./verbindung/frage.js";
-  import { anfang, holeReisezeiten, schreite, tageStand } from "./verbindung/rechnung.js";
-  import { grundlage } from "./verbindung/saetze.js";
-  import { kopf, TAGE_WORT, wenigeTage } from "./verbindung/rangliste.js";
+  import { abfahrten, type Abfahrt } from "./verbindung/abfahrten.ts";
+  import { adresse, BEISPIEL, gestellt, leseFrage, serverFrage, type Reisefrage } from "./verbindung/frage.ts";
+  import { anfang, holeReisezeiten, schreite, tageStand, type Rechenstand } from "./verbindung/rechnung.ts";
+  import { grundlage } from "./verbindung/saetze.ts";
+  import { kopf, TAGE_WORT, wenigeTage, type Reisekopf } from "./verbindung/rangliste.ts";
+  import type { Reisezeiten, Tagesart } from "../lib/antworten.ts";
 
   /**
    * Reise: „Wann fahre ich am besten los?“ Die Frage steht in der Adresse; steht dort Start und Ziel, rechnet die Seite
@@ -21,12 +22,17 @@
    * Zug zusammen, nennt die verlässlichste Abfahrt und zeigt alle als Rangliste.
    */
 
+  /** Eine Rechnung: noch keine, unterwegs, fertig mit ihrer Antwort oder gescheitert. */
+  type Lauf = { zustand: "leer"; stand?: undefined } | { zustand: "rechnet"; stand: Rechenstand } | { zustand: "fehler"; fehler: Error; stand?: undefined } | {
+    zustand: "fertig"; antwort: Reisezeiten; zeilen: Abfahrt[]; satz: Reisekopf; wenige: string; stand: Rechenstand;
+  };
+
   // Als Text, damit eine Änderung an anderer Stelle der Adresse keine neue Rechnung auslöst
   const schluessel = $derived(JSON.stringify(leseFrage(weg.frage)));
-  const frage = $derived(JSON.parse(schluessel));
+  const frage = $derived<Reisefrage>(JSON.parse(schluessel));
   // Zählt hoch, wenn dieselbe Frage noch einmal gerechnet werden soll
   let versuch = $state(0);
-  let lauf = $state({ zustand: "leer" });
+  let lauf = $state<Lauf>({ zustand: "leer" });
   // Die Antwort erscheint, wenn die Scheibe der Strecke am letzten Halt angekommen ist (onziel), nicht schon vorher
   let angekommen = $state(true);
   // Ob die Strecke steht: während der Rechnung und bis die Scheibe ankommt
@@ -37,7 +43,7 @@
   const aktiv = $derived(beispiel ? BEISPIEL : frage);
 
   $effect(() => {
-    const eigen = JSON.parse(schluessel);
+    const eigen: Reisefrage = JSON.parse(schluessel);
     const f = gestellt(eigen) ? eigen : BEISPIEL;
     versuch;
     // Eine neue Frage bricht die alte ab; auf dem Server rechnet sie weiter und landet im Zwischenspeicher
@@ -48,7 +54,7 @@
     holeReisezeiten(serverFrage(f), {
       signal: steuerung.signal,
       // Das Beispiel ändert sich am Tag nicht; seine Antwort gilt für die Sitzung
-      ...(gestellt(eigen) ? {} : { holen: (a, q, opt) => holeEinmal(a, q, opt) }),
+      ...(gestellt(eigen) ? {} : { holen: (a: `/reise/zeiten?${string}`, q?: undefined) => holeEinmal(a, q) }),
       melde: (s) => {
         stand = schreite(stand, s);
         if (!steuerung.signal.aborted) lauf = { zustand: "rechnet", stand };
@@ -77,28 +83,28 @@
     return () => clearTimeout(uhr);
   });
 
-  function stelle(neu) {
+  function stelle(neu: Reisefrage) {
     if (JSON.stringify(leseFrage(adresse(neu))) === schluessel) versuch++;
     else geh(pfad("verbindung", adresse(neu)));
   }
 
   // Eine Abfahrt an einem Tag im Einzelnen, aus der Adresse (fahrt=2026-12-16T08:05)
   const fahrt = $derived(liesFahrt(weg.frage.fahrt));
-  const fahrtHref = (tag, ab) => pfad("verbindung", { ...(beispiel ? {} : adresse(frage)), fahrt: fahrtWert(tag, ab) });
-  const langTag = (t) => new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const fahrtHref = (tag: string, ab: string) => pfad("verbindung", { ...(beispiel ? {} : adresse(frage)), fahrt: fahrtWert(tag, ab) });
+  const langTag = (t: string) => new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
   // Meine Strecken: die gestellte Frage in diesem Browser merken
   let merkStand = $state(0);
   let merkFehler = $state("");
-  const istGemerkt = $derived((merkStand, gestellt(frage) && gemerkt(frage)));
+  const istGemerkt = $derived.by(() => { merkStand; return gestellt(frage) && gemerkt(frage); });
   function schalteMerken() {
     merkFehler = istGemerkt ? vergiss(frage) : merke(frage);
     merkStand++;
   }
 
-  const tageWort = (art) => (TAGE_WORT[art] ?? TAGE_WORT.alle)[1];
+  const tageWort = (art: Tagesart) => (TAGE_WORT[art] ?? TAGE_WORT.alle)[1];
   // Dass es noch wenige Tage sind, sagt die Seite selbst (wenigeTage); den Satz des Servers dazu zeigt sie nicht noch einmal
-  const hinweise = (d) => (d.antwort.hinweise ?? []).filter((h) => !h.startsWith("Die Aussage beruht auf"));
+  const hinweise = (d: { antwort: Reisezeiten }) => (d.antwort.hinweise ?? []).filter((h) => !h.startsWith("Die Aussage beruht auf"));
   // Was Vorleser hören: dass gerechnet wird und dann die Antwort, nicht jede Zeile des Bildes
   const ansage = $derived(unterwegs ? "oepnv.net fährt die Abfahrten nach." : lauf.zustand === "fertig" ? lauf.satz.teile.map(([t]) => t).join("") : "");
 
@@ -118,7 +124,7 @@
       <p class="beispiel">Zum Beispiel <b>{BEISPIEL.von} → {BEISPIEL.nach}</b>, werktags von 6 bis 9 Uhr. Trag oben deine eigene Strecke ein.</p>
     {/if}
     {#if unterwegs}
-      {@const t = tageStand(lauf.stand)}
+      {@const t = tageStand(lauf.stand!)}
       <div class="lauf-anzeige">
         <Strecke gesamt={t.alle} fertig={t.fertig} name="oepnv.net fährt die Abfahrten nach" onziel={() => (angekommen = true)}>
           {#if t.alle}{t.fertig} von {t.alle} {tageWort(aktiv.tage)} nachgefahren{:else}Start und Ziel werden gesucht{/if}

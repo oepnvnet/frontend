@@ -1,26 +1,31 @@
-<script>
+<script lang="ts">
   import { Balkenliste, Deutschlandkarte, Hinweis, Knopf, Liste, Tagesverlauf, Verlauf } from "@oepnvnet/style";
   import Auswahl from "../../lib/Auswahl.svelte";
   import Laden from "../../lib/Laden.svelte";
   import SoGerechnet from "../../lib/SoGerechnet.svelte";
-  import { wasWort, zeitWort } from "../abfrage/abfrage.js";
-  import { einTag, leseAuswahl, mitWert, serverAuswahl } from "../../lib/auswahl.js";
-  import { hole, holeEinmal } from "../../lib/daten.js";
-  import { setze, weg } from "../../lib/weg.svelte.js";
-  import { fenster } from "../../lib/zeit.js";
-  import { stunden } from "../ort/kopf.js";
-  import { dimLabel, gleisBild, gleisPasst, gleisSatz, grundlageSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.js";
+  import { wasWort, zeitWort } from "../abfrage/abfrage.ts";
+  import { einTag, leseAuswahl, mitWert, serverAuswahl, type Auswahl as Auswahlwerte } from "../../lib/auswahl.ts";
+  import { hole, holeEinmal } from "../../lib/daten.ts";
+  import { setze, weg } from "../../lib/weg.svelte.ts";
+  import { fenster } from "../../lib/zeit.ts";
+  import { stunden } from "../ort/kopf.ts";
+  import { dimLabel, gleisBild, gleisPasst, gleisSatz, grundlageSatz, kartenLegende, kartenOrte, KARTE_ANZAHL, kopfsatz, listenCsv, listenFrage, listenZeilen, nebensatz, tageVerlauf, wertText } from "./erkunden.ts";
+  import type { Dimension, Verzeichnis, Werteliste } from "../../lib/antworten.ts";
+
+  interface Props {
+    vz: Verzeichnis;
+  }
 
   /**
    * Erkunden mit geladenem Verzeichnis (vz): zuerst die Antwort, darunter die Auswahl in einer Zeile, dann der Verlauf,
    * die Gleiswechsel und die Karte. Antwort und Rest teilen sich eine Frage an den Server.
    */
-  let { vz } = $props();
+  let { vz }: Props = $props();
 
   const KACHELN = ["puenktlichkeit", "mittel", "ausfall", "halte", "echtzeitanteil", "p90"];
   const auswahl = $derived(leseAuswahl(weg.frage, { dimensionen: vz.dimensionen.map((d) => d.schluessel), kennzahlen: vz.kennzahlen.map((k) => k.schluessel) }));
 
-  async function lade(a) {
+  async function lade(a: Auswahlwerte) {
     const mitFenster = !a.von && (await fenster({}, holeEinmal));
     const basis = serverAuswahl(a, mitFenster);
     // Was abgeschlossen ist, ändert sich nicht mehr und gilt für die Sitzung
@@ -38,8 +43,8 @@
 
   // Die Liste je Wert einer Dimension, in der Adresse als liste= (Vorgabe Gattung); eine eigene Frage, damit der
   // Wechsel der Dimension nur sie neu lädt
-  const listenDim = $derived(vz.dimensionen.find((d) => d.schluessel === (vz.listen.includes(weg.frage.liste) ? weg.frage.liste : "gattung")) ?? vz.dimensionen[0]);
-  const kennzahlName = (k) => vz.kennzahlen.find((x) => x.schluessel === k)?.name ?? k;
+  const listenDim = $derived(vz.dimensionen.find((d) => d.schluessel === (vz.listen.includes(weg.frage.liste as string) ? weg.frage.liste : "gattung")) ?? vz.dimensionen[0]);
+  const kennzahlName = (k: string) => vz.kennzahlen.find((x) => x.schluessel === k)?.name ?? k;
   const frageListe = $derived.by(() => {
     const a = auswahl, dim = listenDim, f = weg.frage;
     return async () => {
@@ -53,7 +58,7 @@
 
   let gleisMehr = $state(false);
 
-  function ladeCsv(l) {
+  function ladeCsv(l: { dim: Dimension; liste: Werteliste | undefined }) {
     const datei = `oepnv-${l.dim.schluessel}-${auswahl.von || "heute"}${auswahl.bis && auswahl.bis !== auswahl.von ? "-" + auswahl.bis : ""}.csv`;
     const k = vz.kennzahlen.find((x) => x.schluessel === auswahl.kennzahl);
     const a = document.createElement("a");
@@ -66,7 +71,7 @@
   // Eine Frage je Auswahl; beide Teile der Seite bekommen dieselbe Antwort
   const frage = $derived.by(() => {
     const a = auswahl;
-    let antwort;
+    let antwort: ReturnType<typeof lade> | undefined;
     return () => (antwort ??= lade(a));
   });
 </script>

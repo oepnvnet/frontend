@@ -1,20 +1,26 @@
-<script>
+<script lang="ts">
   import { Suche } from "@oepnvnet/style";
-  import { hole } from "./daten.js";
-  import { ortZusatz } from "./ortssuche.js";
-  import { tag } from "./zeit.js";
+  import { hole } from "./daten.ts";
+  import { ortZusatz } from "./ortssuche.ts";
+  import { tag } from "./zeit.ts";
+  import type { ComponentProps } from "svelte";
+  import type { Suchgruppe } from "@oepnvnet/style";
+
+  interface Props extends Omit<ComponentProps<typeof Suche>, "onwahl" | "gruppen" | "onsuche"> {
+    onwahl?: (name: string) => void;
+  }
 
   /**
    * Sucht einen Ort beim Server und schlägt bis zu acht vor. onwahl(name) kommt mit dem gewählten Ort.
    * wert: der Text im Feld, bindbar. platzhalter und name wie bei Suche.
    */
-  let { wert = $bindable(""), platzhalter = "Ort suchen", name = "Ort suchen", onwahl, ...rest } = $props();
+  let { wert = $bindable(""), platzhalter = "Ort suchen", name = "Ort suchen", onwahl, ...rest }: Props = $props();
 
-  let gruppen = $state([]);
-  let uhr;
+  let gruppen = $state<Suchgruppe<{ wert: string; name: string; zusatz: string }>[]>([]);
+  let uhr: ReturnType<typeof setTimeout>;
   let lauf = 0;
 
-  function suche(text) {
+  function suche(text: string) {
     clearTimeout(uhr);
     const meiner = ++lauf;
     if (text.trim().length < 2) { gruppen = []; return; }

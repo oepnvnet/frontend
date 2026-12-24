@@ -1,15 +1,24 @@
-<script>
+<script lang="ts">
   import { Fahrt, Knopf } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
-  import { pfad } from "../../lib/weg.svelte.js";
-  import { fahrt, hatMehr, ladeStunde, mehrText, zugName, ZUERST } from "./tafel.js";
+  import { pfad } from "../../lib/weg.svelte.ts";
+  import { fahrt, hatMehr, ladeStunde, mehrText, zugName, ZUERST, type Stundenstand, type Tafelwahl, type Verkehrswahl } from "./tafel.ts";
+  import type { Holen } from "../../lib/daten.ts";
+
+  interface Props {
+    ort: string;
+    stunden: { tag: string; stunde: number }[];
+    art: Tafelwahl["art"];
+    verkehr: Verkehrswahl;
+    lies: Holen;
+  }
 
   /**
    * Die Tafel für drei Stunden: je Stunde die ersten Fahrten, auf Wunsch alle.
    * stunden: [{ tag, stunde }], in den letzten 24 Stunden können sie über Mitternacht reichen.
    * ort, art ("ab" oder "an"), verkehr (Schlüssel aus VERKEHR). lies(adresse): holt eine Seite vom Server.
    */
-  let { ort, stunden, art, verkehr, lies } = $props();
+  let { ort, stunden, art, verkehr, lies }: Props = $props();
 
   const wahl = $derived({ ort, art, verkehr });
   // Ob die Tafel schon einmal Fahrten zeigte; dann behalten leere Stunden ihren Platz
@@ -17,19 +26,19 @@
   // Je Stelle der drei Stunden die meisten Zeilen, die sie bisher zeigte: so hoch bleibt sie. Eine Stunde nimmt so
   // nur den Platz, den sie gebraucht hat, und schrumpft nicht, wenn jemand Ankunft oder Bus und Tram wählt
   // Kein Zustand: die Höhe folgt dem, was gerade gezeichnet wird, und löst selbst nichts aus
-  const hoch = [], mehrHoch = [];
-  function merkeHoehe(i, n, mehr) {
+  const hoch: number[] = [], mehrHoch: number[] = [];
+  function merkeHoehe(i: number, n: number, mehr: boolean) {
     hoch[i] = Math.max(hoch[i] ?? 0, n);
     mehrHoch[i] = Math.max(mehrHoch[i] ?? 0, mehr ? 1 : 0);
     return { reihen: hoch[i], mehr: mehrHoch[i] };
   }
-  const marke = (tag, s) => `${ort}|${tag}|${art}|${verkehr}|${s}`;
+  const marke = (tag: string, s: number) => `${ort}|${tag}|${art}|${verkehr}|${s}`;
 
   // Stunden, die jemand ganz sehen will, und was dafür nachgeladen wurde
-  let voll = $state({});
-  let offen = $state({});
-  let laedt = $state({});
-  let fehler = $state({});
+  let voll = $state<Partial<Record<string, Stundenstand>>>({});
+  let offen = $state<Partial<Record<string, boolean>>>({});
+  let laedt = $state<Partial<Record<string, boolean>>>({});
+  let fehler = $state<Partial<Record<string, string>>>({});
 
   let schmal = $state(typeof matchMedia === "function" && matchMedia("(max-width: 640px)").matches);
   $effect(() => {
@@ -47,7 +56,7 @@
       .then((g) => { if (g.some((x) => x.stand.zeilen.length)) schonVoll = true; return g; });
   });
 
-  async function umschalten(t, s, stand, knoten) {
+  async function umschalten(t: string, s: number, stand: Stundenstand, knoten: Element) {
     const k = marke(t, s);
     if (offen[k]) {
       offen[k] = false;
@@ -62,7 +71,7 @@
       try {
         voll[k] = await ladeStunde(lies, wahl, t, s, { alle: true, stand: voll[k] ?? stand });
       } catch (e) {
-        fehler[k] = e.message;
+        fehler[k] = (e as Error).message;
         return;
       } finally {
         laedt[k] = false;
@@ -99,7 +108,7 @@
               </div>
               {#if hatMehr(ganz)}
                 <div class="mehr">
-                  <Knopf art="text" laedt={laedt[k]} aria-expanded={!!offen[k]} onclick={(e) => umschalten(t, s, stand, e.currentTarget)}>
+                  <Knopf art="text" laedt={laedt[k]} aria-expanded={!!offen[k]} onclick={(e) => umschalten(t, s, stand, e.currentTarget as Element)}>
                     {mehrText(ganz, s, a, offen[k])}
                   </Knopf>
                   {#if fehler[k]}<p class="fehler" role="alert">{fehler[k]}</p>{/if}

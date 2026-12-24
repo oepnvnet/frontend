@@ -1,9 +1,9 @@
-<script>
+<script lang="ts">
   import Fuss from "./lib/Fuss.svelte";
   import Kopf from "./lib/Kopf.svelte";
   import Stoerung from "./lib/Stoerung.svelte";
-  import { weg } from "./lib/weg.svelte.js";
-  import { ladend } from "./lib/ladend.svelte.js";
+  import { weg, type Weg } from "./lib/weg.svelte.ts";
+  import { ladend } from "./lib/ladend.svelte.ts";
   import Ueberblick from "./seiten/Ueberblick.svelte";
   import Ort from "./seiten/Ort.svelte";
   import Verbindung from "./seiten/Verbindung.svelte";
@@ -15,8 +15,9 @@
   import Linie from "./seiten/Linie.svelte";
   import Aufzuege from "./seiten/Aufzuege.svelte";
   import Karte from "./seiten/KarteLaden.svelte";
+  import type { Component } from "svelte";
 
-  const SEITEN = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege, karte: Karte };
+  const SEITEN: Partial<Record<Weg["seite"], Component>> = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege, karte: Karte };
   const Seite = $derived(SEITEN[weg.seite]);
 
   // Gleich nach dem Wechsel der Seite hat noch kein Teil zu laden begonnen; auch dann bleibt der Fuß unter dem Bildschirm
@@ -28,7 +29,7 @@
     return () => clearTimeout(uhr);
   });
 
-  function melde(fehler) {
+  function melde(fehler: unknown) {
     console.error(fehler); // der Fehler bleibt für die Suche nach der Ursache in der Konsole
   }
 </script>

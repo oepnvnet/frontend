@@ -1,7 +1,13 @@
-<script>
+<script lang="ts">
   import { Fahrt, Knopf } from "@oepnvnet/style";
   import Ortssuche from "./Ortssuche.svelte";
-  import { geh, pfad } from "./weg.svelte.js";
+  import { geh, pfad } from "./weg.svelte.ts";
+
+  interface Props {
+    art?: "fehlt" | "fehler";
+    adresse?: string;
+    nochmal?: () => void;
+  }
 
   /**
    * Die Seite für alles, was nicht fährt. art "fehlt": unter der Adresse gibt es nichts; sie steht als
@@ -9,7 +15,7 @@
    * Das Bild ist das Zeichen, auseinandergeraten: der Ring ist der Fahrplan (Soll), die Scheibe das, was war (Ist).
    * Ein Klick bringt beide wieder zusammen.
    */
-  let { art = "fehlt", adresse = "", nochmal } = $props();
+  let { art = "fehlt", adresse = "", nochmal }: Props = $props();
 
   let beisammen = $state(false);
 </script>

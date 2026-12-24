@@ -1,15 +1,20 @@
-<script>
+<script lang="ts">
   import { Zaehler } from "@oepnvnet/style";
   import { untrack } from "svelte";
-  import { basisAus, basisNachLive, kopf, zaehle } from "./aufzeichnung.js";
-  import { holeLive } from "./fragen.js";
+  import { basisAus, basisNachLive, kopf, zaehle } from "./aufzeichnung.ts";
+  import { holeLive } from "./fragen.ts";
+  import type { Startzahlen } from "../../lib/antworten.ts";
+
+  interface Props {
+    stand: Startzahlen;
+  }
 
   /**
    * Wie groß die Aufzeichnung ist, als Aussage der Seite: der Zähler aus @oepnvnet/style, groß, jede Ziffer in einem
    * festen Fach. Er läuft mit der gemessenen Rate von selbst weiter und nie zurück; jede Minute kommt eine frische
    * Zählung, solange die Seite sichtbar ist. stand: Antwort von GET /start/zahlen.
    */
-  let { stand } = $props();
+  let { stand }: Props = $props();
 
   const FRISCH = 60_000;
 

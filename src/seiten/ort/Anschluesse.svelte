@@ -1,14 +1,20 @@
-<script>
-  import { beschrifte } from "./anschluss.js";
+<script lang="ts">
+  import { beschrifte, type Anschlusspunkt } from "./anschluss.ts";
+
+  interface Props {
+    punkte: Anschlusspunkt[];
+    von?: number;
+    bis?: number;
+  }
 
   /**
    * Jedes Linienpaar ein Punkt: nach rechts die Minuten zum Umsteigen laut Plan, nach oben wie viele von zehn
-   * Umstiegen hielten. punkte: aus punkte() in anschluss.js. von, bis: Minuten am Rand der Achse.
+   * Umstiegen hielten. punkte: aus punkte() in anschluss.ts. von, bis: Minuten am Rand der Achse.
    */
-  let { punkte, von = 0, bis = 30 } = $props();
+  let { punkte, von = 0, bis = 30 }: Props = $props();
 
   // Das Bild ist so breit wie sein Platz, damit Schrift und Punkte überall gleich groß sind; ohne Messung 460
-  let svg = $state();
+  let svg = $state<SVGSVGElement>();
   let gemessen = $state(0);
   $effect(() => {
     if (!svg || typeof ResizeObserver === "undefined") return;
@@ -18,8 +24,8 @@
   });
   const B = $derived(Math.round(gemessen) || 460);
   const H = 244, L = 72, O = 12, U = 56;
-  const x = (m) => L + 10 + ((Math.max(von, Math.min(bis, m)) - von) / (bis - von)) * (B - L - 20);
-  const y = (w) => O + ((10 - w) / 10) * (H - U - O);
+  const x = (m: number) => L + 10 + ((Math.max(von, Math.min(bis, m)) - von) / (bis - von)) * (B - L - 20);
+  const y = (w: number) => O + ((10 - w) / 10) * (H - U - O);
   const MARKEN_Y = [0, 5, 10];
   const marken = $derived([5, 10, 15, 20, 25, 30].filter((m) => m >= von && m <= bis && (B > 360 || m % 10 === 0 || m === 5)));
   const lage = $derived(beschrifte(punkte, x, y, B));

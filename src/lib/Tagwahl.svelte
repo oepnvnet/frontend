@@ -1,7 +1,7 @@
-<script>
+<script lang="ts">
   import { Datumswahl, Wahl } from "@oepnvnet/style";
-  import { setze, weg } from "./weg.svelte.js";
-  import { BEGINN, gewaehlterTag, tag, tagGewaehlt } from "./zeit.js";
+  import { setze, weg } from "./weg.svelte.ts";
+  import { BEGINN, gewaehlterTag, tag, tagGewaehlt } from "./zeit.ts";
 
   /**
    * Wählt den Tag, um den es auf der Seite geht: gestern, heute (die letzten 24 Stunden) oder ein Datum aus dem
@@ -12,13 +12,13 @@
   const gewaehlt = $derived(gewaehlterTag(weg.frage));
   const art = $derived(!tagGewaehlt(weg.frage) ? "heute" : gewaehlt === tag(-1) ? "gestern" : "datum");
 
-  function waehle(a) {
+  function waehle(a: string) {
     if (a === "gestern") setze({ tag: tag(-1) });
     if (a === "heute") setze({ tag: "" });
   }
 
   // Der heutige Tag aus dem Kalender ist „Heute“
-  const nimmDatum = (t) => t && setze({ tag: t === tag(0) ? "" : t });
+  const nimmDatum = (t: string) => { if (t) setze({ tag: t === tag(0) ? "" : t }); };
 </script>
 
 <div class="wahlzeile tagwahl">

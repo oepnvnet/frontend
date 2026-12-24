@@ -1,8 +1,8 @@
-<script>
+<script lang="ts">
   import { Feld, Fenster, Knopf, Kurzmeldung, Rundknopf } from "@oepnvnet/style";
-  import { holeEinmal } from "./daten.js";
-  import { teilAdresse, vorschauAdresse } from "./teilbild.js";
-  import { weg } from "./weg.svelte.js";
+  import { holeEinmal } from "./daten.ts";
+  import { teilAdresse, vorschauAdresse } from "./teilbild.ts";
+  import { weg } from "./weg.svelte.ts";
 
   /**
    * Teilt die Ansicht: ein Fenster zeigt das Bild, das Messenger und Netzwerke zum Link zeigen, darunter „Link kopieren“
@@ -15,7 +15,7 @@
   let text = $state("");
   let bildText = $state("");
   let textMax = $state(0);
-  let uhr, tipp;
+  let uhr: ReturnType<typeof setTimeout>, tipp: ReturnType<typeof setTimeout>;
 
   const kannTeilen = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const adresse = $derived(teilAdresse(weg, text, typeof location === "undefined" ? "" : location.origin));
@@ -28,7 +28,7 @@
   }
 
   // Das Bild folgt dem Text erst, wenn eine halbe Sekunde nichts getippt wurde
-  function tippe(e) {
+  function tippe(e: Event & { currentTarget: HTMLInputElement }) {
     text = e.currentTarget.value;
     clearTimeout(tipp);
     tipp = setTimeout(() => (bildText = text), 500);
@@ -51,7 +51,7 @@
       await navigator.share({ title: document.title, url: adresse });
       offen = false;
     } catch (e) {
-      if (e.name !== "AbortError") ohneAblage = true;
+      if ((e as Error).name !== "AbortError") ohneAblage = true;
     }
   }
 </script>
@@ -63,7 +63,7 @@
   <div class="teilen">
     <!-- Kennt der Server das Bild der Ansicht noch nicht (vor 0.3.25), steht das der Startseite da -->
     <img class="bild" src={vorschauAdresse(weg, bildText)} alt="So erscheint der Link in Messengern und Netzwerken" width="1200" height="630"
-      onerror={(e) => { if (!e.currentTarget.src.endsWith("/vorschau.png")) e.currentTarget.src = "/vorschau.png"; }} />
+      onerror={(e) => { const bild = e.currentTarget as HTMLImageElement; if (!bild.src.endsWith("/vorschau.png")) bild.src = "/vorschau.png"; }} />
     {#if textMax}
       <Feld name="Eigener Text im Bild" wert={text} platzhalter="Was du dazu sagen willst" maxlength={textMax} oninput={tippe} />
     {/if}

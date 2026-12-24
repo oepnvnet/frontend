@@ -1,7 +1,13 @@
-<script>
+<script lang="ts">
   import { Knopf, Liste, Zeitfenster } from "@oepnvnet/style";
   import Ortssuche from "../../lib/Ortssuche.svelte";
-  import { pruefeFelder, TAGESARTEN } from "./frage.js";
+  import { pruefeFelder, TAGESARTEN, type Reisefrage } from "./frage.ts";
+  import type { Tagesart } from "../../lib/antworten.ts";
+
+  interface Props {
+    frage: Reisefrage;
+    onfrage?: (neu: Reisefrage) => void;
+  }
 
   /**
    * Die Frage in einer Zeile: Von, Nach, an welchen Tagen, das Zeitfenster der Abfahrt, und „Prüfen“.
@@ -9,11 +15,11 @@
    * onfrage(neu) kommt mit der geprüften Eingabe in derselben Form. Fehlt etwas, sagt es das Feld selbst, und erst
    * nach „Prüfen“; wer weitertippt, nimmt die Meldung weg.
    */
-  let { frage, onfrage } = $props();
+  let { frage, onfrage }: Props = $props();
 
   let von = $state("");
   let nach = $state("");
-  let tage = $state("werktag");
+  let tage = $state<Tagesart>("werktag");
   let vonH = $state(6);
   let bisH = $state(9);
   let fehler = $state({ von: "", nach: "" });
@@ -25,7 +31,7 @@
 
   const id = $props.id();
 
-  function absenden(e) {
+  function absenden(e: SubmitEvent) {
     e.preventDefault();
     fehler = pruefeFelder(von, nach);
     if (fehler.von || fehler.nach) return;

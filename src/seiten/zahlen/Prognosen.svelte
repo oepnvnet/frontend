@@ -1,17 +1,22 @@
-<script>
+<script lang="ts">
   import { prozent } from "@oepnvnet/style";
-  import { messe } from "./messe.js";
+  import { messe } from "./messe.ts";
+  import type { Prognosereihe } from "./prognosen.ts";
+
+  interface Props {
+    reihen: Prognosereihe[];
+  }
 
   /**
    * Je Vorlauf ein Balken von 0 bis 100 % über alle geprüften Halte: auf 1 Minute genau (grün), 1 bis 3 Minuten
    * daneben (gelb), mehr als 3 Minuten (rot). Alle drei Farben stehen in einer kurzen Zeile darüber; Zahlen stehen nur
-   * in Stücken, die breit genug dafür sind. reihen: aus reihen() in prognosen.js.
+   * in Stücken, die breit genug dafür sind. reihen: aus reihen() in prognosen.ts.
    */
-  let { reihen } = $props();
+  let { reihen }: Props = $props();
 
   let balkenBreite = $state(0);
   // Eine Prozentzahl („12 %“) braucht rund 42 Pixel Breite; engere Stücke bleiben ohne Text, damit nichts abgeschnitten wird
-  const zeigt = (anteil) => (balkenBreite ? (anteil / 100) * balkenBreite >= 42 : anteil >= 12);
+  const zeigt = (anteil: number) => (balkenBreite ? (anteil / 100) * balkenBreite >= 42 : anteil >= 12);
 </script>
 
 <div class="prognosen">

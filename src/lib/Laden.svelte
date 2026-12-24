@@ -1,7 +1,13 @@
-<script>
+<script lang="ts" generics="T">
   import { Geruest, Knopf, Leer } from "@oepnvnet/style";
-  import { untrack } from "svelte";
-  import { ladend } from "./ladend.svelte.js";
+  import { untrack, type Snippet } from "svelte";
+  import { ladend } from "./ladend.svelte.ts";
+
+  interface Props {
+    frage: () => T | Promise<T>;
+    zeilen?: number;
+    children?: Snippet<[T]>;
+  }
 
   /**
    * Zeigt Daten, sobald sie da sind. `frage`: eine Funktion, die ein Versprechen liefert; liest sie Zustand,
@@ -9,16 +15,16 @@
    * erst, wenn es länger als 300 ms dauert und noch nichts da ist. `zeilen`: Höhe des Gerüsts.
    * Inhalt: {#snippet children(daten)}. Ein Fehler steht als Satz mit „Noch einmal versuchen“.
    */
-  let { frage, zeilen = 3, children } = $props();
+  let { frage, zeilen = 3, children }: Props = $props();
 
-  let daten = $state();
-  let fehler = $state(null);
+  let daten = $state<T>();
+  let fehler = $state<Error | null>(null);
   let langsam = $state(false);
   let versuch = $state(0);
 
   // Wartet dieser Teil auf seine ersten Daten, zählt er in `ladend`; mit Daten oder Fehler nicht mehr
   let wartet = false;
-  const warte = (ja) => {
+  const warte = (ja: boolean) => {
     if (ja === wartet) return;
     wartet = ja;
     // untrack: ladend.n zu lesen machte jedes Laden auf der Seite von jedem anderen abhängig
@@ -34,7 +40,7 @@
     const uhr = setTimeout(() => { if (aktuell) langsam = true; }, 300);
     fehler = null;
     // frage läuft hier im Effekt, damit der Zustand, den sie liest, ein neues Laden auslöst
-    let antwort;
+    let antwort: Promise<T>;
     try { antwort = Promise.resolve(frage()); } catch (e) { antwort = Promise.reject(e); }
     antwort.then(
       (d) => { if (aktuell) { daten = d; langsam = false; warte(false); } },
@@ -49,7 +55,7 @@
     {#snippet aktion()}<Knopf art="zweit" onclick={() => versuch++}>Noch einmal versuchen</Knopf>{/snippet}
   </Leer>
 {:else if daten !== undefined}
-  {@render children?.(daten)}
+  {@render children?.(daten as T)}
 {:else if langsam}
   <Geruest {zeilen} />
 {/if}

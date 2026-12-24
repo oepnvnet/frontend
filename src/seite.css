@@ -5,7 +5,7 @@ html { scrollbar-gutter: stable; }
 /* Kurze Seiten enden nicht in leerem Raum: der Fuß schließt direkt an den Inhalt an und füllt den Rest des Bildschirms */
 #seite > footer { flex: 1 0 auto; }
 .seitenrahmen { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 var(--a-5) var(--a-7); }
-/* Solange ein Teil auf seine ersten Daten wartet, bleibt der Fuß unter dem Bildschirm (lib/ladend.svelte.js) */
+/* Solange ein Teil auf seine ersten Daten wartet, bleibt der Fuß unter dem Bildschirm (lib/ladend.svelte.ts) */
 .seitenrahmen.laedt { min-height: 100dvh; }
 /* Abstand unter dem Kopf: der Kopf aus @oepnvnet/style hat keinen eigenen Rand */
 .seitenrahmen > main { padding-top: var(--a-6); }

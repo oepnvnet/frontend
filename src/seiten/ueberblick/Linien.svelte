@@ -1,19 +1,27 @@
-<script>
+<script lang="ts">
   import { Balkenliste, Knopf, Verweis, Wahl, prozent, stufe } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
-  import { hole, holeEinmal } from "../../lib/daten.js";
-  import { pfad } from "../../lib/weg.svelte.js";
-  import { ausschnitt, fenster } from "../../lib/zeit.js";
-  import { glaubhaft, LINIE_MIN_HALTE, LINIE_UNGLAUBHAFT, linieGesagt } from "../abfrage/abfrage.js";
-  import { listenZeilen } from "../erkunden/erkunden.js";
-  import { linienName } from "../linie/linie.js";
+  import { hole, holeEinmal } from "../../lib/daten.ts";
+  import { pfad } from "../../lib/weg.svelte.ts";
+  import { ausschnitt, fenster } from "../../lib/zeit.ts";
+  import { glaubhaft, LINIE_MIN_HALTE, LINIE_UNGLAUBHAFT, linieGesagt } from "../abfrage/abfrage.ts";
+  import { listenZeilen } from "../erkunden/erkunden.ts";
+  import { linienName } from "../linie/linie.ts";
+  import type { Eintrag } from "../../lib/antworten.ts";
+  import type { Zeile } from "../../lib/typen.ts";
+
+  interface Props {
+    t: string;
+    heute: boolean;
+    mitTag: boolean;
+  }
 
   /**
    * Linien und Verkehrsunternehmen des Tags, die mit der schlechtesten Pünktlichkeit zuerst. Erst auf Wunsch: der
    * Überblick bleibt kurz. Jede Linie führt zu ihrer Seite, jedes Unternehmen nach Erkunden; dort stehen alle als Liste
    * mit CSV. t: der Tag, mitTag: ob die Adresse ihn nennt (sonst gelten die letzten 24 Stunden, wenn der Server sie kennt).
    */
-  let { t, heute, mitTag } = $props();
+  let { t, heute, mitTag }: Props = $props();
 
   let offen = $state(false);
   let art = $state("linie");
@@ -35,8 +43,8 @@
         const eintraege = roh?.eintraege ?? [];
         const verdaechtig = new Set(eintraege.filter((e) => e.kennzahl != null && e.kennzahl < LINIE_UNGLAUBHAFT && (e.mit_echtzeit ?? 0) >= LINIE_MIN_HALTE)
           .map((e) => linienName(e.wert).betreiber).filter(Boolean));
-        const zeilen = eintraege.filter((e) => glaubhaft(e, verdaechtig))
-          .map((e) => ({ name: linieGesagt(e.wert), wert: e.kennzahl, text: prozent(e.kennzahl), stufe: stufe(e.kennzahl), href: pfad("linie", e.wert) }));
+        const zeilen = eintraege.filter((e): e is Eintrag & { kennzahl: number } => glaubhaft(e, verdaechtig))
+          .map((e): Zeile => ({ name: linieGesagt(e.wert), wert: e.kennzahl, text: prozent(e.kennzahl), stufe: stufe(e.kennzahl), href: pfad("linie", e.wert) }));
         return { zeilen, erkunden };
       }
       return { ...listenZeilen(roh, { schluessel: a, werte: "liste" }, "puenktlichkeit", { von: zeit.stunden ? "" : tag, bis: zeit.stunden ? "" : tag }), erkunden };

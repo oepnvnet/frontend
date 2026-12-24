@@ -1,15 +1,23 @@
-<script>
+<script lang="ts">
   import { prozent, stufe } from "@oepnvnet/style";
-  import { messe } from "./messe.js";
+  import { messe } from "./messe.ts";
 
   /**
    * Je Wochentag eine Spalte: jeder Tag ein Punkt, von links nach rechts in zeitlicher Folge, der Strich ist das Mittel.
-   * Unter der Spalte Wochentag und Mittel. spalten: aus wochentage() in wochentage.js. beste: Index der besten Spalte.
+   * Unter der Spalte Wochentag und Mittel. spalten: aus wochentage() in wochentage.ts. beste: Index der besten Spalte.
    */
-  import { pfad } from "../../lib/weg.svelte.js";
+  import { pfad } from "../../lib/weg.svelte.ts";
+  import type { Wochenspalte } from "./wochentage.ts";
+
+  interface Props {
+    spalten: Wochenspalte[];
+    beste?: number;
+    von?: string;
+    bis?: string;
+  }
 
   /* Ein Klick auf einen Tag zeigt seinen Überblick, einer auf den Wochentag ihn in Erkunden (von, bis: der Zeitraum) */
-  let { spalten, beste = -1, von = "", bis = "" } = $props();
+  let { spalten, beste = -1, von = "", bis = "" }: Props = $props();
 
   let gemessen = $state(0);
   const B = $derived(gemessen || 560);
@@ -19,17 +27,17 @@
   // Gleiche Prozentskala wie auf dem Rest der Seite: 60 bis 100 % (oder tiefer, falls ein Tag darunter liegt)
   const achse = $derived({ von: Math.min(60, Math.max(0, Math.floor((Math.min(...alle) - 2) / 10) * 10)), bis: 100 });
   const marken = $derived.by(() => {
-    const m = [];
+    const m: number[] = [];
     const schritt = achse.bis - achse.von > 40 ? 20 : 10;
     for (let p = achse.von; p <= achse.bis; p += schritt) m.push(p);
     return m;
   });
-  const y = (p) => O + ((achse.bis - p) / (achse.bis - achse.von)) * (H - U - O);
+  const y = (p: number) => O + ((achse.bis - p) / (achse.bis - achse.von)) * (H - U - O);
   const spalte = $derived((B - L) / 7);
-  const mitte = (i) => L + spalte * (i + 0.5);
+  const mitte = (i: number) => L + spalte * (i + 0.5);
   // Die Tage einer Spalte nebeneinander auf 60 Prozent ihrer Breite
-  const xTag = (i, k, n) => mitte(i) + (n > 1 ? (k / (n - 1) - 0.5) * spalte * 0.6 : 0);
-  const titel = (t) => new Date(t.tag + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) + ": " + prozent(t.anteil, 1) + " pünktlich";
+  const xTag = (i: number, k: number, n: number) => mitte(i) + (n > 1 ? (k / (n - 1) - 0.5) * spalte * 0.6 : 0);
+  const titel = (t: { tag: string; anteil: number }) => new Date(t.tag + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }) + ": " + prozent(t.anteil, 1) + " pünktlich";
 </script>
 
 <svg use:messe={(b) => (gemessen = b)} class="bild" viewBox="0 0 {B} {H}" width="100%" role="img" aria-label="Pünktlichkeit jedes Tages, nach Wochentag geordnet">

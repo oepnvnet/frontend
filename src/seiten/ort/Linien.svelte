@@ -1,13 +1,21 @@
-<script>
+<script lang="ts">
   import { Balkenliste } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
-  import { linienAmHalt, linienfrage } from "./linien.js";
+  import { linienAmHalt, linienfrage } from "./linien.ts";
+  import type { Holen } from "../../lib/daten.ts";
+  import type { Serverfehler } from "../../lib/typen.ts";
+
+  interface Props {
+    halt: string;
+    tag: string;
+    lies: Holen;
+  }
 
   /** Die Linien an einem Halt an einem Tag, jede mit ihrer Pünktlichkeit und ihrer Seite. halt, tag, lies wie auf der Ortsseite. */
-  let { halt, tag, lies } = $props();
+  let { halt, tag, lies }: Props = $props();
 
   // 400: den Halt gibt es an dem Tag nicht, dann fehlt der Teil; andere Fehler stehen da
-  const ohneEingabefehler = (e) => { if (e?.status === 400) return null; throw e; };
+  const ohneEingabefehler = (e: Serverfehler | null) => { if (e?.status === 400) return null; throw e; };
 
   const frage = $derived.by(() => { const l = lies, h = halt, t = tag; return async () => {
     const [v, z] = await Promise.all([l("/erkunden/verbindungen", linienfrage(h, t)).catch(ohneEingabefehler), l("/erkunden/linien", linienfrage(h, t, "linie")).catch(() => null)]);

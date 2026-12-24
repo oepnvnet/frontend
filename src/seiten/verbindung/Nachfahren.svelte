@@ -1,15 +1,21 @@
-<script>
+<script lang="ts">
   import { Hinweis, Knopf } from "@oepnvnet/style";
   import Laden from "../../lib/Laden.svelte";
-  import { holeEinmal } from "../../lib/daten.js";
-  import { nachfahrAdresse, nachgefahren } from "./nachfahren.js";
+  import { holeEinmal } from "../../lib/daten.ts";
+  import { nachfahrAdresse, nachgefahren, type Fahrtwahl } from "./nachfahren.ts";
+
+  interface Props {
+    von: string;
+    nach: string;
+    fahrt: Fahrtwahl;
+  }
 
   /**
    * Eine Abfahrt an einem Tag nachgefahren: zuerst, wann man ankam, dann jeder Abschnitt mit Abfahrt und Ankunft,
    * auf Wunsch mit allen Halten. von, nach: Start und Ziel der Reise. fahrt: { tag, ab }.
    * Ein vergangener Tag ändert sich nicht mehr; die Antwort gilt für die Sitzung.
    */
-  let { von, nach, fahrt } = $props();
+  let { von, nach, fahrt }: Props = $props();
 
   const frage = $derived.by(() => { const v = von, n = nach, f = fahrt; return async () => nachgefahren(await holeEinmal(nachfahrAdresse(v, n, f))); });
   let halteOffen = $state(false);
@@ -51,7 +57,7 @@
           {/if}
         {/each}
       </ol>
-      {#if n.abschnitte.some((a) => a.halte?.length > 2)}
+      {#if n.abschnitte.some((a) => a.art === "fahrt" && a.halte.length > 2)}
         <div class="mehr"><Knopf art="text" onclick={() => (halteOffen = !halteOffen)}>{halteOffen ? "Nur die Abschnitte" : "Alle Halte zeigen"}</Knopf></div>
       {/if}
     {/snippet}
