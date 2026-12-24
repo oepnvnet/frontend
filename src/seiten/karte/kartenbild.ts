@@ -44,7 +44,7 @@ const TREFFER_PX = 14;
 /** Punkte, die so nah beieinander liegen, verdecken sich: ein Klick kann nicht wissen, welcher gemeint ist */
 const VERDECKT_PX = 6;
 /** Ab hier werden aus Punkten Schilder mit der Linie, mit gewählter Linie schon weiter draußen; so weit reicht der Übergang */
-const SCHILD_AB = 13.3, SCHILD_AB_LINIE = 8, SCHILD_UEBERGANG = 0.15;
+const SCHILD_AB = 13.3, SCHILD_AB_LINIE = 7, SCHILD_UEBERGANG = 0.15;
 /** So oft fragt die Karte ihre Ebenen neu, in Millisekunden; Halte ändern sich nur mit dem Fahrplan */
 const EBENEN_TAKT_MS = 60_000, HALTE_HALTBAR_MS = 3_600_000;
 
@@ -249,7 +249,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     if (linienfahrzeuge) gefiltert.unshift({ kachel: "linie", daten: linienfahrzeuge });
     flotte.uebernehme(gefiltert, Date.now(), linienfahrzeuge ? ["linie", ...zuletztGeladen.geladen] : zuletztGeladen.geladen);
     zeichneWege();
-    quelle("zellen")?.setData(zellenGeoJSON(flotte.zellen, gezeigteKlassen));
+    quelle("zellen")?.setData(zellenGeoJSON(linie ? [] : flotte.zellen, gezeigteKlassen));
     zuletztVersion = -1;
     zeichneFahrzeuge();
     const imBild = flotte.liste.length;

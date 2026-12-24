@@ -298,32 +298,28 @@
     });
   });
 
+  /** So viel der Karte deckt die Tafel auf schmalen Schirmen höchstens zu (max-height unten). */
+  const TAFEL_HOCH = 0.55;
   // Die Tafel deckt rechts (breit) oder unten (schmal) einen Teil der Karte zu. Ihr Platz ist Rand der Karte: Die Mitte
   // (aus der Adresse, beim Zoomen mit den Knöpfen, beim Passen einer Fahrt) liegt so im freien Teil, das gewählte
   // Fahrzeug nicht unter der Tafel.
   $effect(() => {
     const offen = gewaehlt?.art, b = bild;
     if (!b) return;
-    const tafel = offen ? behaelter?.parentElement?.querySelector(".tafel") : null;
-    // Nur wenn er sich ändert, und nie im Flug: setPadding hielte die Karte an, bevor sie bei der Linie ankommt. Wächst die Tafel
-    // unterdessen (die Fahrzeuge der Linie kommen nach), gilt ihr neuer Platz danach
-    let vorbei = false, fliegt = false;
+    const flaeche = behaelter!.parentElement!;
+    const tafel = offen ? flaeche.querySelector(".tafel") : null;
+    // Nur wenn er sich ändert: setPadding hält auch mit denselben Werten einen laufenden Flug der Karte an
     const rand = (right: number, bottom: number) => {
       const jetzt = b.karte.getPadding();
-      if (jetzt.right === right && jetzt.bottom === bottom) return;
-      if (!fliegt || !b.karte.isMoving()) return void b.karte.setPadding({ top: 0, left: 0, right, bottom });
-      b.karte.once("moveend", () => { if (!vorbei) rand(right, bottom); });
+      if (jetzt.right !== right || jetzt.bottom !== bottom) b.karte.setPadding({ top: 0, left: 0, right, bottom });
     };
     if (!tafel) return rand(0, 0);
-    const setze = () => {
-      const r = tafel.getBoundingClientRect(), breit = innerWidth > 760;
-      rand(breit ? Math.round(r.width) : 0, breit ? 0 : Math.round(r.height));
-    };
+    // Schmal gilt gleich der größte Platz der Tafel: Sie wächst, wenn ihre Zeilen kommen, und dann fliegt die Karte schon
+    const setze = () => (innerWidth > 760 ? rand(Math.round(tafel.getBoundingClientRect().width), 0) : rand(0, Math.round(flaeche.clientHeight * TAFEL_HOCH)));
     setze();
-    fliegt = true; // ab hier kommt jede Änderung von der wachsenden Tafel, nicht vom Öffnen
     const beobachter = new ResizeObserver(setze);
-    beobachter.observe(tafel);
-    return () => { vorbei = true; beobachter.disconnect(); };
+    beobachter.observe(flaeche);
+    return () => beobachter.disconnect();
   });
 
   function waehleVerkehr(w: Verkehr) {
