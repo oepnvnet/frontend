@@ -1,5 +1,5 @@
 // Prüft, dass die Tafel des gewählten Fahrzeugs nichts von ihm verdeckt: Kommt es aus der Adresse, liegen die Halte
-// seiner Fahrt (ohne mitte) oder es selbst (mit mitte) im freien Teil der Karte, rechts neben der Tafel (breit) oder
+// seiner Fahrt (ohne mitte) oder die Mitte aus der Adresse (mit mitte) im freien Teil der Karte, rechts neben der Tafel (breit) oder
 // über ihr (schmal). Dazu, dass „Zurück“ im Browser die Tafel eines angeklickten Fahrzeugs schließt.
 //
 //   OEPNV_KARTE=beispiel npm run dev
@@ -18,14 +18,14 @@ for (const [w, h] of [[1440, 900], [360, 740]]) {
     const f = t.fahrzeuge[3];
     await s.goto(`${B}/karte?fahrzeug=${f.id}` + (mitMitte ? `&mitte=${f.lat},${f.lon}&zoom=13` : ""));
     await s.waitForTimeout(5000);
-    const r = await s.evaluate(([id, mitMitte]: [string, boolean]) => {
-      const { karte, lageVon } = window.__karte!, c = karte.getContainer().getBoundingClientRect(), t = document.querySelector(".tafel")!.getBoundingClientRect();
+    const r = await s.evaluate(([lon, lat, mitMitte]: [number, number, boolean]) => {
+      const { karte } = window.__karte!, c = karte.getContainer().getBoundingClientRect(), t = document.querySelector(".tafel")!.getBoundingClientRect();
       const frei = (p: { x: number; y: number }) => c.x + p.x >= c.x && c.y + p.y >= c.y && (innerWidth > 760 ? c.x + p.x < t.x : c.y + p.y < t.y);
-      const pts = mitMitte ? [karte.project(lageVon(id)!)] : karte.querySourceFeatures("halte").map((q) => karte.project((q.geometry as GeoJSON.Point).coordinates as [number, number]));
+      const pts = mitMitte ? [karte.project([lon, lat])] : karte.querySourceFeatures("halte").map((q) => karte.project((q.geometry as GeoJSON.Point).coordinates as [number, number]));
       return { n: pts.length, frei: pts.every(frei) };
-    }, [f.id, mitMitte] as [string, boolean]);
-    console.log(w, mitMitte ? "Fahrzeug aus der Adresse" : "Fahrt gepasst", r.n, r.frei ? "frei" : "UNTER DER TAFEL");
-    if (!r.frei) fehler++;
+    }, [f.lon, f.lat, mitMitte] as [number, number, boolean]);
+    console.log(w, mitMitte ? "Mitte aus der Adresse" : "Fahrt gepasst", r.n, !r.n ? "KEINE HALTE GEZEICHNET" : r.frei ? "frei" : "UNTER DER TAFEL");
+    if (!r.frei || !r.n) fehler++;
     if (!mitMitte) fehler += await pruefeHalte(s, w);
   }
 }

@@ -23,7 +23,7 @@ await seite.waitForSelector(".tafel", { timeout: 30000 });
 await seite.waitForTimeout(1500);
 const vorher = zooms.length;
 // näher heran wie mit dem Mausrad
-const k = await seite.locator(".karte canvas").boundingBox() ?? (() => { throw new Error("Die Karte ist nicht zu sehen."); })();
+const k = await seite.locator(".karte .maplibregl-canvas").boundingBox() ?? (() => { throw new Error("Die Karte ist nicht zu sehen."); })();
 await seite.mouse.move(k.x + k.width / 3, k.y + k.height / 2);
 for (let i = 0; i < 14; i++) { await seite.mouse.wheel(0, -250); await seite.waitForTimeout(60); }
 await seite.waitForTimeout(2500);

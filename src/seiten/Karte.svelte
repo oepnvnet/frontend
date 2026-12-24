@@ -183,10 +183,15 @@
     const offen = Boolean(gewaehlt || auswahl), b = bild;
     if (!b) return;
     const tafel = offen ? behaelter?.parentElement?.querySelector(".tafel") : null;
-    if (!tafel) { b.karte.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }); return; }
+    // Nur wenn er sich ändert: setPadding hält auch mit denselben Werten einen laufenden Flug der Karte an
+    const rand = (right: number, bottom: number) => {
+      const jetzt = b.karte.getPadding();
+      if (jetzt.right !== right || jetzt.bottom !== bottom) b.karte.setPadding({ top: 0, left: 0, right, bottom });
+    };
+    if (!tafel) return rand(0, 0);
     const setze = () => {
       const r = tafel.getBoundingClientRect(), breit = innerWidth > 760;
-      b.karte.setPadding({ top: 0, left: 0, right: breit ? Math.round(r.width) : 0, bottom: breit ? 0 : Math.round(r.height) });
+      rand(breit ? Math.round(r.width) : 0, breit ? 0 : Math.round(r.height));
     };
     setze();
     const beobachter = new ResizeObserver(setze);

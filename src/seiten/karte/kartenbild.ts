@@ -146,6 +146,8 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   karte.on("load", () => {
     // Die Fahrzeuge über allem, auch über den Namen: Kein Name verdeckt einen Punkt
     karte.addLayer(ebene);
+    // Kam die Fahrt aus der Adresse, bevor die Karte ihre Quellen hatte, wird sie jetzt gezeichnet
+    if (gezeigteFahrt) zeigeFahrt(gezeigteFahrt);
     lade();
     starte();
     pruefUhr = setInterval(() => { if (sichtbar && lader.istFaellig()) lade(); }, 1000);
@@ -297,7 +299,9 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   }
 
   /** Zeichnet die Fahrt des gewählten Fahrzeugs (Antwort von /karte/fahrzeug) oder nichts. jetzt: Sekunden. */
+  let gezeigteFahrt: Fahrzeugdetail | null = null;
   function zeigeFahrt(detail: Fahrzeugdetail | null, jetzt = Date.now() / 1000) {
+    gezeigteFahrt = detail;
     const fahrt: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] }, halte: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
     if (detail) {
       // Der Abschnitt, auf dem es gerade ist: der erste Halt, dessen Ankunft noch kommt

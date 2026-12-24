@@ -60,7 +60,7 @@ await seite.evaluate((id) => {
   });
 }, ziel.id);
 
-const k = await seite.locator(".karte canvas").boundingBox() ?? (() => { throw new Error("Die Karte ist nicht zu sehen."); })();
+const k = await seite.locator(".karte .maplibregl-canvas").boundingBox() ?? (() => { throw new Error("Die Karte ist nicht zu sehen."); })();
 const x = k.x + ziel.x, y = k.y + ziel.y;
 await seite.mouse.move(x, y);
 await seite.waitForSelector(".zeiger", { timeout: 5000 });
