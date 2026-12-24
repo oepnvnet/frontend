@@ -39,13 +39,14 @@ describe("Kartengrund", () => {
     for (const n of schriften) expect(existsSync(`public${GLYPHEN.replace("{fontstack}", n).replace("{range}", "0-255")}`)).toBe(true);
   });
 
-  it("legt die Fahrt des gewählten Fahrzeugs über Straßen und Gleise und die Namen über alles außer den Fahrzeugen", () => {
+  it("legt die Fahrt des gewählten Fahrzeugs über Straßen und Gleise und die Namen über alles außer Kreuzen und Fahrzeugen", () => {
     const reihe = ids(stil(KACHELN, HELL));
     const wo = (id: string) => reihe.indexOf(id);
     for (const unten of ["autobahnen", "hauptstrassen", "gleise", "grenzen", "wege"]) expect(wo(unten)).toBeLessThan(wo("fahrt-vor"));
     expect(wo("halte")).toBeLessThan(wo("namen-orte"));
-    // Die Fahrzeuge kommen als eigene Ebene zuletzt dazu (kartenbild.ts): Die letzte Ebene im Stil ist ein Name
-    expect(reihe.at(-1)).toMatch(/^namen-/);
+    // Nur das Kreuz an einem ausgelassenen Halt liegt darüber; die Fahrzeuge kommen als eigene Ebene zuletzt dazu (kartenbild.ts)
+    expect(reihe.at(-1)).toBe("halte-aus");
+    expect(reihe.at(-2)).toMatch(/^namen-/);
   });
 
   it("zeichnet Luftlinien gestrichelt, auch in der Fahrt des gewählten Fahrzeugs", () => {

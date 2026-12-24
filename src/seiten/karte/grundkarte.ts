@@ -134,8 +134,6 @@ function eigeneEbenen(f: Seitenfarben, p: Kartenfarben): LayerSpecification[] {
         "symbol-sort-key": ["-", ["*", ["get", "n"], ["get", "anteil"]]],
       },
     },
-    // Halte, die die gewählte Fahrt auslässt
-    { id: "halte-aus", type: "symbol", source: "halte", filter: wahr("aus"), layout: { "icon-image": "ausfall", "icon-size": 0.7, "icon-overlap": "always" } },
     { id: "halt-gewaehlt", type: "circle", source: "halt-gewaehlt", paint: { "circle-color": f.gelb, "circle-radius": 9, "circle-stroke-color": f.tinte, "circle-stroke-width": 2.5 } },
     { id: "ich", type: "circle", source: "ich", paint: { "circle-color": f.gelb, "circle-radius": 7, "circle-stroke-color": f.tinte, "circle-stroke-width": 2 } },
   ];
@@ -148,12 +146,15 @@ const haltnamen = (f: Seitenfarben): LayerSpecification[] => [{
   paint: { "text-color": f.tinte, "text-halo-color": f.grund, "text-halo-width": 1.5 },
 }];
 
+/** Halte, die die gewählte Fahrt auslässt. Liegen über den Namen, sonst verdeckt ein Stadtteil das Kreuz. */
+const AUSGELASSEN: LayerSpecification = { id: "halte-aus", type: "symbol", source: "halte", filter: wahr("aus"), layout: { "icon-image": "ausfall", "icon-size": 0.7, "icon-overlap": "always" } };
+
 /** Alle Ebenen in ihrer Reihenfolge; ohne Kartengrund nur die eigenen auf ruhiger Fläche. */
 function ebenen(f: Seitenfarben, mitGrund: boolean): LayerSpecification[] {
   const p = kartenfarben(f);
-  if (!mitGrund) return [{ id: "grund", type: "background", paint: { "background-color": p.land } }, ...eigeneEbenen(f, p)];
+  if (!mitGrund) return [{ id: "grund", type: "background", paint: { "background-color": p.land } }, ...eigeneEbenen(f, p), AUSGELASSEN];
   // MapLibre setzt die Namen von oben nach unten: Was hier später steht, bekommt zuerst Platz
-  return [...flaechen(p), ...linien(p), ...eigeneEbenen(f, p), ...haltnamen(f), ...namen(p)];
+  return [...flaechen(p), ...linien(p), ...eigeneEbenen(f, p), ...haltnamen(f), ...namen(p), AUSGELASSEN];
 }
 
 /**
