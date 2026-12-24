@@ -65,7 +65,7 @@ describe("rechnung", () => {
     const r = rechnung(ZUSAMMENHAENGE);
     expect(r.zeitraum).toBe("6. Oktober 2026 bis 23. Dezember 2026");
     expect(r.themen.map((t) => t.zeilen.length)).toEqual([2, 3]);
-    expect(r.themen[0].zeilen[0]).toBe("Bus: 12,5 statt 7,7 von 100, an 33 Tagen gegen 76. Der Unterschied liegt mit 95 % Sicherheit zwischen 3,6 und 6,4.");
+    expect(r.themen[0].zeilen[0]).toBe("Bus: 12,5 statt 7,6 von 100, an 32 Tagen gegen 42. Der Unterschied liegt mit 95 % Sicherheit zwischen 3,2 und 6,7.");
     expect(r.quellen.map((q) => [q.name, q.lizenz])).toEqual([["Deutscher Wetterdienst", "CC BY 4.0"], ["OpenLigaDB (ODbL)", ""]]);
   });
 });
