@@ -44,6 +44,7 @@ Die Seite ist der Pfad, die Wahl steht als lesbare Parameter dahinter. Vorgaben 
 | `/erkunden?von=&bis=&kennzahl=&toleranz=&gattung=ICE&nicht_bundesland=Bayern` | eine Kennzahl für einen frei gewählten Ausschnitt |
 | `/abfrage?…&je=linie,stunde` | wie Erkunden, aufgeteilt nach bis zu drei Dimensionen |
 | `/lage?tag=&zeit=08:30&wissen=stand` | das Netz zu einem Zeitpunkt |
+| `/api` | Daten für eigene Programme; Fragen und Beispiele kommen aus `/api/v1/openapi.json` des Servers |
 
 Der Server liefert für jede dieser Adressen `index.html` aus und setzt dabei die Platzhalter `%%TITEL%%`, `%%BESCHREIBUNG%%`, `%%NAME%%`, `%%ADRESSE%%`, `%%QUELLCODE%%` und `%%STRUKTUR%%`. Verweise der früheren Oberfläche (`#{…}` im Anker, `?sicht=`) übersetzt die Seite einmal in die neue Adresse.
 
