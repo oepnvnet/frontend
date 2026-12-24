@@ -2,6 +2,7 @@
 
 import { stufeVerspaetung } from "@oepnvnet/style";
 import { pfad } from "../../lib/weg.svelte.ts";
+import { fernzug, zugGesagt, zugTitel } from "../../lib/zuege.ts";
 import type { Fahrtstufe } from "@oepnvnet/style";
 import type { Fahrzeugdetail, Fahrzeugkopf } from "../../lib/antworten.ts";
 
@@ -48,9 +49,9 @@ export function name(f: Fahrzeug) {
   if (!f) return "";
   const linie = String(f.linie ?? "").trim();
   if (hatZugnummer(f) && f.klasse === "zug") {
-    // Fernzüge nennt man mit Nummer ("ICE 578"); steht die Art schon als Linie da, kommt die Nummer dazu
-    if (!linie || linie === f.art || /^[A-Z]+$/.test(linie)) return `${linie || artName(f.art)} ${f.nummer}`;
-    return linie;
+    // Fernzüge nennt man mit ihrer Nummer ("ICE 578"), auch wenn der Fahrplan ihre Linie nennt; ist nur die Art bekannt, ebenso
+    if (!fernzug(linie) && (!linie || linie === f.art || /^[A-Z]+$/.test(linie))) return `${linie || artName(f.art)} ${f.nummer}`;
+    return zugTitel(linie, f.nummer);
   }
   if ((f.klasse === "bus" || f.klasse === "sonst") && /^\d/.test(linie)) return `Bus ${linie}`;
   if (f.klasse === "stadtbahn" && /^\d/.test(linie)) return `${artName(f.art) === "U-Bahn" ? "U" : "Tram "}${linie}`;
@@ -70,6 +71,12 @@ export function verspaetungText(f: Fahrzeug): { text: string; stufe: Fahrtstufe 
   if (m > 0) return { text: `${m} ${m === 1 ? "Minute" : "Minuten"} später`, stufe: stufeVerspaetung(m) };
   if (m < 0) return { text: `${-m} ${m === -1 ? "Minute" : "Minuten"} früher`, stufe: "gut" };
   return { text: "pünktlich", stufe: "gut" };
+}
+
+/** Die Verspätung kurz, für Schild und Liste; ohne gemeldete Zeiten „nach Fahrplan“. */
+export function verspaetungKurz(f: Fahrzeug): { text: string; stufe: Fahrtstufe } {
+  const v = verspaetungText(f);
+  return v.stufe === "ohne" ? { text: "nach Fahrplan", stufe: "ohne" } : v;
 }
 
 /** Uhrzeit HH:MM in Deutschland aus Unix-Sekunden. */
@@ -104,7 +111,7 @@ export function verweis(f: Fahrzeug) {
   if (!f) return null;
   if (hatZugnummer(f)) {
     const zug = `${String(f.linie ?? "").trim() || artName(f.art)} ${f.nummer}`;
-    return { href: pfad("zug", zug), text: `Wie pünktlich war ${zug} in den letzten vier Wochen?` };
+    return { href: pfad("zug", zug), text: `Wie pünktlich war ${zugGesagt(zug)} in den letzten vier Wochen?` };
   }
   if (f.linie && f.betreiber) return { href: pfad("linie", `${f.linie} · ${f.betreiber}`), text: `Wie pünktlich ist ${name(f)} sonst?` };
   return null;

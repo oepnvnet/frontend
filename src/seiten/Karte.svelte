@@ -3,11 +3,12 @@
   import { Fahrzeuglegende, Knopf, Rundknopf, Suche, Wahl } from "@oepnvnet/style";
   import { hole, holeEinmal } from "../lib/daten.ts";
   import { setze, weg } from "../lib/weg.svelte.ts";
+  import Fahrzeugauswahl from "./karte/Fahrzeugauswahl.svelte";
   import Fahrzeugtafel from "./karte/Fahrzeugtafel.svelte";
   import { VERKEHR, ansichtAus, frageAus, type Verkehr } from "./karte/adresse.ts";
   import { verlaufZuGrob } from "./karte/kacheln.ts";
   import { suchgruppen, type Suchort, type Treffer } from "./karte/suche.ts";
-  import { name, verspaetungText } from "./karte/worte.ts";
+  import { name, verspaetungKurz } from "./karte/worte.ts";
   import orteAdresse from "./karte/orte.json?url";
   import type { Fahrzeugdetail, Fahrzeugkopf, Kartenfahrzeug, Kartengrund } from "../lib/antworten.ts";
   import type { Serverfehler } from "../lib/typen.ts";
@@ -16,7 +17,8 @@
 
   /**
    * Die Karte: jeder Bus und jede Bahn, die gerade fährt, auf ihrem Weg. Über der Karte Suche, Wahl der Fahrzeuge
-   * und was die Farben heißen; ein Klick auf ein Fahrzeug zeigt seine Fahrt und die Tafel daneben.
+   * und was die Farben heißen; ein Klick auf ein Fahrzeug zeigt seine Fahrt und die Tafel daneben. Liegen mehrere auf
+   * einem Punkt, zeigt er sie als Liste. Welches Fahrzeug gewählt ist, sagt die Adresse.
    */
 
   const start = ansichtAus(weg.frage);
@@ -27,11 +29,14 @@
 
   let zustand = $state<Laderzustand | "kaputt">("laedt"); // laedt, bereit, rechnet, fehlt, fehler, start (MapLibre lädt)
   let satz = $state("");
+  let meldung = $state(""); // Antwort auf etwas, das jemand wollte und das nicht ging; bleibt, bis jemand sie schließt oder weitermacht
+  let langsam = $state(false); // die ersten Fahrzeuge lassen auf sich warten
   let stand = $state<Kartenstand | null>(null);
   let grundFehlt = $state(false); // Straßen und Orte im Hintergrund laden nicht
-  let zeiger = $state<{ daten: Kartenfahrzeug } | null>(null); // Fahrzeug unter dem Mauszeiger
+  let zeiger = $state<{ daten: Kartenfahrzeug; weitere: number } | null>(null); // Fahrzeug unter dem Mauszeiger
   let schild = $state<HTMLElement>(); // das Element mit seinem Namen; kartenbild.ts rückt es in jedem Bild an das Fahrzeug
   let gewaehlt = $state<{ id: string; daten: Fahrzeugkopf } | null>(null);
+  let auswahl = $state.raw<Kartenfahrzeug[] | null>(null); // mehrere Fahrzeuge auf einem Punkt, aus denen jemand wählt
   let detail = $state<Fahrzeugdetail | null>(null);
   let detailFehler = $state("");
   let jetzt = $state(Date.now() / 1000);
@@ -104,10 +109,12 @@
     } else if (art === "grund") grundFehlt = wert === "fehlt";
     else if (art === "zeige") zeiger = wert;
     else if (art === "bewegt") {
-      setze(frageAus({ ...wert, verkehr, fahrzeug: gewaehlt?.id ?? null }), { ersetzen: true });
+      // Das Fahrzeug bleibt, wie es in der Adresse steht: Beim Zurückgehen bewegt sich die Karte, bevor die Wahl aufgehoben ist
+      setze(frageAus({ ...wert, verkehr, fahrzeug: ansichtAus(weg.frage).fahrzeug }), { ersetzen: true });
       // Näher heran: Der Verlauf der gewählten Fahrt war für den alten Zoom vereinfacht und läge neben der Straße
       if (gewaehlt && verlaufZuGrob(detailZoom, wert.zoom)) ladeDetail(gewaehlt.id);
     }
+    else if (art === "mehrere") { schliesse(); auswahl = wert; }
     else if (art === "gewaehlt") { if (wert) waehle(wert); else schliesse(); }
     else if (art === "gewaehlt-neu" && wert && gewaehlt) gewaehlt = { id: gewaehlt.id, daten: wert };
   };
@@ -115,6 +122,7 @@
   function waehle(daten: Kartenfahrzeug) {
     if (gewaehlt?.id === daten.id) return;
     gewaehlt = { id: daten.id, daten };
+    auswahl = null; meldung = "";
     detail = null; detailFehler = "";
     bild?.waehle(daten.id);
     bild?.zeigeFahrt(null);
@@ -125,6 +133,7 @@
   async function waehleNachId(id: string, passen: boolean) {
     const d = await ladeDetail(id, true);
     if (!d) return;
+    auswahl = null; meldung = "";
     gewaehlt = { id, daten: d };
     bild?.waehle(id);
     if (passen && d.halte?.length) {
@@ -151,12 +160,14 @@
     } catch (e) {
       if (meiner !== detailLauf) return null;
       detailFehler = (e as Serverfehler).status === 404 ? "Diese Fahrt ist zu Ende oder fährt heute nicht." : (e as Serverfehler).message;
-      if (erstes) setze({ fahrzeug: "" }, { ersetzen: true });
+      // Aus der Adresse geöffnet, gibt es noch keine Tafel, die den Grund nennen könnte
+      if (erstes) { meldung = detailFehler; setze({ fahrzeug: "" }, { ersetzen: true }); }
       return null;
     }
   }
 
   function schliesse() {
+    auswahl = null;
     if (!gewaehlt) return;
     gewaehlt = null; detail = null; detailFehler = ""; detailZoom = null;
     detailLauf++;
@@ -169,7 +180,7 @@
   // (aus der Adresse, beim Zoomen mit den Knöpfen, beim Passen einer Fahrt) liegt so im freien Teil, das gewählte
   // Fahrzeug nicht unter der Tafel.
   $effect(() => {
-    const offen = Boolean(gewaehlt), b = bild;
+    const offen = Boolean(gewaehlt || auswahl), b = bild;
     if (!b) return;
     const tafel = offen ? behaelter?.parentElement?.querySelector(".tafel") : null;
     if (!tafel) { b.karte.setPadding({ top: 0, right: 0, bottom: 0, left: 0 }); return; }
@@ -223,21 +234,31 @@
   }
 
   function zuMir() {
-    if (!navigator.geolocation) { satz = "Dein Browser kann deinen Standort nicht nennen."; return; }
+    meldung = "";
+    if (!navigator.geolocation) { meldung = "Dein Browser kann deinen Standort nicht nennen."; return; }
     navigator.geolocation.getCurrentPosition(
       (p) => bild?.fliege({ center: [p.coords.longitude, p.coords.latitude], zoom: 14 }),
-      () => { satz = "Ohne Freigabe des Standorts geht das nicht. Du kannst sie in den Einstellungen des Browsers erteilen."; },
+      (e) => {
+        meldung = e.code === e.PERMISSION_DENIED ? "Ohne Freigabe des Standorts geht das nicht. Du kannst sie in den Einstellungen des Browsers erteilen."
+          : "Dein Standort ließ sich gerade nicht bestimmen. Versuch es gleich noch einmal.";
+      },
       { maximumAge: 60000, timeout: 10000 },
     );
   }
 
+  $effect(() => {
+    if (stand || !["laedt", "start"].includes(zustand)) return;
+    const uhr = setTimeout(() => (langsam = true), 2000);
+    return () => { clearTimeout(uhr); langsam = false; };
+  });
+
   const nurGezaehlt = $derived(stand && stand.fahrzeuge === 0 && stand.gezaehlt > 0);
   const leer = $derived(zustand === "bereit" && stand && stand.fahrzeuge === 0 && stand.gezaehlt === 0);
   const zeigerText = $derived(zeiger ? `${name(zeiger.daten)} nach ${zeiger.daten.ziel}` : "");
-  const zeigerSpaet = $derived(zeiger ? verspaetungText(zeiger.daten) : null);
+  const zeigerSpaet = $derived(zeiger ? verspaetungKurz(zeiger.daten) : null);
 </script>
 
-<div class="kartenseite" class:mit-tafel={gewaehlt}>
+<div class="kartenseite" class:mit-tafel={gewaehlt || auswahl}>
   <div class="leiste">
     <Suche class="suche" name="Ort, Halt oder Linie auf der Karte" platzhalter="Ort, Halt oder Linie" bind:wert={suchtext} {gruppen} {hinweis} onsuche={suche} onwahl={waehleTreffer} />
     {#if zustand !== "fehlt"}
@@ -249,13 +270,16 @@
   <div class="flaeche">
     <div class="karte" bind:this={behaelter}></div>
 
-    {#if zeiger && !gewaehlt}
+    {#if zeiger && !gewaehlt && !auswahl}
       <div class="zeiger" bind:this={schild}>
-        <b>{zeigerText}</b><span class={zeigerSpaet!.stufe}>{zeigerSpaet!.stufe === "ohne" ? "nach Fahrplan" : zeigerSpaet!.text}</span>
+        <b>{zeigerText}</b><span class={zeigerSpaet!.stufe}>{zeigerSpaet!.text}</span>
+        {#if zeiger.weitere}<span class="ohne">und {zeiger.weitere} {zeiger.weitere === 1 ? "weiteres" : "weitere"} hier</span>{/if}
       </div>
     {/if}
 
-    {#if zustand === "fehlt"}
+    {#if meldung}
+      <div class="zustand" role="status"><p>{meldung}</p><Rundknopf symbol="zu" titel="Schließen" onclick={() => (meldung = "")} /></div>
+    {:else if zustand === "fehlt"}
       <p class="zustand" role="status">Hier siehst du bald jeden Bus und jede Bahn, die gerade fährt, mit ihrer Verspätung.</p>
     {:else if zustand === "rechnet"}
       <p class="zustand" role="status">Die Karte wird gerade berechnet. Die Fahrzeuge erscheinen in ein paar Sekunden von selbst.</p>
@@ -263,6 +287,8 @@
       <div class="zustand fehler" role="alert"><p>{satz}</p>{#if zustand === "fehler"}<Knopf art="zweit" onclick={() => bild?.lade()}>Nochmal</Knopf>{/if}</div>
     {:else if satz}
       <p class="zustand" role="status">{satz}</p>
+    {:else if langsam}
+      <p class="zustand" role="status">Die Fahrzeuge laden noch. Gerade dauert es etwas länger.</p>
     {:else if leer}
       <p class="zustand" role="status">Hier fährt gerade nichts.</p>
     {:else if nurGezaehlt}
@@ -281,6 +307,8 @@
 
     {#if gewaehlt}
       <Fahrzeugtafel class="tafel" fahrzeug={gewaehlt.daten} {detail} fehler={detailFehler} {jetzt} onschliessen={schliesse} />
+    {:else if auswahl}
+      <Fahrzeugauswahl class="tafel" fahrzeuge={auswahl} onwahl={waehle} onschliessen={schliesse} />
     {/if}
   </div>
 </div>
@@ -302,6 +330,7 @@
 
   .zustand { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: center; gap: var(--a-4); flex-wrap: wrap;
     min-height: var(--h); padding: var(--a-2) var(--a-5); background: var(--grund); border-bottom: 1px solid var(--linie); text-align: center; font-size: var(--t-text); }
+  .zustand p { margin: 0; }
   .zustand.fehler p { color: var(--schlecht); }
 
   .knoepfe { position: absolute; right: var(--a-4); bottom: var(--a-6); display: flex; flex-direction: column; gap: var(--a-2); }

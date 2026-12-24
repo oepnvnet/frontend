@@ -4,7 +4,13 @@
 import { name } from "./worte.ts";
 import type { Kartenfahrzeug, Kartenhalt } from "../../lib/antworten.ts";
 
-const klein = (t: string | null | undefined) => String(t ?? "").toLocaleLowerCase("de-DE").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss");
+const klein = (t: string | null | undefined) => String(t ?? "").toLocaleLowerCase("de-DE").normalize("NFC").replace(/ß/g, "ss");
+const ohnePunkte = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** Wie jemand einen Namen ohne Umlaute tippt: „köln“ als „koln“ und als „koeln“. */
+const schreibweisen = (t: string | null | undefined) => {
+  const k = klein(t), schlicht = ohnePunkte(k), lang = ohnePunkte(k.replace(/[äöü]/g, (u) => ({ ä: "ae", ö: "oe", ü: "ue" })[u]!));
+  return schlicht === lang ? [schlicht] : [schlicht, lang];
+};
 
 /** Zoom für einen Ort nach seiner Größe: Großstädte weiter weg, Dörfer näher. */
 export const ortZoom = (einwohner: number) => (einwohner >= 1000000 ? 10.5 : einwohner >= 200000 ? 11.5 : einwohner >= 50000 ? 12.5 : 13.5);
@@ -21,9 +27,10 @@ export interface Treffer { wert: string; name: string; zusatz?: string }
  * im Namen.
  */
 export function suchgruppen(text: string, { orte = [], halte = new Map(), fahrzeuge = new Map() }: Suchbestand = {}, je = 4) {
-  const q = klein(text).trim();
+  const gesucht = schreibweisen(text.trim()), q = gesucht[0];
   if (q.length < 2) return [];
-  const passt = (n: string) => { const k = klein(n); return k.startsWith(q) ? 2 : k.split(/[\s,.()/-]+/).some((w) => w.startsWith(q)) ? 1 : 0; };
+  const beginnt = (w: string) => gesucht.some((g) => w.startsWith(g));
+  const passt = (n: string) => Math.max(...schreibweisen(n).map((k) => (beginnt(k) ? 2 : k.split(/[\s,.()/-]+/).some(beginnt) ? 1 : 0)));
   const gruppen: { name: string; eintraege: Treffer[] }[] = [];
 
   const o: [passt: number, ...Suchort][] = [];

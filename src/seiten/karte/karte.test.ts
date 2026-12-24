@@ -163,6 +163,7 @@ describe("Flotte", () => {
     const f = fl.fahrzeuge.get("20261217-2t9q0qptci2fc");
     expect(fl.naechstes(f!.x + 1e-7, f!.y, 1e-6)?.id).toBe(f!.id);
     expect(fl.naechstes(f!.x + 1e-4, f!.y, 1e-6)).toBeNull();
+    expect(fl.nahe(f!.x, f!.y, 1e-6).map((x) => x.id)).toEqual([f!.id]);
   });
 
   it("rechnet bei vielen Fahrzeugen nur einen Teil je Bild und hält alle Lagen gültig", () => {
@@ -248,6 +249,12 @@ describe("Suche", () => {
     expect(g[0].eintraege[0]).toMatchObject({ name: "Bus 8110", zusatz: "nach Bf. Bad Oldesloe (ZOB)", wert: "fahrzeug\n20261217-2t9q0qptci2fc" });
     expect(suchgruppen("königstr", { halte: fl.halte })[0].eintraege[0].name).toBe("Bad Oldesloe, Königstraße");
     expect(suchgruppen("h", { orte })).toEqual([]);
+  });
+
+  it("findet Namen auch ohne Umlaute getippt", () => {
+    const orte: Suchort[] = [["Köln", 6.96, 50.94, 1084000], ["Königswinter", 7.19, 50.67, 41000], ["Neuenkirchen", 7.37, 52.24, 14000]];
+    const namen = (t: string) => suchgruppen(t, { orte })[0]?.eintraege.map((e) => e.name) ?? [];
+    expect([namen("koeln"), namen("koln"), namen("köln"), namen("neuenk")]).toEqual([["Köln"], ["Köln"], ["Köln"], ["Neuenkirchen"]]);
   });
 });
 

@@ -1,6 +1,6 @@
 // Prüft, dass die Tafel des gewählten Fahrzeugs nichts von ihm verdeckt: Kommt es aus der Adresse, liegen die Halte
 // seiner Fahrt (ohne mitte) oder es selbst (mit mitte) im freien Teil der Karte, rechts neben der Tafel (breit) oder
-// über ihr (schmal).
+// über ihr (schmal). Dazu, dass „Zurück“ im Browser die Tafel eines angeklickten Fahrzeugs schließt.
 //
 //   OEPNV_KARTE=beispiel npm run dev
 //   node werkzeug/kartentafel.ts http://localhost:5173
@@ -29,6 +29,7 @@ for (const [w, h] of [[1440, 900], [360, 740]]) {
     if (!mitMitte) fehler += await pruefeHalte(s, w);
   }
 }
+fehler += await pruefeZurueck();
 await browser.close();
 process.exit(fehler ? 1 : 0);
 
@@ -57,4 +58,27 @@ async function pruefeHalte(s: Page, w: number) {
   });
   console.log(w, "Halte der Tafel", r.length ? r.join(", ") : "auf der Linie");
   return r.length;
+}
+
+// Ein Klick auf ein Fahrzeug öffnet seine Tafel und legt einen Eintrag im Verlauf an; einmal zurück schließt sie wieder
+async function pruefeZurueck() {
+  const s = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await s.goto(`${B}/karte?mitte=51.3,9.5&zoom=8`);
+  await s.waitForFunction(() => window.__karte && window.__karte.flotte.liste.length > 5, null, { timeout: 30000 });
+  await s.waitForTimeout(1000);
+  // Ein Fahrzeug, das für sich steht: auf einem Punkt mit mehreren käme erst die Liste
+  const wo = await s.evaluate(() => {
+    const { karte, flotte, lageVon } = window.__karte!, r = karte.getContainer().getBoundingClientRect();
+    const p = flotte.liste.map((f) => karte.project(lageVon(f.id)!)).filter((q) => q.x > 200 && q.x < 900 && q.y > 100 && q.y < 500);
+    const frei = p.find((q) => p.every((x) => x === q || Math.hypot(x.x - q.x, x.y - q.y) > 40))!;
+    return { x: r.x + frei.x, y: r.y + frei.y };
+  });
+  await s.mouse.click(wo.x, wo.y);
+  await s.waitForSelector(".tafel h2", { timeout: 5000 });
+  await s.waitForTimeout(1000);
+  await s.goBack();
+  await s.waitForTimeout(1000);
+  const offen = await s.locator(".tafel").count(), fahrzeug = new URL(s.url()).searchParams.get("fahrzeug");
+  console.log("Zurück", offen || fahrzeug ? "SCHLIESST DIE TAFEL NICHT" : "schließt die Tafel");
+  return offen || fahrzeug ? 1 : 0;
 }
