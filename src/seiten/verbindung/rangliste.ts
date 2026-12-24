@@ -46,7 +46,7 @@ export function ordne(zeilen: Abfahrt[]) {
 
 export type Gruppenart = "immer" | "meist" | "oft";
 
-/** Gruppe einer Zeile: "immer" (jeden Tag pünktlich), "meist" (an zwei von drei Tagen und mehr) oder "oft" (oft zu spät oder Anschluss verpasst). */
+/** Gruppe einer Zeile: "immer" (jeden Tag pünktlich), "meist" (an zwei von drei Tagen und mehr) oder "oft" (oft zu spät, ausgefallen oder Anschluss verpasst). */
 export function gruppe(z: Abfahrt): Gruppenart {
   if (z.verpasst > 0 || z.meist == null) return "oft";
   if (z.anteil === 1) return "immer";
@@ -71,8 +71,9 @@ export function gruppen(zeilen: Abfahrt[], tage: number, tagesart: Tagesart) {
     if (art === "immer") titel = hier.every((z) => z.n === tage) ? `Verlässlich: an allen ${tage} ${viele} pünktlich` : "Verlässlich: jedes Mal pünktlich";
     else if (art === "meist") titel = "Meist pünktlich";
     else {
-      const verpasst = hier.some((z) => z.verpasst > 0), spaet = hier.some((z) => !z.verpasst);
-      titel = verpasst && spaet ? "Oft zu spät oder Anschluss verpasst" : verpasst ? "Anschluss verpasst" : "Oft zu spät";
+      const verpasst = hier.some((z) => z.verpasst > 0), rest = hier.filter((z) => !z.verpasst);
+      const spaet = rest.length ? (rest.some((z) => z.ausfall) ? "Oft zu spät oder ausgefallen" : "Oft zu spät") : "";
+      titel = verpasst && spaet ? spaet.replace(" oder", ",") + " oder Anschluss verpasst" : spaet || "Anschluss verpasst";
     }
     aus.push({ art, titel, zeilen: hier });
   }
@@ -222,16 +223,24 @@ export function verpasstText(z: Abfahrt, tagesart: Tagesart) {
   return `Anschluss ${wo}an ${z.verpasst === 1 && z.n === 1 ? `dem einzigen ${eins}` : `${z.verpasst} von ${z.n} ${z.n === 1 ? eins : viele}`} verpasst`;
 }
 
+/** Ausfälle als eigene Zeile: „ICE 1123 fiel an 2 von 7 Tagen aus“; fielen verschiedene Züge der Reise aus, „Ein Zug …“. */
+export function ausfallSatz(z: Abfahrt, tagesart: Tagesart) {
+  if (!z.ausfall) return "";
+  const [eins, viele] = wort(tagesart);
+  const zuege = [...new Set(z.tage.filter((t) => t.ausfall && !t.unbekannt).map((t) => t.ausfall))];
+  return `${zuege.length === 1 ? zuege[0] : "Ein Zug"} fiel an ${z.n === 1 ? `dem einzigen ${eins}` : `${z.ausfall} von ${z.n} ${viele}`} aus`;
+}
+
 /** Für Vorleser: die ganze Zeile in einem Satz, die Marke eingeschlossen. */
 export function zeileVorlesen(z: Abfahrt, tagesart: Tagesart) {
   const { anzahl, spanne } = zeileZahlen(z);
-  return [z.ab, z.name, umstiegText(z), zeileSatz(z, tagesart).map(([t]) => t).join(""), verpasstText(z, tagesart), `${anzahl}, ${spanne}`].filter(Boolean).join(". ").replace(/\.\./g, ".");
+  return [z.ab, z.name, umstiegText(z), zeileSatz(z, tagesart).map(([t]) => t).join(""), ausfallSatz(z, tagesart), verpasstText(z, tagesart), `${anzahl}, ${spanne}`].filter(Boolean).join(". ").replace(/\.\./g, ".");
 }
 
 /**
  * Die Tage einer Zeile für den Tagestreifen: { tag, name („Mo 14.12.“), kurz („Mo“), zeit (Ankunft), text, zustand,
- * titel, href }. Zustand wie auf der Tafel (stufeVerspaetung): pünktlich, etwas später, spät; dazu "verpasst" für einen
- * verpassten Anschluss und "ohne" für Tage ohne gemeldete Zeiten. fahrtHref(tag, ab): die Fahrt an diesem Tag im Einzelnen.
+ * titel, href }. Zustand wie auf der Tafel (stufeVerspaetung): pünktlich, etwas später, spät; dazu "ausfall", wenn ein Zug ausfiel,
+ * "verpasst" für einen verpassten Anschluss und "ohne" für Tage ohne gemeldete Zeiten. fahrtHref(tag, ab): die Fahrt an diesem Tag im Einzelnen.
  */
 export function streifen(z: { tage: Tagesfahrt[] }, fahrtHref?: (tag: string, ab: string) => string): Streifentag[] {
   return z.tage.map((t) => {
@@ -241,6 +250,9 @@ export function streifen(z: { tage: Tagesfahrt[] }, fahrtHref?: (tag: string, ab
     let zustand: Streifentag["zustand"], text: string, titel: string;
     if (t.unbekannt) {
       zustand = "ohne"; text = "ohne Zeiten"; titel = `${name}: keine Zeiten gemeldet`;
+    } else if (t.ausfall) {
+      zustand = "ausfall"; text = "fiel aus";
+      titel = `${name}: ${t.ausfall} fiel aus, ${an == null ? "nicht angekommen" : t.mehr! <= 0 ? `mit einer anderen Verbindung pünktlich um ${an} da` : `erst ${an} da, ${t.mehr} ${t.mehr === 1 ? "Minute" : "Minuten"} später`}`;
     } else if (t.verpasst) {
       zustand = "verpasst"; text = "verpasst";
       titel = `${name}: Anschluss in ${t.riss} verpasst${an ? `, erst ${an} da, ${t.mehr} Minuten später` : ", nicht angekommen"}`;

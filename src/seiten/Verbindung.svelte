@@ -155,10 +155,11 @@
         {#each hinweise(d) as h}<Hinweis art="vorsicht">{h}</Hinweis>{/each}
         <div class="bild">
           <Abfahrten zeilen={d.zeilen} tage={d.antwort.tage?.length ?? 0} beste={d.satz.beste} tagesart={d.antwort.tagesart} {fahrtHref} />
+          {#if d.antwort.stichprobe}<p class="dazwischen">Zwischen diesen Abfahrten fahren noch weitere. Verglichen ist etwa alle {d.antwort.raster_min} Minuten eine.</p>{/if}
         </div>
         <SoGerechnet>
           <p>{grundlage(d.antwort)}</p>
-          <p>oepnv.net fährt jede Abfahrt in der gewählten Zeit an jedem dieser Tage nach, mit den tatsächlichen Zeiten aller Züge und Umstiege. Pünktlich heißt: höchstens 5 Minuten später am Ziel als im Fahrplan.</p>
+          <p>oepnv.net fährt jede Abfahrt in der gewählten Zeit an jedem dieser Tage nach, mit den tatsächlichen Zeiten aller Züge und Umstiege. Pünktlich heißt: höchstens 5 Minuten später am Ziel als im Fahrplan. Ausgefallen ist ein Zug auch, wenn er dort nicht hielt, wo du ein- oder aussteigst.</p>
           <p>Oben stehen die Abfahrten, die am häufigsten pünktlich waren; eine, die an fünf von fünf Tagen pünktlich war, steht vor einer mit drei von drei. Bei Gleichstand steht vorn, wer meist weniger zu spät kam, dann, wer am schlechtesten Tag weniger zu spät kam. Wer an einem Tag den Anschluss verpasste, steht hinter allen anderen. Der Ring ist die Ankunft laut Plan, der Punkt die übliche, der Strich reicht bis zur spätesten. Die Farben der Tage sind die der Abfahrtstafel: grün pünktlich, gelb bis 9 Minuten später, rot ab 10 Minuten.</p>
         </SoGerechnet>
       {/if}
@@ -181,6 +182,7 @@
   .antwort { margin-top: var(--a-5); max-width: 880px; }
   .antwort > :global(* + *) { margin-top: var(--a-4); }
   .antwort > .bild { margin-top: var(--a-6); }
+  .dazwischen { margin-top: var(--a-4); color: var(--tinte-2); }
   .kopfsatz { display: grid; gap: var(--a-3); }
   h2 { font-size: clamp(22px, 1.4vw + 14px, 28px); line-height: 1.2; max-width: 24em; }
   .warum { color: var(--tinte-2); max-width: 40em; text-wrap: pretty; }

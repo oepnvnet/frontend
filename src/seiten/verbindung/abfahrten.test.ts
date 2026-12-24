@@ -117,4 +117,18 @@ describe("Umstiege", () => {
     const frueh = { abfahrten: [{ ab: "06:45", fahrten: [{ ...fahrt("2026-12-14"), gerissen: true, riss: "Bad Salzdetfurth Ortberg" }] }] };
     expect(abfahrten(frueh)[0]).toMatchObject({ verpasst: 0 });
   });
+
+  it("zählt den Ausfall eines Zuges als Ausfall, nicht als verpassten Anschluss, und nennt den Zug", () => {
+    // Frankfurt nach Mainz am 17.12.: die RB75 fiel aus, der ICE 712 hielt nicht in Mainz
+    const ab = (rest: Partial<Reiseabschnitt>) => ({ ...abschnitt("S9", "Frankfurt (Main) Hauptbahnhof tief", "Mainz-Bischofsheim Bahnhof", "07:02", "07:32", "07:56"), ...rest });
+    const tag = (rest: Partial<Reisefahrt>): Reisefahrt => ({ tag: "2026-12-17", zug_ab: "07:02", linie: "S9", soll_min: 44, ist_min: 67, umstiege: 1, gerissen: true, ...rest });
+    const rb = ab({ linie: "RB75", von: "Mainz-Bischofsheim Bahnhof", nach: "Mainz, Hauptbahnhof", ausfall: true, ist_ab: null, ist_an: null });
+    const s9 = tag({ riss: "Mainz-Bischofsheim Bahnhof", abschnitte: [ab({}), rb] });
+    expect(abfahrten({ abfahrten: [{ ab: "07:00", fahrten: [s9] }] })[0]).toMatchObject({ ausfall: 1, verpasst: 0, tage: [{ ausfall: "RB75" }] });
+    const ice = tag({ zug_ab: "06:01", linie: "ICE 45", zug: "ICE 712", umstiege: 0, riss: "Mainz, Hauptbahnhof", abschnitte: [ab({ linie: "ICE 45", zug: "ICE 712", nach: "Mainz, Hauptbahnhof", ausfall: true })] });
+    expect(abfahrten({ abfahrten: [{ ab: "06:00", fahrten: [ice] }] })[0]).toMatchObject({ name: "ICE 712", ausfall: 1, tage: [{ ausfall: "ICE 712" }] });
+    // Der Plan riss schon vorher: der spätere Ausfall ist nicht der Grund
+    const vorher = tag({ riss: "Frankfurt (Main) Hauptbahnhof tief", abschnitte: [ab({}), rb] });
+    expect(abfahrten({ abfahrten: [{ ab: "07:00", fahrten: [vorher] }] })[0]).toMatchObject({ ausfall: 0 });
+  });
 });

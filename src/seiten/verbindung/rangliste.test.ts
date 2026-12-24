@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { abfahrten } from "./abfahrten.ts";
 import { KOELN, SONNTAG } from "./beispiel.ts";
 import { grundlage } from "./saetze.ts";
-import { gruppen, kopf, ordne, streifen, umstiegKlappte, umstiegText, verpasstText, wenigeTage, zeileSatz, zeileZahlen } from "./rangliste.ts";
+import { ausfallSatz, gruppen, kopf, ordne, streifen, umstiegKlappte, umstiegText, verpasstText, wenigeTage, zeileSatz, zeileZahlen } from "./rangliste.ts";
 import { teilweise } from "../../lib/testhilfe.ts";
 import type { Reisezeiten } from "../../lib/antworten.ts";
 
@@ -207,5 +207,17 @@ describe("Tagestreifen", () => {
     expect(s.map((t) => t.zustand)).toEqual(["zaeh", "verpasst", "ohne"]);
     expect(s[1]).toMatchObject({ zeit: "10:00", text: "verpasst", titel: "Di 15.12.: Anschluss in Köln Messe/Deutz Bf verpasst, erst 10:00 da, 19 Minuten später" });
     expect(s[2]).toMatchObject({ text: "ohne Zeiten", zeit: "–" });
+  });
+
+  it("sagt je Tag und in der Zeile, welcher Zug ausfiel", () => {
+    const a = antwort(abfahrt("08:15", "RB24 → RE5", 86, [2, { mehr: 25 }, { mehr: 0 }], true));
+    for (const i of [1, 2]) a.abfahrten[0].fahrten[i].abschnitte![1].ausfall = true;
+    const [z] = abfahrten(a), s = streifen(z);
+    expect(s.map((t) => t.text)).toEqual(["+2 min", "fiel aus", "fiel aus"]);
+    expect(s.slice(1).map((t) => t.zustand)).toEqual(["ausfall", "ausfall"]);
+    expect(s[1].titel).toBe("Di 15.12.: RE5 fiel aus, erst 10:06 da, 25 Minuten später");
+    expect(s[2].titel).toBe("Mi 16.12.: RE5 fiel aus, mit einer anderen Verbindung pünktlich um 09:41 da");
+    expect(ausfallSatz(z, "werktag")).toBe("RE5 fiel an 2 von 3 Werktagen aus");
+    expect(verpasstText(z, "werktag")).toBe("");
   });
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Planmarke, Symbol, Tagestreifen } from "@oepnvnet/style";
-  import { streifen, umstiegKlappte, umstiegText, verpasstText, zeileSatz, zeileZahlen } from "./rangliste.ts";
+  import { ausfallSatz, streifen, umstiegKlappte, umstiegText, verpasstText, zeileSatz, zeileZahlen } from "./rangliste.ts";
   import type { Stufe } from "@oepnvnet/style";
   import type { Tagesart } from "../../lib/antworten.ts";
   import type { Abfahrt } from "./abfahrten.ts";
@@ -19,7 +19,7 @@
   /**
    * Eine Abfahrt als Zeile: links die Abfahrt (empfohlene in der gelben Scheibe), daneben Linie, Umstieg und ein Satz
    * zur Ankunft, rechts die Planmarke (Ring: Plan, Punkt: meist, Strich bis zur spätesten) mit „3 von 3 pünktlich“.
-   * Ein verpasster Anschluss steht rot in einer eigenen Zeile. Die ganze Zeile öffnet den Tagestreifen dieser Abfahrt.
+   * Ein Ausfall und ein verpasster Anschluss stehen mit Zeichen in einer eigenen Zeile. Die ganze Zeile öffnet den Tagestreifen dieser Abfahrt.
    * z: aus abfahrten(). stufe: Farbe der Marke ("gut", "zaeh", "schlecht"). empfohlen: in der Überschrift genannt.
    * offen, onumschalten: ob der Tagestreifen offen ist. href: statt aufzuklappen dorthin führen (Beispiele).
    * fahrtHref(tag, ab): eine Abfahrt an einem Tag im Einzelnen.
@@ -32,6 +32,7 @@
   const umstieg = $derived(umstiegText(z));
   const klappte = $derived(umstiegKlappte(z, tagesart));
   const verpasst = $derived(verpasstText(z, tagesart));
+  const ausfall = $derived(ausfallSatz(z, tagesart));
 </script>
 
 {#snippet inhalt()}
@@ -39,6 +40,7 @@
   <span class="was">
     <span class="oben"><b class="linie">{z.name}</b>{#if umstieg}<span class="umstieg" class:schlecht={verpasst}>{umstieg}{#if klappte}, {klappte}{/if}</span>{/if}</span>
     <span class="satz">{#each satz as [t, art]}{#if art}<b class={art}>{t}</b>{:else}{t}{/if}{/each}</span>
+    {#if ausfall}<span class="verpasst"><Symbol name="ausfall" groesse={16} />{ausfall}</span>{/if}
     {#if verpasst}<span class="verpasst"><Symbol name="warnung" groesse={16} />{verpasst}</span>{/if}
   </span>
   <span class="bild">

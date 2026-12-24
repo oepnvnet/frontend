@@ -34,22 +34,32 @@ function haeufigster<T extends number | string>(werte: T[]) {
   return [...n].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0];
 }
 
-/** Eine Abfahrt an einem Tag. plan, ist und mehr (später als geplant) in Minuten; ist und mehr null, wenn sie nicht ankam. */
-export interface Tagesfahrt { tag: string; ab: string; plan: number; ist: number | null; mehr: number | null; grund: string; riss: string; verpasst: boolean; unbekannt: boolean }
+/** Der Name einer Fahrt; ältere Server schicken nur Linie und Nummer. */
+export const zugDerReise = (x: { zug?: string; linie?: string; nummer?: string }) => x.zug || zugTitel(x.linie, x.nummer);
+
+/** Der Zug, an dessen Ausfall der Plan riss: er fiel aus oder hielt dort nicht, wo man ein- oder aussteigen wollte. Sonst "". */
+function ausgefallenerZug(f: Reisefahrt) {
+  if (!f.gerissen) return "";
+  const a = (f.abschnitte ?? []).find((x, i, alle) => x.ausfall && [x.von, x.nach, alle[i - 1]?.nach].includes(f.riss ?? ""));
+  return a ? zugDerReise(a) : "";
+}
+
+/** Eine Abfahrt an einem Tag. ausfall: der Zug, an dessen Ausfall der Plan scheiterte („ICE 1123“), sonst "". plan, ist und mehr (später als geplant) in Minuten; ist und mehr null, wenn sie nicht ankam. */
+export interface Tagesfahrt { tag: string; ab: string; plan: number; ist: number | null; mehr: number | null; grund: string; riss: string; verpasst: boolean; ausfall: string; unbekannt: boolean }
 interface Fahrttag extends Omit<Tagesfahrt, "ab"> { ab: number; name: string; warten: number; umstiege: string[]; umsteigen: number }
 /** Ein Zug über alle Tage; was die Felder sagen, steht bei abfahrten(). */
 export interface Abfahrt {
-  schluessel: string; minute: number; ab: string; linie: string; name: string; umstiege: string[]; umsteigen: number; verpasst: number; gerissen: number; n: number; puenktlich: number;
+  schluessel: string; minute: number; ab: string; linie: string; name: string; umstiege: string[]; umsteigen: number; verpasst: number; ausfall: number; gerissen: number; n: number; puenktlich: number;
   anteil: number; plan: number; meist: number | null; laengste: number | null; nie: number; unbekannt: number; tage: Tagesfahrt[];
 }
 
 /**
  * Je Zug eine Zeile, nach Abfahrt sortiert: { schluessel, ab ("06:32"), minute (Abfahrt in Minuten seit Mitternacht),
- * linie, name (wie die Züge heißen: „RE5“, „ICE 229 → S11“; der häufigste), umstiege (Halte, an denen man umsteigt, aus den Abschnitten), umsteigen (wie oft, auch ohne Abschnitte), verpasst (Tage, an denen dort der Anschluss riss), gerissen (Tage, an denen der Plan irgendwo riss), n (Tage, an denen er laut Plan fuhr),
+ * linie, name (wie die Züge heißen: „RE5“, „ICE 229 → S11“; der häufigste), umstiege (Halte, an denen man umsteigt, aus den Abschnitten), umsteigen (wie oft, auch ohne Abschnitte), verpasst (Tage, an denen dort der Anschluss riss), ausfall (Tage, an denen ein Zug der Reise ausfiel oder an Ein- oder Ausstieg nicht hielt), gerissen (Tage, an denen der Plan irgendwo riss), n (Tage, an denen er laut Plan fuhr),
  * puenktlich (Tage höchstens TOLERANZ Minuten später), anteil (0 bis 1), plan, meist, laengste (Minuten ab Abfahrt;
  * meist und laengste null, wenn er nie ankam), nie (Tage ohne Ankunft), unbekannt (Tage, an denen ein Fahrzeug der
  * Reise ohne Echtzeit fuhr: ob er pünktlich war, weiß niemand; sie zählen weder für n noch für nie), tage (je Tag
- * { tag, ab, plan, ist, mehr, grund, riss, verpasst, unbekannt }) }. Ein Zug, dessen Tage alle unbekannt sind, fehlt.
+ * { tag, ab, plan, ist, mehr, grund, riss, verpasst, ausfall, unbekannt }) }. Ein Zug, dessen Tage alle unbekannt sind, fehlt.
  */
 export function abfahrten(antwort: { abfahrten?: { ab: string; fahrten: Reisefahrt[] }[] } | null | undefined): Abfahrt[] {
   const gruppen: { linie: string; erstes: number; tage: Map<string, Fahrttag> }[] = [];
@@ -72,9 +82,10 @@ export function abfahrten(antwort: { abfahrten?: { ab: string; fahrten: Reisefah
       // Ein Umstieg ist das Ende jedes Abschnitts außer dem letzten
       const umstiege = (f.abschnitte ?? []).slice(0, -1).map((a) => a.nach);
       const teile = f.abschnitte?.filter((x) => x.linie) ?? [];
-      const name = (teile.length > 1 ? teile : [{ linie: f.linie ?? "", nummer: f.nummer ?? teile[0]?.nummer }]).map((x) => zugTitel(x.linie, x.nummer)).join(" → ");
+      const name = (teile.length > 1 ? teile : [{ linie: f.linie ?? "", zug: f.zug ?? teile[0]?.zug, nummer: f.nummer ?? teile[0]?.nummer }]).map((x) => zugDerReise(x)).join(" → ");
+      const ausfall = ausgefallenerZug(f);
       g.tage.set(f.tag, { tag: f.tag, name, ab, warten: ab - raster, plan, ist, mehr: ist == null ? null : ist - plan, unbekannt: !!f.ohne_echtzeit,
-        grund: f.gerissen ? f.grund ?? "" : "", umstiege, umsteigen: f.umstiege ?? umstiege.length, riss, verpasst: !!riss && umstiege.includes(riss) });
+        grund: f.gerissen ? f.grund ?? "" : "", umstiege, umsteigen: f.umstiege ?? umstiege.length, riss, ausfall, verpasst: !ausfall && !!riss && umstiege.includes(riss) });
     }
   }
   return gruppen.map(({ linie, tage: m }) => {
@@ -93,6 +104,7 @@ export function abfahrten(antwort: { abfahrten?: { ab: string; fahrten: Reisefah
       umstiege,
       umsteigen: Math.max(0, ...tage.map((t) => t.umsteigen)),
       verpasst: bekannt.filter((t) => t.verpasst).length,
+      ausfall: bekannt.filter((t) => t.ausfall).length,
       gerissen: bekannt.filter((t) => t.riss).length,
       n: bekannt.length,
       puenktlich,
@@ -102,7 +114,7 @@ export function abfahrten(antwort: { abfahrten?: { ab: string; fahrten: Reisefah
       laengste: ist.length ? Math.max(...ist) : null,
       nie: bekannt.length - ist.length,
       unbekannt: tage.length - bekannt.length,
-      tage: tage.map(({ tag, ab: abMin, plan, ist: i, mehr, grund, riss, verpasst, unbekannt }) => ({ tag, ab: uhr(abMin), plan, ist: i, mehr, grund, riss, verpasst, unbekannt })),
+      tage: tage.map(({ tag, ab: abMin, plan, ist: i, mehr, grund, riss, verpasst, ausfall, unbekannt }) => ({ tag, ab: uhr(abMin), plan, ist: i, mehr, grund, riss, verpasst, ausfall, unbekannt })),
     };
   }).filter((z) => z.n > 0).sort((a, b) => a.minute - b.minute || a.linie.localeCompare(b.linie));
 }

@@ -38,4 +38,23 @@ describe("Abfahrt nachfahren", () => {
     expect(weg).toEqual({ art: "weg", text: "Umstieg in Kassel-Wilhelmshöhe" });
     expect(ice).toMatchObject({ zug: "", ab: { zeit: "08:40", plan: "08:36", spaet: 4 } });
   });
+
+  it("zeigt den ausgefallenen Zug vor dem, den man nahm, und sagt, wo ein Zug nicht hielt", () => {
+    // Köln nach Düsseldorf am 18.12. um 07:15, Frankfurt nach Mainz am 17.12. um 06:00, gekürzt
+    const fahrt = (linie: string, nummer: string, zug: string, von: string, nach: string, ab: string, an: string, rest = {}) =>
+      ({ art: "fahrt", linie, nummer, zug, von: { name: von }, nach: { name: nach }, ab: t(ab), soll_ab: t(ab), an: t(an), soll_an: t(an), halte: [], ...rest });
+    const koeln = nachgefahren(teilweise({
+      soll: { erreicht: true, ankunft: t("07:44"), abschnitte: [fahrt("ICE 24", "1123", "ICE 1123", "Köln Hbf", "Düsseldorf Hbf", "07:16", "07:44", { ausgefallen: true })] },
+      realistisch: { erreicht: true, ankunft: t("07:50"), abschnitte: [fahrt("ICE 10", "845", "ICE 845", "Köln Hbf", "Düsseldorf Hbf", "07:26", "07:50")],
+        ereignisse: [{ zeit: t("07:16"), art: "zug_kam_nicht", text: "ICE 24 kam in Köln Hbf nicht.", linie: "ICE 24", halt: { name: "Köln Hbf" } }] },
+    })).abschnitte;
+    expect(koeln[0]).toEqual({ art: "ausfall", zeit: "07:16", linie: "ICE 1123", zug: "/zug/ICE%2024%201123", von: "Köln Hbf", nach: "Düsseldorf Hbf", was: "fiel aus" });
+    expect(koeln[1]).toMatchObject({ art: "fahrt", linie: "ICE 845", hieltNicht: "" });
+    const [ice] = nachgefahren(teilweise({
+      soll: { erreicht: true, ankunft: t("06:33") },
+      realistisch: { erreicht: true, ankunft: t("07:10"), abschnitte: [fahrt("ICE 45", "712", "ICE 712", "Frankfurt (Main) Hauptbahnhof", "Frankfurt (Main) Flughafen Fernbahnhof", "06:01", "06:14")],
+        ereignisse: [{ zeit: t("06:14"), art: "halt_ausgelassen", text: "ICE 45 hält nicht in Mainz, Hauptbahnhof, Ausstieg in Frankfurt (Main) Flughafen Fernbahnhof.", linie: "ICE 45", halt: { name: "Frankfurt (Main) Flughafen Fernbahnhof" } }] },
+    })).abschnitte;
+    expect(ice).toMatchObject({ linie: "ICE 712", hieltNicht: "Mainz, Hauptbahnhof" });
+  });
 });
