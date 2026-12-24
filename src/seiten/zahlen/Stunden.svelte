@@ -1,7 +1,7 @@
 <script lang="ts">
   import { prozent } from "@oepnvnet/style";
   import { messe } from "./messe.ts";
-  import { beschrifteLinien, linienZiel, type Wochenlinie } from "./stunden.ts";
+  import { beschrifteLinien, LINIEN, linienZiel, type Wochenlinie } from "./stunden.ts";
 
   interface Props {
     liste: Wochenlinie[];
@@ -11,7 +11,7 @@
 
   /**
    * Der Anteil pünktlicher Halte über die Stunden des Tages, eine Linie je Teil der Woche, jede mit ihrem Namen daran.
-   * liste: aus linien() in stunden.ts, in der Reihenfolge Montag bis Donnerstag, Freitag, Wochenende.
+   * liste: aus linien() in stunden.ts: Montag bis Donnerstag, Freitag, Wochenende, so weit es genug Tage gibt.
    */
   let { liste, von = "", bis = "" }: Props = $props();
 
@@ -37,7 +37,8 @@
 
   // Linien, die über eine fehlende Stunde reichen, setzen dort neu an
   const pfad = (werte: Wochenlinie["werte"]) => werte.map((w, i) => `${i && werte[i - 1].stunde === w.stunde - 1 ? "L" : "M"}${x(w.stunde).toFixed(1)} ${y(w.anteil).toFixed(1)}`).join("");
-  const KLASSE = ["werktag", "freitag", "wochenende"];
+  const KLASSEN = ["werktag", "freitag", "wochenende"];
+  const klasse = (name: string) => KLASSEN[LINIEN.findIndex((l) => l.name === name)];
   const namen = $derived(beschrifteLinien(liste, x, y, { links: L, rechts: B, oben: 0, unten: H - U }));
 </script>
 
@@ -48,8 +49,8 @@
   {/each}
   {#each STUNDEN as h}<text class="leise" x={x(h)} y={H - 22} text-anchor="middle">{h} Uhr</text>{/each}
   {#if achse.von > 0}<text class="klein" x={L} y={H - 4}>Ausschnitt ab {prozent(achse.von)}</text>{/if}
-  {#each liste as l, i}
-    <path class="linie {KLASSE[i]}" d={pfad(l.werte)}><title>{l.name}</title></path>
+  {#each liste as l (l.name)}
+    <path class="linie {klasse(l.name)}" d={pfad(l.werte)}><title>{l.name}</title></path>
   {/each}
   {#each namen as n}
     {#if n}<a href={linienZiel(n.name, von, bis)} aria-label="{n.name} in Erkunden zeigen"><text class="name" x={n.tx} y={n.ty} text-anchor="middle">{n.name}</text></a>{/if}

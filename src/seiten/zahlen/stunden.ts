@@ -3,6 +3,7 @@
 
 import { pfad } from "../../lib/weg.svelte.ts";
 import { mittel, paar, zeitraum } from "./text.ts";
+import { MIN_JE_TAG, wochentag } from "./wochentage.ts";
 import type { Wochenzelle } from "../../lib/antworten.ts";
 
 /** Die Linien: welche Wochentage (1 Montag … 7 Sonntag) zusammen eine bilden. */
@@ -25,10 +26,12 @@ export interface Wochenlinie { name: string; werte: { stunde: number; anteil: nu
 
 /**
  * Je Linie die Stunden: [{ name, werte: [{ stunde, anteil, halte }] }], anteil gewogen mit den Halten der Wochentage.
- * Stunden, die der Server wegen zu weniger Halte weglässt, fehlen auch hier.
+ * Stunden, die der Server wegen zu weniger Halte weglässt, fehlen auch hier. tage: die Tage mit gemeldeten Zeiten; eine
+ * Linie, von der es weniger als MIN_JE_TAG Tage gibt, fehlt: ein einzelner Freitag sagt nichts über Freitage.
  */
-export function linien(woche: Wochenzelle[] = []): Wochenlinie[] {
-  return LINIEN.map((l) => {
+export function linien(woche: Wochenzelle[] = [], tage: { tag: string }[] | null = null): Wochenlinie[] {
+  const wieOft = (l: (typeof LINIEN)[number]) => (tage ? tage.filter((t) => l.tage.includes(wochentag(t.tag) + 1)).length : MIN_JE_TAG);
+  return LINIEN.filter((l) => wieOft(l) >= MIN_JE_TAG).map((l) => {
     const werte: Wochenlinie["werte"] = [];
     for (let h = 0; h < 24; h++) {
       const zellen = woche.filter((z): z is Wochenzelle & { puenktlich: number } => z.stunde === h && l.tage.includes(z.wochentag) && z.puenktlich != null);
@@ -52,14 +55,14 @@ export function tiefste(linie: Pick<Wochenlinie, "werte">) {
 /** Liegt die schlechteste Stunde am Freitag mindestens so viele Stunden früher, sagt die Überschrift es. */
 export const FRUEHER = 2;
 
-/** Überschrift und Satz: { titel, satz }. null, wenn eine Linie fehlt. */
+/** Überschrift und Satz: { titel, satz }; Freitag und Wochenende nur, wenn es sie gibt. null ohne Montag bis Donnerstag. */
 export function satzStunden(liste: Wochenlinie[], von: string, bis: string, jetzt = new Date()) {
-  const [werktag, freitag, wochenende] = liste;
-  const w = tiefste(werktag), f = tiefste(freitag);
-  if (!w || !f || !wochenende.werte.length) return null;
+  const [werktag, freitag, wochenende] = LINIEN.map((l) => liste.find((x) => x.name === l.name));
+  const w = werktag && tiefste(werktag), f = freitag && tiefste(freitag);
+  if (!w) return null;
   let titel = `Werktags waren Bus und Bahn um ${w.stunde} Uhr am unpünktlichsten`;
-  if (f.stunde <= w.stunde - FRUEHER) titel += `, freitags schon um ${f.stunde} Uhr`;
-  const gleich = wochenende.werte.find((x) => x.stunde === w.stunde);
+  if (f && f.stunde <= w.stunde - FRUEHER) titel += `, freitags schon um ${f.stunde} Uhr`;
+  const gleich = wochenende?.werte.find((x) => x.stunde === w.stunde);
   let satz = `${zeitraum(von, bis, jetzt)} waren montags bis donnerstags zwischen ${w.stunde} und ${w.stunde + 1} Uhr`;
   if (gleich) {
     const [a, b] = paar(w.anteil, gleich.anteil);

@@ -15,7 +15,7 @@
   import { reihen, satzPrognosen } from "./zahlen/prognosen.ts";
   import { linien, satzStunden } from "./zahlen/stunden.ts";
   import { MASSE, drittelBild, laengen, massAus, mitStrecke, satzVerkehrsmittel, verkehrsmittel, type Massname } from "./zahlen/verkehrsmittel.ts";
-  import { fuerTag } from "./zahlen/text.ts";
+  import { fuerTag, tageMitZeiten } from "./zahlen/text.ts";
   import { satzWetter, wetter } from "./zahlen/wetter.ts";
   import { satzWochentage, wochentage } from "./zahlen/wochentage.ts";
   import type { Zahlen as ServerZahlen } from "../lib/antworten.ts";
@@ -78,17 +78,22 @@
       return w ? { w, satz: satzWochentage(w) } : null;
     });
   });
+  // Der Server antwortet für sein ganzes Fenster; der Satz nennt es erst ab dem ersten Tag mit gemeldeten Zeiten
+  const zusammenhangAb = (t: string) => Promise.all([holeZusammenhang(t), holeZahlen(t)]).then(([d, z]) => {
+    const tage = tageMitZeiten(z.tage), erster = tage[0]?.tag ?? d.von;
+    return { d: { ...d, von: erster > d.von ? erster : d.von }, tage };
+  });
   const frageStunden = $derived.by(() => {
     const t = tag;
-    return () => holeZusammenhang(t).then((d) => {
-      const liste = linien(d.woche);
+    return () => zusammenhangAb(t).then(({ d, tage }) => {
+      const liste = linien(d.woche, tage);
       const satz = satzStunden(liste, d.von, d.bis);
       return satz ? { liste, satz, von: d.von, bis: d.bis } : null;
     });
   });
   const frageWetter = $derived.by(() => {
     const t = tag;
-    return () => holeZusammenhang(t).then((d) => {
+    return () => zusammenhangAb(t).then(({ d }) => {
       const w = wetter(d);
       return w ? { w, satz: satzWetter(w) } : null;
     });

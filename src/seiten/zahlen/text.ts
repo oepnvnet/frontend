@@ -1,6 +1,7 @@
 // Wie die Zahlenseite Tage, Zeiträume und Prozente in Sätze schreibt.
 
 import { tag, zahl } from "../../lib/zeit.ts";
+import type { Tageszahlen } from "../../lib/antworten.ts";
 
 /** „6. Oktober“, aus einem anderen Jahr als dem laufenden „6. Oktober 2025“. */
 export function datum(t: string, jetzt = new Date()) {
@@ -33,4 +34,14 @@ export function paar(a: number, b: number) {
 export function mittel<K extends string, G extends string>(liste: (Record<K, number> & Record<G, number>)[], wert: K, gewicht: G) {
   const g = liste.reduce((s, x) => s + x[gewicht], 0);
   return g ? liste.reduce((s, x) => s + x[wert] * x[gewicht], 0) / g : null;
+}
+
+/**
+ * Die Tage, für die es gemeldete Zeiten gibt, in ihrer Folge. Der Server nennt auch Tage, von denen er nur den Fahrplan
+ * kennt oder ein paar Meldungen vom Rand der Aufzeichnung (unter einem Zehntel des vollsten Tages): die zählen nicht.
+ */
+export function tageMitZeiten(tage: Tageszahlen[] = []): (Tageszahlen & { puenktlichkeit: number })[] {
+  const meiste = Math.max(0, ...tage.map((t) => t.mit_echtzeit));
+  return tage.filter((t): t is Tageszahlen & { puenktlichkeit: number } => t.puenktlichkeit != null && t.mit_echtzeit > 0 && t.mit_echtzeit >= meiste / 10)
+    .sort((a, b) => (a.tag < b.tag ? -1 : 1));
 }

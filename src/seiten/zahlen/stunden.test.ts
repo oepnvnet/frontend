@@ -40,8 +40,16 @@ describe("satzStunden", () => {
     expect(satzStunden(linien(ohne), "2026-10-18", "2026-12-16", jetzt)!.titel).toBe("Werktags waren Bus und Bahn um 16 Uhr am unpünktlichsten");
   });
 
-  it("schweigt, wenn eine Linie fehlt", () => {
-    expect(satzStunden(linien(WOCHE.filter((z) => z.wochentag !== 5)), "2026-10-18", "2026-12-16", jetzt)).toBe(null);
+  it("sagt über Freitage nichts, solange es erst einen gibt", () => {
+    // 17. (Donnerstag) bis 24. Dezember: vier Tage Montag bis Donnerstag und mehr, ein Freitag, ein Wochenende
+    const tage = Array.from({ length: 8 }, (_, i) => ({ tag: `2026-12-${17 + i}` }));
+    const l = linien(WOCHE, tage);
+    expect(l.map((x) => x.name)).toEqual(["Montag bis Donnerstag", "Wochenende"]);
+    expect(satzStunden(l, "2026-12-17", "2026-12-24", jetzt)).toEqual({
+      titel: "Werktags waren Bus und Bahn um 16 Uhr am unpünktlichsten",
+      satz: "Vom 17. Dezember bis 24. Dezember waren montags bis donnerstags zwischen 16 und 17 Uhr nur 83 Prozent der Halte pünktlich, am Wochenende zur selben Zeit 93.",
+    });
+    expect(satzStunden(linien(WOCHE, []), "2026-12-17", "2026-12-24", jetzt)).toBe(null);
   });
 });
 

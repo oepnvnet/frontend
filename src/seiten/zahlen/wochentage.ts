@@ -1,7 +1,7 @@
 // Die Tage vor dem gewählten aus GET /muster/zahlen?tag= (Feld `tage`), nach Wochentag geordnet.
 
 import { tag as heute } from "../../lib/zeit.ts";
-import { mittel, paar, zeitraum } from "./text.ts";
+import { mittel, paar, tageMitZeiten, zeitraum } from "./text.ts";
 import type { Tageszahlen } from "../../lib/antworten.ts";
 
 export const WOCHENTAGE = [
@@ -25,11 +25,9 @@ interface Wochenbild { spalten: Wochenspalte[]; von: string; bis: string }
  * Der laufende Tag fehlt, weil er noch nicht fertig ist. null, wenn ein Wochentag zu selten vorkommt.
  */
 export function wochentage(tage: Tageszahlen[] = [], jetzt = new Date()): Wochenbild | null {
-  const fertig = tage
-    .filter((t) => t.puenktlichkeit != null && t.mit_echtzeit > 0 && t.tag < heute(0, jetzt))
-    .sort((a, b) => (a.tag < b.tag ? -1 : 1));
+  const fertig = tageMitZeiten(tage).filter((t) => t.tag < heute(0, jetzt));
   const spalten = WOCHENTAGE.map((w): Wochenspalte => ({ ...w, tage: [], mittel: NaN }));
-  for (const t of fertig) spalten[wochentag(t.tag)].tage.push({ tag: t.tag, anteil: t.puenktlichkeit!, mit: t.mit_echtzeit });
+  for (const t of fertig) spalten[wochentag(t.tag)].tage.push({ tag: t.tag, anteil: t.puenktlichkeit, mit: t.mit_echtzeit });
   if (spalten.some((s) => s.tage.length < MIN_JE_TAG)) return null;
   for (const s of spalten) s.mittel = mittel(s.tage, "anteil", "mit")!;
   return { spalten, von: fertig[0].tag, bis: fertig.at(-1)!.tag };
