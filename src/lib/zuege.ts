@@ -23,5 +23,8 @@ export function zugGesagt(wert: string) {
   return i > 0 && /\s\d+$/.test(wert.slice(0, i)) && fernzug(wert.slice(0, i)) ? zugTitel(wert.slice(0, i), wert.slice(i + 1)) : wert;
 }
 
+/** Der Name eines Zugs aus einer Liste des Servers; der Server nennt ihn, wenn er anders heißt als sein Wert. */
+export const zugAusListe = (w: { wert: string; anzeige?: string }) => w.anzeige || zugGesagt(w.wert);
+
 /** Eine Linie des Fernverkehrs als Linie: „ICE 91“ → „ICE-Linie 91“, damit sie niemand für einen Zug hält. */
 export const linieGenannt = (linie: string) => (fernzug(linie) && /\d$/.test(linie) ? `${fernzug(linie)}-Linie ${/\d+$/.exec(linie)![0]}` : linie);

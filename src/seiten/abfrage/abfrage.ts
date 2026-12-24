@@ -53,6 +53,7 @@ const text = (k: Kennzahl, w: number | null) => (w == null ? "–" : k.schluesse
 /** Kurze Namen für die Köpfe der Tabelle: „Mo“ statt „Montag“, „7 Uhr“ statt „07 Uhr“. */
 export function kurzName(dimension: string, wert: string) {
   if (dimension === "wochentag") return String(wert).slice(0, 2);
+  if (dimension === "zugnummer") return zugGesagt(String(wert));
   if (dimension === "stunde") return String(wert).replace(/^0(\d)/, "$1");
   return wert;
 }
@@ -119,7 +120,7 @@ export function gezeichnet(a: Abfrageantwort | null | undefined, frage: Frage = 
       art: "liste", bis: k.einheit === "%" ? 100 : null,
       ordnung: zeitFolge ? "gegeben" : k.hoeher_besser ? "aufsteigend" : "absteigend",
       zeilen: reihe.map((w) => je.get(w)!).filter(hatWert).filter((z) => !z.wenig_daten).map((z) => ({
-        name: z.stufen[0], wert: z.wert, text: text(k, z.wert), stufe: anteil ? stufe(z.wert) : undefined, href: wertZiel(dims[0].schluessel, z.stufen[0], ohneJe),
+        name: dims[0].schluessel === "zugnummer" ? zugGesagt(z.stufen[0]) : z.stufen[0], wert: z.wert, text: text(k, z.wert), stufe: anteil ? stufe(z.wert) : undefined, href: wertZiel(dims[0].schluessel, z.stufen[0], ohneJe),
       })),
       ohne: a.zellen.filter((z) => z.wert == null || z.wenig_daten).length,
     };
@@ -147,7 +148,7 @@ export function gezeichnet(a: Abfrageantwort | null | undefined, frage: Frage = 
   return {
     art: "liste", bis: k.einheit === "%" ? 100 : null, ohne: a.zellen.length - gut.length,
     zeilen: [...gut].sort((x, y) => (k.hoeher_besser ? x.wert - y.wert : y.wert - x.wert)).slice(0, 60).map((z) => ({
-      name: z.stufen.join(" · "), wert: z.wert, text: text(k, z.wert), stufe: anteil ? stufe(z.wert) : undefined,
+      name: z.stufen.map((w, i) => (dims[i].schluessel === "zugnummer" ? zugGesagt(w) : w)).join(" · "), wert: z.wert, text: text(k, z.wert), stufe: anteil ? stufe(z.wert) : undefined,
       href: pfad("erkunden", mit(dims.map((d, i) => [d.schluessel, z.stufen[i]] as [string, string]))),
     })),
   };
