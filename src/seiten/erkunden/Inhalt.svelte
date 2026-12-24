@@ -18,7 +18,8 @@
 
   /**
    * Erkunden mit geladenem Verzeichnis (vz): zuerst die Antwort, darunter die Auswahl in einer Zeile, dann der Verlauf,
-   * die Gleiswechsel und die Karte. Antwort und Rest teilen sich eine Frage an den Server.
+   * die Liste, die Gleiswechsel und die Karte. Antwort und Rest teilen sich eine Frage an den Server; Liste und Gleiswechsel
+   * laden für sich, denn die Gleiswechsel mehrerer Wochen brauchen lange.
    */
   let { vz }: Props = $props();
 
@@ -30,15 +31,13 @@
     const basis = serverAuswahl(a, mitFenster);
     // Was abgeschlossen ist, ändert sich nicht mehr und gilt für die Sitzung
     const lies = a.von ? holeEinmal : hole;
-    const bahnhof = a.bedingungen.find((b) => b.dimension === "bahnhof" && b.operator === "ist" && b.werte.length === 1)?.werte[0] ?? "";
-    const [d, karte, gleis] = await Promise.all([
+    const [d, karte] = await Promise.all([
       lies("/erkunden/abfrage", { ...basis, kennzahl: a.kennzahl, verlauf: true, kacheln: KACHELN, listen: [] }),
       a.kennzahl !== "halte" ? lies("/erkunden/karte", { ...basis, kennzahl: a.kennzahl }).catch(() => "fehlt" as const) : null,
-      gleisPasst(a.bedingungen) ? lies("/muster/gleiswechsel", { von: basis.von, bis: basis.bis, bahnhof }).catch(() => null) : null,
     ]);
     const was = wasWort(a), zeit = zeitWort(a, mitFenster);
     const vorn = was ? `${was}: ${zeit.charAt(0).toLowerCase()}${zeit.slice(1)}` : zeit;
-    return { a, d, vorn, karteFehlt: karte === "fehlt", orte: karte === "fehlt" ? [] : kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz), gleis: gleisSatz(gleis, bahnhof), gleisBild: gleisBild(gleis) };
+    return { a, d, vorn, karteFehlt: karte === "fehlt", orte: karte === "fehlt" ? [] : kartenOrte(karte, KARTE_ANZAHL, a.kennzahl, vz) };
   }
 
   // Die Liste je Wert einer Dimension, in der Adresse als liste= (Vorgabe Gattung); eine eigene Frage, damit der
@@ -56,6 +55,15 @@
     };
   });
 
+  const frageGleis = $derived.by(() => {
+    const a = auswahl;
+    return async (signal: AbortSignal) => {
+      const { von, bis } = serverAuswahl(a, !a.von && (await fenster({}, holeEinmal)));
+      const bahnhof = a.bedingungen[0]?.werte[0] ?? "";
+      const g = await (a.von ? holeEinmal : hole)("/muster/gleiswechsel", { von, bis, bahnhof }, { signal });
+      return { satz: gleisSatz(g, bahnhof), bild: gleisBild(g) };
+    };
+  });
   let gleisMehr = $state(false);
 
   function ladeCsv(l: { dim: Dimension; liste: Werteliste | undefined }) {
@@ -92,7 +100,7 @@
 <Auswahl verzeichnis={vz} {auswahl} />
 
 <Laden {frage} zeilen={6}>
-  {#snippet children({ a, d, orte, karteFehlt, gleis, gleisBild: gb, vorn })}
+  {#snippet children({ a, d, orte, karteFehlt, vorn })}
     {@const kopf = kopfsatz(d, a.kennzahl, a.toleranz, vorn)}
     <!-- Eine Karte mit wenigen Punkten sagt nichts: sie kommt ab zehn Bahnhöfen -->
     {@const karte = orte.length >= 10}
@@ -119,17 +127,6 @@
             onwahl={(t) => setze({ von: t.zeit, bis: t.zeit })} />
         {/if}
 
-        {#if gleis}
-          <h2>Gleiswechsel</h2>
-          <p class="lesen">{gleis}</p>
-          {#if gleisMehr}
-            {#if gb.stunden.length}<Verlauf werte={gb.stunden} art="wert" format={(w) => wertText("ausfall", w)} />{/if}
-            {#if gb.bahnhoefe.length > 1}<Balkenliste zeilen={gb.bahnhoefe} bis={100} menge="Bahnhöfe" anzahl={5} />{/if}
-          {:else if gb.stunden.length || gb.bahnhoefe.length > 1}
-            <div class="mehr"><Knopf art="text" onclick={() => (gleisMehr = true)}>Je Stunde und Bahnhof</Knopf></div>
-          {/if}
-        {/if}
-
         {#if kopf}
           <div class="liste">
             <h2>Je {dimLabel(listenDim)}</h2>
@@ -151,6 +148,21 @@
               {/snippet}
             </Laden>
           </div>
+        {/if}
+
+        {#if gleisPasst(a.bedingungen)}
+          <h2>Gleiswechsel</h2>
+          <Laden frage={frageGleis} zeilen={2}>
+            {#snippet children({ satz, bild })}
+              <p class="lesen">{satz || "Für diese Auswahl wurden keine Gleise gemeldet."}</p>
+              {#if gleisMehr}
+                {#if bild.stunden.length}<Verlauf werte={bild.stunden} art="wert" format={(w) => wertText("ausfall", w)} />{/if}
+                {#if bild.bahnhoefe.length > 1}<Balkenliste zeilen={bild.bahnhoefe} bis={100} menge="Bahnhöfe" anzahl={5} />{/if}
+              {:else if bild.stunden.length || bild.bahnhoefe.length > 1}
+                <div class="mehr"><Knopf art="text" onclick={() => (gleisMehr = true)}>Je Stunde und Bahnhof</Knopf></div>
+              {/if}
+            {/snippet}
+          </Laden>
         {/if}
       </div>
       {#if karte}
