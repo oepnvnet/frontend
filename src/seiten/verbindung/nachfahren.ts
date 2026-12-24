@@ -4,6 +4,7 @@
 
 import { pfad, type Frage } from "../../lib/weg.svelte.ts";
 import { zahl } from "../../lib/zeit.ts";
+import { ortFuerServer } from "./frage.ts";
 import { zugTitel } from "../../lib/zuege.ts";
 import type { Reise } from "../../lib/antworten.ts";
 import type { Stufenstueck } from "../../lib/typen.ts";
@@ -23,7 +24,7 @@ export function liesFahrt(w: Frage[string] | null): Fahrtwahl | null {
 }
 
 /** Die Adresse beim Server. */
-export const nachfahrAdresse = (von: string, nach: string, { tag, ab }: Fahrtwahl) => `/reise/einzeln?${new URLSearchParams({ von, nach, ab: `${tag} ${ab}` })}` as const;
+export const nachfahrAdresse = (von: string, nach: string, { tag, ab }: Fahrtwahl) => `/reise/einzeln?${new URLSearchParams({ von: ortFuerServer(von), nach: ortFuerServer(nach), ab: `${tag} ${ab}` })}` as const;
 
 const hm = (iso: string | undefined) => (iso ? iso.slice(11, 16) : "");
 const minuten = (ist: string | undefined, soll: string | undefined) => (ist && soll ? Math.round((Date.parse(ist) - Date.parse(soll)) / 60000) : 0);

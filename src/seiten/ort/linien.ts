@@ -10,8 +10,9 @@ import type { Zeile } from "../../lib/typen.ts";
 /** Unter so vielen Halten mit Echtzeit sagt die Pünktlichkeit einer Linie an einem Halt nichts, in der Liste wie im Satz. */
 export const MIN_ECHTZEIT = 10;
 
-/** Die Frage an /erkunden/verbindungen für einen Halt an einem Tag; mit `dimension` die an /erkunden/linien. */
-export const linienfrage = (halt: string, tag: string, dimension?: string) => ({ von: tag, bis: tag, toleranz_min: 5, filter: [{ dimension: "bahnhof", operator: "ist", werte: [halt] }],
+/** Die Frage an /erkunden/verbindungen für einen Halt an einem Tag; mit `dimension` die an /erkunden/linien.
+ * nur_linien: die Wege der Linien braucht die Seite nicht; ohne sie antwortet der Server schneller. */
+export const linienfrage = (halt: string, tag: string, dimension?: string) => ({ von: tag, bis: tag, toleranz_min: 5, ...(dimension ? {} : { nur_linien: true }), filter: [{ dimension: "bahnhof", operator: "ist", werte: [halt] }],
   ...(dimension ? { dimension } : {}) });
 
 /**

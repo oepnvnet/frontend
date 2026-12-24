@@ -6,7 +6,7 @@ import type { Kartenstufe } from "./src/lib/antworten.ts";
 
 // Beim Entwickeln beantwortet ein laufender Server die Daten: OEPNV_SERVER, sonst oepnv.net.
 const SERVER = process.env.OEPNV_SERVER || "https://oepnv.net";
-const DATEN = ["/start", "/erkunden/", "/muster", "/karte/", "/kartengrund/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png", "/vorschau/"];
+const DATEN = ["/start", "/erkunden/", "/muster", "/karte/", "/orte/", "/kartengrund/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png", "/vorschau/"];
 
 // Der Server setzt die Platzhalter %%…%% beim Ausliefern. Beim Entwickeln stehen hier feste Werte.
 const PLATZHALTER = {

@@ -15,8 +15,13 @@ export const andersGefunden = (o: Pick<Reiseort, "eingabe" | "name">) => schlich
  */
 export async function lageDazu(o: Reiseort, lies: Holen = holeEinmal) {
   if (!andersGefunden(o)) return "";
+  // Neuere Server nennen die Gemeinde selbst; sie unterscheidet „Frankfurt (Oder)“ schon im Namen
+  if (o.gemeinde) return schlicht(o.name).includes(schlicht(o.gemeinde.split(/[\s(,]/)[0])) ? "" : o.gemeinde;
   const d = await lies("/editor/werte", { dimension: "bahnhof", suche: o.name, frage: { von: tag(-1), bis: tag(-1) } }).catch(() => null);
   const [stadt = "", land = ""] = (d?.werte?.find((w) => w.wert === o.name)?.zusatz ?? "").split(" · ").map((t) => t.trim()).filter((t) => t !== "unbekannt");
   const genannt = schlicht(o.name).includes(schlicht(stadt.split(/[\s(,]/)[0]));
   return [genannt ? "" : stadt, land === stadt ? "" : land].filter(Boolean).join(", ");
 }
+
+/** Andere Städte, die ebenso heißen wie die Eingabe: [{ name (der Halt), stadt (wie sie auf der Seite steht) }]. */
+export const auchMoeglich = (o: Reiseort) => (o.auch ?? []).map((a) => ({ name: a.name, stadt: a.gemeinde || a.name }));

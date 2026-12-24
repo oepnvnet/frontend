@@ -66,6 +66,9 @@ export interface Verzeichnis {
 /** Ein Vorschlag aus POST /editor/werte. */
 export interface Wert { wert: string; halte: number; zusatz?: string; treffer?: string }
 
+/** Ein Vorschlag aus GET /orte/aehnlich, der beste zuerst; name führt auf /ort/<Name>. */
+export interface AehnlicherOrt { name: string; art: "gemeinde" | "bahnhof"; land: string; halte: number }
+
 /** Ein Wert einer Liste oder des Verlaufs; kennzahl null ohne genug Daten. */
 export interface Eintrag {
   wert: string; zusatz?: string; treffer?: string; kennzahl: number | null; halte: number; mit_echtzeit: number; wenig_daten: boolean;
@@ -203,9 +206,9 @@ export interface Kartenstufe { kachel_zoom: number; ab_zoom: number; klassen: Fa
 /** GET /karte/konfig, so weit diese Seite sie liest. fahrzeuge null: ihre Einstellung ist nicht lesbar. */
 export interface Kartenkonfig { fenster_min: number; fahrzeuge: { takt_s: number; stufen: Kartenstufe[] } | null }
 
-/** GET /karte/lage ohne rahmen: nur die Summe über ganz Deutschland. */
+/** GET /karte/lage ohne rahmen: nur die Summe über ganz Deutschland. bis: so weit zählt sie, zukunft: die Zeit kommt noch (neuere Server). */
 export interface Lage {
-  zeit: string; summe: { ankuenfte: number; ausfaelle: number; mit_echtzeit: number; mittel_min: number | null; halte: number; abschnitte: number };
+  zeit: string; bis?: string; zukunft?: boolean; summe: { ankuenfte: number; ausfaelle: number; mit_echtzeit: number; mittel_min: number | null; halte: number; abschnitte: number };
   halte_gesamt: number; abschnitte_gesamt: number; grenze: number; millisekunden: number;
 }
 
@@ -257,7 +260,11 @@ export interface Kartengrund { datei: string; stand: string; basemap: string }
 
 // ---------- Reise ----------
 
-export interface Reiseort { eingabe: string; name: string; lat: number; lon: number; herkunft: string }
+/**
+ * Wohin der Server eine Eingabe aufgelöst hat. gemeinde und auch erst ab orte-finden (Dezember 2026): auch nennt Bahnhöfe
+ * anderer Städte, die ebenso heißen, für „Frankfurt“ etwa Frankfurt (Oder).
+ */
+export interface Reiseort { eingabe: string; name: string; lat: number; lon: number; herkunft: string; gemeinde?: string; auch?: { eingabe: string; name: string; gemeinde: string }[] }
 /** Zeiten „07:42“; ist_* null ohne gemeldete Zeit. */
 export interface Reiseabschnitt { linie: string; von: string; nach: string; soll_ab: string; soll_an: string; ist_ab: string | null; ist_an: string | null; ausfall: boolean; nummer?: string }
 /**
@@ -313,6 +320,8 @@ export interface Antworten {
   "/erkunden/linien": { zeilen: Listenzeile[]; gekappt: boolean; grenze: number };
   "/erkunden/verbindungen": Verbindungen;
   "/editor/werte": { werte: Wert[] };
+  /** Fehlt bei älteren Servern (404). */
+  "/orte/aehnlich": { orte: AehnlicherOrt[] };
   "/editor/abfrage": Abfrageantwort;
   "/muster/ursachen": Ursachen;
   "/muster/entstehung": Entstehung[];

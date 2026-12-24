@@ -27,7 +27,7 @@ it("rechnet ohne eigene Frage das Beispiel und sagt, dass es eins ist", async ()
 });
 
 it("zeigt die Tage als Halte der Strecke und danach die Antwort", async () => {
-  const ergebnis = { von: { eingabe: "Köln Hbf", name: "Köln Hbf" }, nach: { eingabe: "Koblenz Hbf", name: "Koblenz Hauptbahnhof" }, tagesart: "werktag", tage: ["2026-12-14", "2026-12-15"], hinweise: [], abfahrten: [
+  const ergebnis = { von: { eingabe: "Köln Hbf", name: "Köln Hbf", auch: [{ eingabe: "halt:1", name: "Neukölln, Bf", gemeinde: "Berlin" }] }, nach: { eingabe: "Koblenz Hbf", name: "Koblenz Hauptbahnhof" }, tagesart: "werktag", tage: ["2026-12-14", "2026-12-15"], hinweise: [], abfahrten: [
     { ab: "06:30", fahrten: [{ tag: "2026-12-14", zug_ab: "06:32", linie: "RE5", soll_min: 70, ist_min: 70 }, { tag: "2026-12-15", zug_ab: "06:32", linie: "RE5", soll_min: 70, ist_min: 72 }] },
   ] };
   let gib: ((antwort: Response) => void) | undefined;
@@ -48,6 +48,8 @@ it("zeigt die Tage als Halte der Strecke und danach die Antwort", async () => {
   expect(container.querySelector<HTMLElement>('[role="progressbar"]')).toBeNull();
   // Von wo nach wo gerechnet wurde, steht dabei
   expect(container.querySelector(".orte")!.textContent.trim()).toBe("Köln Hbf → Koblenz Hauptbahnhof");
+  // Heißt eine andere Stadt auch so, führt ein Verweis zu ihr
+  expect(screen.getByRole("link", { name: "Berlin" }).getAttribute("href")).toBe("/verbindung?von=Neuk%C3%B6lln%2C+Bf&nach=Koblenz+Hbf&tage=alle");
 }, 8000);
 
 it("rechnet nicht, wenn in der Adresse Start und Ziel gleich sind, und sagt es am Feld", async () => {

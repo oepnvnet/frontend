@@ -36,8 +36,14 @@ export const gestellt = (f: Reisefrage) => Boolean(f.von && f.nach);
 /** Was hinter dem Fragezeichen steht; pfad() in weg.svelte.ts lässt die Vorgaben weg. */
 export const adresse = (f: Reisefrage) => ({ von: f.von, nach: f.nach, tage: f.tage, ab: String(f.vonH), bis: String(f.bisH) });
 
+/**
+ * Ein Ort, wie der Server ihn versteht. Mit Komma hält er jeden Text für eine Adresse, auch den Halt „Düren, Bf“ (server #138);
+ * ohne Ziffer ist es aber kaum eine, dann fällt das Komma weg.
+ */
+export const ortFuerServer = (ort: string) => (/\d/.test(ort) ? ort : ort.replace(/\s*,\s*/g, " "));
+
 /** Die Parameter für GET /reise/zeiten. */
-export const serverFrage = (f: Reisefrage) => ({ von: f.von, nach: f.nach, tage: f.tage, von_h: String(f.vonH), bis_h: String(f.bisH) });
+export const serverFrage = (f: Reisefrage) => ({ von: ortFuerServer(f.von), nach: ortFuerServer(f.nach), tage: f.tage, von_h: String(f.vonH), bis_h: String(f.bisH) });
 
 /** Die Meldungen je Feld nach „Prüfen“: { von, nach }, leer, wenn das Feld passt. */
 export function pruefeFelder(von: string, nach: string) {

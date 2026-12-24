@@ -47,9 +47,12 @@ export const AEHNLICHE = 6;
 
 /**
  * Orte, die so ähnlich heißen: „Titisee“ → „Titisee-Neustadt“, „Koeln“ → „Köln“, „Mühldorf (Oberbay)“ → „Mühldorf a.Inn“.
- * gefunden: was der Server zum ganzen Namen schon nannte; findet er nichts, sucht sie mit Umlauten und mit dem ersten Wort.
+ * Der Server kennt dafür /orte/aehnlich; ein älterer nicht, dann sucht die Seite selbst: gefunden ist, was er zum ganzen Namen
+ * schon nannte, sonst fragt sie mit Umlauten und mit dem ersten Wort.
  */
 async function aehnliche(lies: Holen, ort: string, gefunden: string[]) {
+  const vomServer = await lies(`/orte/aehnlich?${new URLSearchParams({ name: ort })}`).then((d) => d?.orte?.map((o) => o.name) ?? [], () => []);
+  if (vomServer.length) return [...new Set(vomServer)].slice(0, AEHNLICHE);
   const versuche = [mitUmlauten(ort), ort.split(/[\s(,/]/)[0], mitUmlauten(ort.split(/[\s(,/]/)[0])];
   for (const v of new Set(versuche.filter((v) => v !== ort))) {
     if (gefunden.length) break;

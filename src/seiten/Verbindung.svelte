@@ -140,7 +140,7 @@
     {:else if lauf.zustand === "fertig"}
       {@const d = lauf}
       <div class="kopfsatz">
-        {#if !beispiel && d.antwort.von?.name && d.antwort.nach?.name}<Reiseorte von={d.antwort.von} nach={d.antwort.nach} />{/if}
+        {#if !beispiel && d.antwort.von?.name && d.antwort.nach?.name}<Reiseorte von={d.antwort.von} nach={d.antwort.nach} zu={(rolle, name) => pfad("verbindung", { ...adresse(frage), [rolle]: name })} />{/if}
         <h2>{#each d.satz.teile as [text, stufe]}{#if stufe}<span class={stufe}>{text}</span>{:else}{text}{/if}{/each}</h2>
         {#if d.satz.warum}<p class="warum">{d.satz.warum}</p>{/if}
         {#if d.wenige && d.satz.art !== "keine"}<Hinweis art="vorsicht">{d.wenige}</Hinweis>{/if}

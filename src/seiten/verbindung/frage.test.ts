@@ -29,3 +29,9 @@ describe("frage", () => {
 it("nimmt den ersten Wert, wenn ein Parameter zweimal in der Adresse steht", () => {
   expect(leseFrage({ von: ["Köln Hbf", "Bonn Hbf"], nach: "Koblenz Hbf", tage: ["samstag", "alle"] })).toMatchObject({ von: "Köln Hbf", nach: "Koblenz Hbf", tage: "samstag" });
 });
+
+it("schickt den Namen eines Halts ohne Komma, eine Adresse mit Hausnummer unverändert", () => {
+  const f = { von: "Düren, Bf", nach: "Hauptstr. 5, Köln", tage: "werktag" as const, vonH: 6, bisH: 9 };
+  expect(serverFrage(f)).toMatchObject({ von: "Düren Bf", nach: "Hauptstr. 5, Köln" });
+  expect(adresse(f).von).toBe("Düren, Bf");
+});

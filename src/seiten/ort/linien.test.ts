@@ -6,7 +6,7 @@ const P = " %";
 
 describe("Linien am Halt", () => {
   it("fragt den Halt an dem Tag", () => {
-    expect(linienfrage("Kassel Hauptbahnhof", "2026-12-16")).toEqual({ von: "2026-12-16", bis: "2026-12-16", toleranz_min: 5,
+    expect(linienfrage("Kassel Hauptbahnhof", "2026-12-16")).toEqual({ von: "2026-12-16", bis: "2026-12-16", toleranz_min: 5, nur_linien: true,
       filter: [{ dimension: "bahnhof", operator: "ist", werte: ["Kassel Hauptbahnhof"] }] });
   });
 

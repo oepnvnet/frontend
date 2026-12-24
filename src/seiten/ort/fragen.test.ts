@@ -56,4 +56,9 @@ describe("holeOrt", () => {
     expect((await suche("Mühldorf (Oberbay)")).aehnlich).toEqual(["Mühldorf a.Inn"]);
     expect((await suche("Xyz")).aehnlich).toEqual([]);
   });
+
+  it("nimmt die Vorschläge des Servers, wenn er welche kennt", async () => {
+    const o = await holeOrt(teilweise(async (a: string) => (a === "/orte/aehnlich?name=M%C3%BCnhcen" ? { orte: [{ name: "München", art: "gemeinde", land: "Bayern", halte: 9 }] } : a === "/editor/werte" ? { werte: [] } : LEER)), "Münhcen", "2026-12-16");
+    expect(o.aehnlich).toEqual(["München"]);
+  });
 });
