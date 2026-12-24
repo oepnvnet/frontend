@@ -212,8 +212,8 @@ export interface Kartenkonfig { fenster_min: number; fahrzeuge: { takt_s: number
 
 /** GET /karte/halte/{z}/{x}/{y}. name: für Tafel und Ortsseite; k: Klassen als Bits (1 Zug, 2 S-Bahn, 4 Stadtbahn, 8 Bus …). */
 export interface Kachelhalt { name: string; lon: number; lat: number; k: number }
-/** GET /karte/ausfaelle/{z}/{x}/{y}. n: Abfahrten, die in der nächsten Stunde ausfallen. */
-export interface Kachelausfall { name: string; lon: number; lat: number; n: number }
+/** GET /karte/ausfaelle/{z}/{x}/{y}. n: Abfahrten, die in der nächsten Stunde ausfallen, von so vielen geplanten (von fehlt bei älteren Servern). */
+export interface Kachelausfall { name: string; lon: number; lat: number; n: number; von?: number }
 /** GET /karte/aufzuege. halte: wie der Bahnhof auf der Karte und der Tafel heißt. */
 export interface Aufzug { typ: string; beschreibung: string; grund?: string; seit?: string; bahnhof: string; halte: string[]; lon: number; lat: number }
 /** GET /karte/baustellen/{z}/{x}/{y} */

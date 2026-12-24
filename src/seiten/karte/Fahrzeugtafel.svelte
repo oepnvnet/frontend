@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Fahrzeug, stufeVerspaetung } from "@oepnvnet/style";
+  import { Fahrzeug, Symbol, stufeVerspaetung } from "@oepnvnet/style";
   import Tafelrahmen from "./Tafelrahmen.svelte";
-  import { artName, betreiberName, halteliste, minuten, name, verspaetungText, verweis } from "./worte.ts";
+  import { artName, betreiberName, fahrtAusfall, halteliste, minuten, name, verspaetungText, verweis } from "./worte.ts";
   import type { HTMLAttributes } from "svelte/elements";
   import type { Fahrzeugdetail, Fahrzeugkopf } from "../../lib/antworten.ts";
 
@@ -25,6 +25,7 @@
 
   const f = $derived(detail ?? fahrzeug);
   const spaet = $derived(verspaetungText(f));
+  const ausfall = $derived(fahrtAusfall(detail, jetzt));
   const halte = $derived(halteliste(detail, jetzt));
   const naechste = $derived(halte.filter((h) => !h.vorbei));
   let alle = $state(false);
@@ -33,22 +34,24 @@
   const weiterNach = $derived(!alle && naechste.length > gezeigt.length);
   const weiter = $derived(verweis(f));
   const betreiber = $derived(betreiberName(f?.betreiber));
-  const stufe = $derived(stufeVerspaetung(f?.echtzeit === false ? null : minuten(f?.verspaetung)));
+  const stufe = $derived(ausfall ? "schlecht" as const : stufeVerspaetung(f?.echtzeit === false ? null : minuten(f?.verspaetung)));
 </script>
 
 <Tafelrahmen name="Gewähltes Fahrzeug" {onschliessen} {...rest}>
   {#snippet marke()}<Fahrzeug {stufe} klasse={f?.klasse} art={f?.art} />{/snippet}
-  {#snippet titel()}{name(f)} <span class="nach">nach {f?.ziel_name ?? f?.ziel ?? "…"}</span>{/snippet}
-  {#snippet unter()}<p class="spaet {spaet.stufe}">{spaet.text}</p>{/snippet}
+  {#snippet titel()}<span class:gestrichen={ausfall}>{name(f)} <span class="nach">nach {f?.ziel_name ?? f?.ziel ?? "…"}</span></span>{/snippet}
+  {#snippet unter()}{#if ausfall}<p class="spaet schlecht ausfall"><Symbol name="ausfall" />{ausfall}</p>{:else}<p class="spaet {spaet.stufe}">{spaet.text}</p>{/if}{/snippet}
 
   {#if fehler}
     <p class="leise">{fehler}</p>
   {:else if detail}
     <ol class="halte" class:weiter={weiterNach}>
       {#each gezeigt as h (h.id + h.plan)}
-        <li class:vorbei={h.vorbei} class:aus={h.aus}>
-          <span class="zeiten"><span class="zeit">{h.plan}</span>{#if h.aus || h.erwartet}<span class="neu {h.stufe}">{h.aus ? "fällt aus" : h.erwartet}</span>{/if}</span>
+        <li class:vorbei={h.vorbei} class:aus={h.aus} class:mit-kreuz={h.aus && !ausfall}>
+          {#if h.aus && !ausfall}<span class="kreuz"><Symbol name="ausfall" groesse="klein" /></span>{/if}
+          <span class="zeiten"><span class="zeit">{h.plan}</span>{#if h.erwartet && !h.aus}<span class="neu {h.stufe}">{h.erwartet}</span>{/if}</span>
           <span class="name">{h.name}</span>
+          {#if h.aus && !ausfall}<span class="nicht">hält nicht</span>{/if}
         </li>
       {/each}
     </ol>
@@ -92,5 +95,13 @@
   .vorbei .zeit { font-weight: 400; }
   .vorbei::before { border-color: var(--tinte-3); }
   .vorbei::after { background: var(--tinte-3); }
-  .aus .name, .aus .zeit { text-decoration: line-through; color: var(--tinte-2); }
+  .aus .name, .aus .zeit, .gestrichen { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--tinte-2); }
+  .nicht { grid-column: 2; font-weight: 600; color: var(--schlecht); }
+  .vorbei .nicht { color: var(--tinte-3); }
+  /* Ein ausgelassener Halt ist auf der Linie ein Kreuz statt eines Rings, wie auf der Karte */
+  .kreuz { position: absolute; z-index: 1; left: calc(var(--x) - 8px); top: calc(var(--mitte) - 8px); display: grid; border-radius: 50%; background: var(--grund); color: var(--schlecht); }
+  .mit-kreuz::before { display: none; }
+  .vorbei .kreuz { color: var(--tinte-3); }
+  .ausfall { display: flex; align-items: center; gap: var(--a-1); }
+  .spaet.ausfall { color: var(--schlecht); }
 </style>

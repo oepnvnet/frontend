@@ -4,10 +4,10 @@ import { Flotte, stufeNummer } from "./flotte.ts";
 import { Lader } from "./lader.ts";
 import { VERKEHR, ansichtAus, frageAus } from "./adresse.ts";
 import { suchgruppen } from "./suche.ts";
-import { betreiberName, halteliste, name, verspaetungText, verweis } from "./worte.ts";
+import { betreiberName, fahrtAusfall, halteliste, name, verspaetungText, verweis } from "./worte.ts";
 import { pfad } from "../../lib/weg.svelte.ts";
 import { teilweise } from "../../lib/testhilfe.ts";
-import type { Fahrzeugkachel } from "../../lib/antworten.ts";
+import type { Fahrzeughalt, Fahrzeugkachel } from "../../lib/antworten.ts";
 import type { Rahmen } from "./kacheln.ts";
 import type { HoleKachel } from "./lader.ts";
 import type { Suchort } from "./suche.ts";
@@ -294,5 +294,18 @@ describe("Worte", () => {
     expect(liste.map((x) => [x.name, x.erwartet !== "", x.stufe, x.vorbei, x.aus])).toEqual([
       ["A", false, "gut", true, false], ["B", true, "zaeh", false, false], ["C", false, "schlecht", false, true], ["D", false, "gut", false, false],
     ]);
+  });
+
+  it("lässt einen ausgelassenen Halt hinter sich, sobald die Fahrt an einem späteren war", () => {
+    const h = (id: string, an: number | null, plan: number) => teilweise<Fahrzeughalt>({ id, name: id, an_soll: plan, an, ab_soll: plan, ab: an, status: an == null ? "entfällt" : "planmäßig" });
+    const halte = [h("A", T, T), h("B", null, T + 60), h("C", T + 120, T + 120), h("D", null, T + 180), h("E", T + 240, T + 240)];
+    expect(halteliste({ echtzeit: true, halte }, T + 130).map((x) => x.vorbei)).toEqual([true, true, true, false, false]);
+  });
+
+  it("nennt eine ausgefallene Fahrt so und zählt ihre Halte nach Plan", () => {
+    const halte = [0, 600].map((s) => teilweise<Fahrzeughalt>({ id: "h" + s, name: "H", an_soll: T + s, an: null, ab_soll: T + s, ab: null, status: "entfällt" }));
+    expect([T, T + 700].map((t) => fahrtAusfall({ ausgefallen: true, halte }, t))).toEqual(["fällt aus", "fiel aus"]);
+    expect(fahrtAusfall({ ausgefallen: false, halte }, T)).toBe("");
+    expect(halteliste({ echtzeit: true, halte }, T + 60).map((x) => x.vorbei)).toEqual([true, false]);
   });
 });

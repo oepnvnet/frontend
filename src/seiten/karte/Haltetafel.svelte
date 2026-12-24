@@ -68,7 +68,7 @@
             <span class="zeit">{z.plan}{#if z.erwartet}<span class="neu {z.stufe}">{z.erwartet}</span>{/if}</span>
             {#if onlinie && z.linieSeite}<button class="linie" title="Ganze Linie zeigen" onclick={() => onlinie(z.linieSeite!)}>{z.linie}</button>
             {:else}<span class="linie">{z.linie}</span>{/if}
-            {#snippet ziel()}<span class="name">{z.ziel}</span>{#if z.hinweis}<span class="hinweis" class:schlecht={z.aus} class:zaeh={z.hinweis.includes("statt")}>{z.hinweis}</span>{/if}{/snippet}
+            {#snippet ziel()}<span class="name">{z.ziel}</span>{#if z.aus}<span class="ausfall"><Symbol name="ausfall" />{z.hinweis}</span>{:else if z.hinweis}<span class="hinweis" class:zaeh={z.hinweis.includes("statt")}>{z.hinweis}</span>{/if}{/snippet}
             {#if onfahrt && z.fahrt && !z.aus}<button class="ziel" title="Diese Fahrt zeigen" onclick={() => onfahrt(z.fahrt!)}>{@render ziel()}</button>
             {:else}<span class="ziel">{@render ziel()}</span>{/if}
           </li>
@@ -95,7 +95,9 @@
   .zeit { padding: 11px 0; display: flex; flex-direction: column; font-weight: 600; }
   .neu, .hinweis { font-size: var(--t-klein); line-height: 18px; font-weight: 600; }
   .hinweis { font-weight: 400; color: var(--tinte-2); }
-  .hinweis.schlecht, .hinweis.zaeh { font-weight: 600; }
+  .hinweis.zaeh { font-weight: 600; }
+  /* So groß wie das Ziel und mit dem Kreuz, wie auf der Tafel der Ortsseite: auch ohne Farbe nicht zu übersehen */
+  .ausfall { display: flex; align-items: center; gap: var(--a-1); font-weight: 600; color: var(--schlecht); }
   .gut { color: var(--gut); } .zaeh { color: var(--zaeh); } .schlecht { color: var(--schlecht); }
   li button { border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; cursor: pointer; }
   li button:hover { background: var(--flaeche); }
@@ -103,5 +105,5 @@
   .linie { max-width: 92px; padding: 11px var(--a-2); font-weight: 600; overflow-wrap: anywhere; }
   .ziel { width: 100%; display: flex; flex-direction: column; padding: 11px var(--a-2); margin-right: calc(-1 * var(--a-2)); }
   .name { overflow-wrap: anywhere; }
-  .aus .zeit, .aus .linie, .aus .name { text-decoration: line-through; color: var(--tinte-2); }
+  .aus .zeit, .aus .linie, .aus .name { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--tinte-2); }
 </style>

@@ -48,3 +48,13 @@ it("stellt das Fahrzeug in eine Marke auf der Höhe der ersten Titelzeile", () =
   const c = zeige(3);
   expect(c.querySelector<SVGElement>("header > .marke > svg.fahrzeug")).not.toBeNull();
 });
+
+it("zeigt eine ausgefallene Fahrt als Ausfall statt mit Verspätung, einen ausgelassenen Halt als „hält nicht“", () => {
+  const f = fahrt(4), aus = f.halte.map((h) => ({ ...h, an: null, ab: null, status: "entfällt" }));
+  const c = render(Fahrzeugtafel, { fahrzeug: f, detail: { ...f, ausgefallen: true, halte: aus }, jetzt: JETZT, onschliessen: () => {} }).container;
+  expect(c.querySelector("header p")?.textContent).toBe("fällt aus");
+  expect(c.textContent).not.toMatch(/pünktlich \S|hält nicht/);
+  cleanup();
+  const d = render(Fahrzeugtafel, { fahrzeug: f, detail: { ...f, halte: f.halte.map((h, i) => (i === 2 ? aus[2] : h)) }, jetzt: JETZT, onschliessen: () => {} }).container;
+  expect([...d.querySelectorAll(".aus")].map((e) => e.textContent.replace(/\s+/g, " ").trim())).toEqual([expect.stringMatching(/Halt 2 hält nicht$/)]);
+});

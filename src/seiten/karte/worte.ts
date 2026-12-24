@@ -93,6 +93,8 @@ export interface Haltzeile { id: string; name: string; plan: string; erwartet: s
  */
 export function halteliste(detail: Pick<Fahrzeugdetail, "halte"> & { echtzeit?: boolean } | null | undefined, jetzt: number): Haltzeile[] {
   const halte = detail?.halte ?? [];
+  // Ein ausgelassener Halt hat keine Zeit: Er ist vorbei, sobald die Fahrt an einem späteren war, sonst nach Plan
+  const da = halte.findLastIndex((h) => h.status !== "entfällt" && (h.ab ?? h.an ?? Infinity) <= jetzt), faehrt = halte.some((h) => h.status !== "entfällt");
   return halte.map((h, i) => {
     const erster = i === 0;
     const plan = erster ? h.ab_soll : h.an_soll ?? h.ab_soll;
@@ -103,9 +105,15 @@ export function halteliste(detail: Pick<Fahrzeugdetail, "halte"> & { echtzeit?: 
     return {
       id: h.id, name: h.name, plan: uhrzeit(plan), erwartet: abweichung ? uhrzeit(erwartet) : "",
       stufe: aus ? "schlecht" : abweichung == null ? "ohne" : stufeVerspaetung(abweichung), aus,
-      vorbei: ab != null && ab <= jetzt,
+      vorbei: aus ? (faehrt ? i < da : (plan ?? Infinity) <= jetzt) : ab != null && ab <= jetzt,
     };
   });
+}
+
+/** Fällt die ganze Fahrt aus, was dann oben steht: „fällt aus“, nach ihrer letzten Ankunft laut Plan „fiel aus“; sonst "". */
+export function fahrtAusfall(detail: Pick<Fahrzeugdetail, "ausgefallen" | "halte"> | null | undefined, jetzt: number) {
+  if (!detail?.ausgefallen) return "";
+  return (detail.halte?.at(-1)?.an_soll ?? Infinity) < jetzt ? "fiel aus" : "fällt aus";
 }
 
 /** Wohin der Verweis unter dem Fahrzeug führt: { href, text } oder null. */
