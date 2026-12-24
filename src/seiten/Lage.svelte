@@ -77,22 +77,28 @@
     {/snippet}
   </Laden></div>
 
-  <Laden frage={frageStunden} zeilen={6}>
-    {#snippet children({ t, stunden })}
-      <h2>{tagImSatz(t)} Stunde für Stunde</h2>
-      <!-- Ein Klick auf eine Stunde wählt sie als Uhrzeit, zur halben Stunde -->
-      <Verlauf werte={stunden} gewaehlt={stunden.some((x) => x.zeit === stundeGewaehlt && x.wert != null) ? stundeGewaehlt : null} onwahl={(s) => setze({ zeit: `${s.zeit.slice(11, 13)}:30` })} />
-    {/snippet}
-  </Laden>
+  <div class="teil lauf">
+    <Laden frage={frageStunden} zeilen={6}>
+      {#snippet children({ t, stunden })}
+        <h2>{tagImSatz(t)} Stunde für Stunde</h2>
+        <!-- Ein Klick auf eine Stunde wählt sie als Uhrzeit, zur halben Stunde -->
+        <Verlauf werte={stunden} gewaehlt={stunden.some((x) => x.zeit === stundeGewaehlt && x.wert != null) ? stundeGewaehlt : null} onwahl={(s) => setze({ zeit: `${s.zeit.slice(11, 13)}:30` })} />
+      {/snippet}
+    </Laden>
+  </div>
   <!-- Gründe und Abschnitte gelten für den ganzen Tag, nicht für die Uhrzeit oben: die Überschriften nennen ihn -->
-  <Laden frage={frageGruende} zeilen={6}>
-    {#snippet children({ t, zeilen })}
-      {#if zeilen.length}
-        <h2>Warum es {tagMitten(t)} hakte</h2>
-        <Balkenliste {zeilen} ordnung="gegeben" bis={100} anzahl={6} />
-      {/if}
-    {/snippet}
-  </Laden>
+  {#if verkehr.gruende}<div class="teil gruende lauf">
+    <Laden frage={frageGruende} zeilen={6}>
+      {#snippet children({ t, zeilen })}
+        {#if zeilen.length}
+          <h2>Warum es {tagMitten(t)} hakte</h2>
+          <Balkenliste {zeilen} ordnung="gegeben" bis={100} anzahl={6} />
+        {:else}
+          <span class="nichts"></span>
+        {/if}
+      {/snippet}
+    </Laden>
+  </div>{/if}
   <Laden frage={frageEntstehung} zeilen={5}>
     {#snippet children({ t, zeilen })}
       {#if zeilen.length}
@@ -116,6 +122,11 @@
   .lage { max-width: 860px; }
   /* Der Satz zum Zeitpunkt hat seine Höhe, bevor er da ist */
   .satz { min-height: calc(2 * 1.14 * var(--t-aussage) + 3em); }
+  /* Der Tag und die Gründe laden für sich und halten ihren Platz frei: was darunter steht, springt nicht, wenn sie kommen */
+  .teil { margin-top: var(--a-7); min-height: 188px; }
+  .gruende { min-height: 299px; }
+  @media (max-width: 640px) { .gruende { min-height: 440px; } }
+  .teil:has(.nichts) { min-height: 0; margin-top: 0; }
   h1 { max-width: 22em; }
   h1 + .lesen { margin-top: var(--a-3); }
   .zahl { color: var(--tinte); }
