@@ -65,6 +65,22 @@ export async function holeReisezeiten(param: Record<string, string>, { signal, m
   }
 }
 
+const fertige = new Map<string, Reisezeiten>();
+
+/**
+ * Wie holeReisezeiten, merkt sich aber das fertige Ergebnis für diese Sitzung. Die Abschnitte dürfen nicht gemerkt
+ * werden: Kommt in einem Abschnitt kein Schritt dazu, fragt die Seite dieselbe Adresse noch einmal und braucht eine
+ * neue Antwort.
+ */
+export async function holeReisezeitenEinmal(param: Record<string, string>, optionen?: Rechenoptionen): Promise<Reisezeiten> {
+  const schluessel = JSON.stringify(param);
+  const gemerkt = fertige.get(schluessel);
+  if (gemerkt) return gemerkt;
+  const ergebnis = await holeReisezeiten(param, optionen);
+  fertige.set(schluessel, ergebnis);
+  return ergebnis;
+}
+
 export interface Rechenstand { anteil: number | null; tage: Record<string, number> }
 
 /** Wie weit die Rechnung ist: { anteil (0 bis 1, null vor dem ersten Schritt mit Anteil), tage: { Tag: Anteil } }. */

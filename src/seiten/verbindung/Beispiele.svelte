@@ -2,12 +2,11 @@
   import { Rundknopf } from "@oepnvnet/style";
   import Abfahrt from "./Abfahrt.svelte";
   import Laden from "../../lib/Laden.svelte";
-  import { holeEinmal } from "../../lib/daten.ts";
   import { pfad } from "../../lib/weg.svelte.ts";
   import { abfahrten } from "./abfahrten.ts";
   import { adresse, leseFrage, serverFrage, TAGESARTEN, type Reisefrage } from "./frage.ts";
   import { lies, vergiss } from "./strecken.ts";
-  import { holeReisezeiten } from "./rechnung.ts";
+  import { holeReisezeitenEinmal } from "./rechnung.ts";
   import { GRUPPEN_STUFE, gruppe, kopf } from "./rangliste.ts";
 
   /**
@@ -34,8 +33,8 @@
 
   const frageFuer = (s: Strecke) => async () => {
     const f = "vonH" in s ? s : leseFrage({ ...s });
-    // Je Sitzung einmal: holeEinmal merkt sich die Antwort jeder Seite der Rechnung
-    const antwort = await holeReisezeiten(serverFrage(f), { holen: (a, frage) => holeEinmal(a, frage) });
+    // Je Sitzung einmal
+    const antwort = await holeReisezeitenEinmal(serverFrage(f));
     const zeilen = abfahrten(antwort);
     const satz = kopf(zeilen, antwort, f);
     const beste = satz.beste.map((k) => zeilen.find((z) => z.schluessel === k)).filter((z) => z !== undefined);

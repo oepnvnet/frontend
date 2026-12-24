@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { anfang, holeReisezeiten, schreite, tageStand } from "./rechnung.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { anfang, holeReisezeiten, holeReisezeitenEinmal, schreite, tageStand } from "./rechnung.ts";
 import type { Reisezeile } from "../../lib/antworten.ts";
 import type { Holoptionen } from "../../lib/daten.ts";
 
@@ -73,6 +73,20 @@ describe("holeReisezeiten", () => {
     const lauf = holeReisezeiten(PARAM, { holen, signal: steuerung.signal });
     steuerung.abort();
     await expect(lauf).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("holeReisezeitenEinmal", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("fragt nach einem Abschnitt ohne neuen Schritt den Server wieder und danach gar nicht mehr", async () => {
+    const leer = '{"auftrag":"7","weiter":2}\n';
+    const antworten = [[START, TAGE, leer].join("\n"), leer, leer, JSON.stringify({ ergebnis: ERGEBNIS })];
+    const fetch = vi.fn(async () => new Response(antworten.shift()));
+    vi.stubGlobal("fetch", fetch);
+    expect(await holeReisezeitenEinmal(PARAM)).toEqual(ERGEBNIS);
+    expect(await holeReisezeitenEinmal(PARAM)).toEqual(ERGEBNIS);
+    expect(fetch).toHaveBeenCalledTimes(4);
   });
 });
 

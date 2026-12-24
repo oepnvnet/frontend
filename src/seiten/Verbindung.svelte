@@ -5,14 +5,13 @@
   import Reiseorte from "./verbindung/Reiseorte.svelte";
   import { fahrtWert, liesFahrt } from "./verbindung/nachfahren.ts";
   import { gemerkt, merke, vergiss } from "./verbindung/strecken.ts";
-  import { holeEinmal } from "../lib/daten.ts";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Abfahrten from "./verbindung/Abfahrten.svelte";
   import Beispiele from "./verbindung/Beispiele.svelte";
   import Frage from "./verbindung/Frage.svelte";
   import { abfahrten, type Abfahrt } from "./verbindung/abfahrten.ts";
   import { adresse, BEISPIEL, gestellt, leseFrage, pruefeFelder, serverFrage, type Reisefrage } from "./verbindung/frage.ts";
-  import { anfang, holeReisezeiten, schreite, tageStand, type Rechenstand } from "./verbindung/rechnung.ts";
+  import { anfang, holeReisezeiten, holeReisezeitenEinmal, schreite, tageStand, type Rechenstand } from "./verbindung/rechnung.ts";
   import { grundlage } from "./verbindung/saetze.ts";
   import { kopf, TAGE_WORT, wenigeTage, type Reisekopf } from "./verbindung/rangliste.ts";
   import type { Reisezeiten, Tagesart } from "../lib/antworten.ts";
@@ -54,10 +53,9 @@
     let stand = anfang();
     lauf = { zustand: "rechnet", stand };
     angekommen = false;
-    holeReisezeiten(serverFrage(f), {
+    // Das Beispiel ändert sich am Tag nicht; seine Antwort gilt für die Sitzung
+    (gestellt(eigen) ? holeReisezeiten : holeReisezeitenEinmal)(serverFrage(f), {
       signal: steuerung.signal,
-      // Das Beispiel ändert sich am Tag nicht; seine Antwort gilt für die Sitzung
-      ...(gestellt(eigen) ? {} : { holen: (a: `/reise/zeiten?${string}`, q?: undefined) => holeEinmal(a, q) }),
       melde: (s) => {
         stand = schreite(stand, s);
         if (!steuerung.signal.aborted) lauf = { zustand: "rechnet", stand };
