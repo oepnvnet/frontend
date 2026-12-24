@@ -45,6 +45,9 @@ const SCHRITTE: Schritt[] = [
   { name: "Ort: Ankunft", klick: { rolle: "radio", name: "Ankunft" } },
   { name: "Ort: Bus und Tram", klick: { rolle: "radio", name: "Bus und Tram" } },
   { name: "Ort: Heute", klick: { rolle: "radio", name: "Heute" } },
+  { name: "Karte laden", adresse: "/karte" },
+  { name: "Karte: mehr zeigen", klick: { rolle: "button", name: "Mehr zeigen", ueberall: true } },
+  { name: "Karte: Tafel schließen", klick: { rolle: "button", name: "Schließen", ueberall: true } },
 ];
 
 // Jede Adresse, die geladen wird, beginnt einen Gang; die Gänge laufen nebeneinander, die Schritte darin nacheinander

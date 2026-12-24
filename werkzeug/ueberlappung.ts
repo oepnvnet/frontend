@@ -13,7 +13,7 @@ const BREITEN = [360, 768, 1280, 1920];
 const gestern = new Date(Date.now() - 86400000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
 const SEITEN = [
   "/", `/?tag=${gestern}`, `/ort/K%C3%B6ln?tag=${gestern}`, "/verbindung", "/zahlen", `/zahlen?tag=${gestern}`,
-  `/erkunden?von=${gestern}&bis=${gestern}`, `/abfrage?von=${gestern}&bis=${gestern}&je=gattung`, `/lage?tag=${gestern}`,
+  `/erkunden?von=${gestern}&bis=${gestern}`, `/abfrage?von=${gestern}&bis=${gestern}&je=gattung`, `/lage?tag=${gestern}`, "/karte",
 ];
 
 type Kasten = Pick<DOMRect, "left" | "top" | "right" | "bottom" | "width" | "height">;
