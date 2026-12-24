@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Fahrzeug, Rundknopf, stufeVerspaetung } from "@oepnvnet/style";
+  import { Fahrzeug, stufeVerspaetung } from "@oepnvnet/style";
+  import Tafelrahmen from "./Tafelrahmen.svelte";
   import { artName, betreiberName, halteliste, minuten, name, verspaetungText, verweis } from "./worte.ts";
   import type { HTMLAttributes } from "svelte/elements";
   import type { Fahrzeugdetail, Fahrzeugkopf } from "../../lib/antworten.ts";
@@ -10,15 +11,17 @@
     fehler?: string;
     jetzt: number;
     onschliessen: () => void;
+    onlinie?: (linieSeite: string) => void;
   }
 
   /**
    * Das gewählte Fahrzeug neben der Karte: Linie und Ziel, wie spät, die nächsten Halte mit Plan und erwarteter
    * Zeit, ein Verweis auf die Seite des Zugs oder der Linie.
    * fahrzeug: aus der Kachel (sofort da). detail: Antwort von /karte/fahrzeug (kommt nach), fehler: Satz, wenn sie
-   * nicht kam. jetzt: Unix-Sekunden. onschliessen: schließt die Tafel.
+   * nicht kam. jetzt: Unix-Sekunden. onschliessen: schließt die Tafel. onlinie: zeigt die ganze
+   * Linie auf der Karte; fehlt, wenn der Server das nicht kann.
    */
-  let { fahrzeug, detail = null, fehler = "", jetzt, onschliessen, ...rest }: Props = $props();
+  let { fahrzeug, detail = null, fehler = "", jetzt, onschliessen, onlinie, ...rest }: Props = $props();
 
   const f = $derived(detail ?? fahrzeug);
   const spaet = $derived(verspaetungText(f));
@@ -33,15 +36,10 @@
   const stufe = $derived(stufeVerspaetung(f?.echtzeit === false ? null : minuten(f?.verspaetung)));
 </script>
 
-<section class="tafel" aria-label="Gewähltes Fahrzeug" {...rest}>
-  <header>
-    <span class="marke"><Fahrzeug {stufe} klasse={f?.klasse} art={f?.art} /></span>
-    <div class="titel">
-      <h2><span class="linie">{name(f)}</span> nach {f?.ziel ?? "…"}</h2>
-      <p class={spaet.stufe}>{spaet.text}</p>
-    </div>
-    <Rundknopf symbol="zu" titel="Schließen" onclick={onschliessen} />
-  </header>
+<Tafelrahmen name="Gewähltes Fahrzeug" {onschliessen} {...rest}>
+  {#snippet marke()}<Fahrzeug {stufe} klasse={f?.klasse} art={f?.art} />{/snippet}
+  {#snippet titel()}{name(f)} <span class="nach">nach {f?.ziel_name ?? f?.ziel ?? "…"}</span>{/snippet}
+  {#snippet unter()}<p class="spaet {spaet.stufe}">{spaet.text}</p>{/snippet}
 
   {#if fehler}
     <p class="leise">{fehler}</p>
@@ -55,28 +53,23 @@
       {/each}
     </ol>
     {#if halte.length > gezeigt.length || alle}
-      <button class="mehr" onclick={() => (alle = !alle)}>{alle ? "Nur die nächsten Halte" : `Alle ${halte.length} Halte`}</button>
+      <button class="verweis" onclick={() => (alle = !alle)}>{alle ? "Nur die nächsten Halte" : `Alle ${halte.length} Halte`}</button>
     {/if}
   {:else}
     <p class="leise">Die Halte laden …</p>
   {/if}
 
-  <footer>
-    {#if betreiber}<p class="leise">{artName(f.art)} von {betreiber}</p>{/if}
+  {#snippet fuss()}
+    {#if betreiber}<p>{artName(f.art)} von {betreiber}</p>{/if}
+    {#if onlinie && f?.linie_seite}<button class="verweis" onclick={() => onlinie(f.linie_seite!)}>Ganze Linie {f.linie} zeigen</button>{/if}
     {#if weiter}<a href={weiter.href}>{weiter.text}</a>{/if}
-  </footer>
-</section>
+  {/snippet}
+</Tafelrahmen>
 
 <style>
-  .tafel { display: flex; flex-direction: column; gap: var(--a-4); padding: var(--a-4) var(--a-4) var(--a-5) var(--a-5); background: var(--grund); color: var(--tinte); overflow-y: auto; overscroll-behavior: contain; }
-  header { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: start; gap: var(--a-2); }
-  /* Das Fahrzeug mittig auf der ersten Zeile des Titels und über der Linie der Halte */
-  .marke { display: grid; place-items: center; height: calc(var(--t-abschnitt) * 1.3); margin-top: 6px; }
-  .titel { padding-top: 6px; min-width: 0; }
-  h2 { font-size: var(--t-abschnitt); line-height: 1.3; font-weight: 500; letter-spacing: -.01em; text-wrap: balance; }
-  .linie { font-weight: 600; }
-  .titel p { margin-top: 2px; font-size: var(--t-text); font-weight: 600; }
-  .titel p.ohne { font-weight: 400; color: var(--tinte-2); }
+  .nach { font-weight: 500; }
+  .spaet { font-size: var(--t-text); font-weight: 600; }
+  .spaet.ohne { font-weight: 400; color: var(--tinte-2); }
   .gut { color: var(--gut); }
   .zaeh { color: var(--zaeh); }
   .schlecht { color: var(--schlecht); }
@@ -100,8 +93,4 @@
   .vorbei::before { border-color: var(--tinte-3); }
   .vorbei::after { background: var(--tinte-3); }
   .aus .name, .aus .zeit { text-decoration: line-through; color: var(--tinte-2); }
-  .mehr { align-self: flex-start; height: var(--h); padding: 0; border: 0; background: none; color: var(--tinte); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-  footer { display: flex; flex-direction: column; gap: var(--a-2); margin-top: auto; padding-top: var(--a-2); }
-  footer p { font-size: var(--t-klein); }
-  a { color: var(--tinte); font-weight: 500; text-underline-offset: 4px; }
 </style>

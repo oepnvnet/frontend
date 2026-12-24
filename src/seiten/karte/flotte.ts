@@ -4,6 +4,7 @@
 import { halbmesser, stufeVerspaetung } from "@oepnvnet/style";
 import { Bewegung, ortBei, vermesse, type Abschnitt, type Lage, type Weg } from "./bewegung.ts";
 import { dekodiere } from "./kacheln.ts";
+import { schildText, type Schilder } from "./schilder.ts";
 import type { Fahrtstufe, Fahrzeugklasse } from "@oepnvnet/style";
 import type { Fahrzeugkachel, Kartenfahrzeug, Kartenhalt, Kartenzelle } from "../../lib/antworten.ts";
 
@@ -29,7 +30,7 @@ interface Bein extends Abschnitt { von: string; nach: string; ab_soll: number; a
 /** Ein Fahrzeug auf der Karte. x, y: Mercator; geht: seit wann es ausblendet, null solange es fährt; index: Platz in liste. */
 export interface Fahrzeug {
   id: string; bewegung: Bewegung; beine: Bein[]; seit: number; geht: number | null; hinweis: number; kachel: string; index: number; x: number; y: number; richtung?: number;
-  gerechnet?: boolean; daten: Kartenfahrzeug; klasse: number; halbmesser: number; stufe: number; lon: number; lat: number;
+  gerechnet?: boolean; daten: Kartenfahrzeug; klasse: number; halbmesser: number; stufe: number; text: string; lon: number; lat: number;
 }
 /** Eine Antwort je Kachel „z/x/y“; daten fehlen, wenn sie nicht kam. */
 export interface Kachelantwort { kachel: string; daten: Partial<Fahrzeugkachel> | null | undefined }
@@ -60,6 +61,10 @@ export class Flotte {
   blendend = new Set<Fahrzeug>(); // Fahrzeuge, die gerade erscheinen oder verschwinden
   aufgeraeumt = 0;
   gewaehlt: string | null = null;
+  /** Eine Linie ist gewählt: Nur ihre Fahrzeuge zählen, die übrigen stehen blass dahinter und lassen sich nicht wählen. */
+  nur: Set<string> | null = null;
+  /** Die Schrift auf den Fahrzeugen, oder null: nur Punkte */
+  schilder: Schilder | null = null;
 
   /**
    * Übernimmt die Antworten aller Kacheln eines Standes. antworten: [{ kachel: "z/x/y", daten }].
@@ -124,6 +129,7 @@ export class Flotte {
     f.klasse = Math.max(0, KLASSEN.indexOf(roh.klasse));
     f.halbmesser = halbmesser(roh.klasse, roh.art);
     f.stufe = stufeNummer(roh.verspaetung, roh.echtzeit !== false);
+    f.text = schildText(roh);
     f.lon = roh.lon; f.lat = roh.lat;
     if (!beine.length) { f.beine = []; return; }
     // Abschnitte zählen fortlaufend: ein bekannter behält seine Nummer, ein neuer schließt an den an, dessen Ziel
@@ -144,12 +150,12 @@ export class Flotte {
   }
 
   #ordne() {
-    this.liste = [...this.fahrzeuge.values()].sort((a, b) => Number(a.id === this.gewaehlt) - Number(b.id === this.gewaehlt) || RANG[a.klasse] - RANG[b.klasse] || a.halbmesser - b.halbmesser);
+    this.liste = [...this.fahrzeuge.values()].sort((a, b) => Number(a.id === this.gewaehlt) - Number(b.id === this.gewaehlt) || (this.nur ? Number(this.nur.has(a.id)) - Number(this.nur.has(b.id)) : 0) || RANG[a.klasse] - RANG[b.klasse] || a.halbmesser - b.halbmesser);
     this.anzahl = this.liste.length;
     if (this.anzahl > this.kapazitaet) {
       this.kapazitaet = Math.ceil(this.anzahl * 1.25);
       this.lage = new Float32Array(this.kapazitaet * 3);
-      this.aussehen = new Float32Array(this.kapazitaet * 2);
+      this.aussehen = new Float32Array(this.kapazitaet * 4);
     }
     // Neue Plätze: Lage und Deckkraft dorthin mitnehmen (gerechnet wird nicht jedes Fahrzeug in jedem Bild)
     this.liste.forEach((f, i) => {
@@ -164,8 +170,11 @@ export class Flotte {
   #aussehen(f: Fahrzeug) {
     const ohne = f.stufe === 3 ? 1 : 0;
     const gewaehlt = f.id === this.gewaehlt ? 1 : 0;
-    this.aussehen[f.index * 2] = f.halbmesser;
-    this.aussehen[f.index * 2 + 1] = f.stufe + 4 * ohne + 8 * gewaehlt;
+    const schild = this.schilder?.zu(f.text), i = f.index * 4;
+    this.aussehen[i] = f.halbmesser;
+    this.aussehen[i + 1] = f.stufe + 4 * ohne + 8 * gewaehlt + (this.nur && !this.nur.has(f.id) ? 16 : 0);
+    this.aussehen[i + 2] = schild?.nr ?? -1;
+    this.aussehen[i + 3] = schild?.halb ?? 0;
   }
 
   /** Wählt ein Fahrzeug (id oder null); es liegt oben und wird größer und mit Rand gezeichnet. */
@@ -173,6 +182,18 @@ export class Flotte {
     if (id === this.gewaehlt) return;
     this.gewaehlt = id;
     this.#ordne();
+  }
+
+  /** Zeigt nur diese Fahrzeuge kräftig (die einer Linie), null: alle. */
+  zeigeNur(ids: Set<string> | null) {
+    this.nur = ids;
+    this.#ordne();
+  }
+
+  /** Schreibt das Aussehen aller neu, etwa wenn die Schrift der Schilder fertig geladen ist. */
+  frischeAuf() {
+    this.liste.forEach((f) => this.#aussehen(f));
+    this.version++;
   }
 
   /**
@@ -259,22 +280,22 @@ export class Flotte {
     this.version++;
   }
 
-  /** Das Fahrzeug, dessen Mittelpunkt dem Punkt (Mercator) am nächsten liegt, höchstens grenze entfernt. */
   /** Alle Fahrzeuge höchstens `grenze` von einem Punkt entfernt, das nächste zuerst: an einem Bahnhof liegen mehrere übereinander. */
   nahe(x: number, y: number, grenze: number): Fahrzeug[] {
     const treffer: [d2: number, f: Fahrzeug][] = [];
     for (const f of this.liste) {
-      if (f.geht != null || f.x == null) continue;
+      if (f.geht != null || f.x == null || (this.nur && !this.nur.has(f.id))) continue;
       const d2 = (f.x - x) ** 2 + (f.y - y) ** 2;
       if (d2 <= grenze * grenze) treffer.push([d2, f]);
     }
     return treffer.sort((a, b) => a[0] - b[0]).map(([, f]) => f);
   }
 
+  /** Das Fahrzeug, dessen Mittelpunkt dem Punkt (Mercator) am nächsten liegt, höchstens grenze entfernt. */
   naechstes(x: number, y: number, grenze: number) {
     let best: Fahrzeug | null = null, d2 = grenze * grenze;
     for (const f of this.liste) {
-      if (f.geht != null || f.x == null) continue;
+      if (f.geht != null || f.x == null || (this.nur && !this.nur.has(f.id))) continue;
       const d = (f.x - x) ** 2 + (f.y - y) ** 2;
       if (d < d2) { d2 = d; best = f; }
     }

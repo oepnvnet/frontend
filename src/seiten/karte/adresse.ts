@@ -1,8 +1,10 @@
 // Was die Adresse der Karte trägt: /karte?mitte=50.9375,6.9603&zoom=12.5&verkehr=bus&fahrzeug=20261217-ab12cd
 // mitte: Breite,Länge in Grad, wie man Koordinaten schreibt; zoom: Zoomstufe mit einer Stelle; verkehr: welche Fahrzeuge
-// (ohne: alle); fahrzeug: das gewählte. Ohne mitte und zoom zeigt die Karte ganz Deutschland.
+// (ohne: alle); fahrzeug, halt oder linie: was gewählt ist (halt=Köln Neumarkt, linie=RE5 · National Express; bei=Breite,Länge,
+// wenn es die Linie an mehreren Orten gibt); ebenen: was die Karte sonst zeigt (ebenen.ts). Ohne mitte und zoom zeigt die Karte ganz Deutschland.
 
 import type { Fahrzeugklasse } from "@oepnvnet/style";
+import { ebenenAus, type Ebene } from "./ebenen.ts";
 import { einer, type Frage } from "../../lib/weg.svelte.ts";
 
 export type Verkehr = "alle" | "zug" | "sbahn" | "stadtbahn" | "bus";
@@ -21,9 +23,11 @@ export const VERKEHR: { wert: Verkehr; name: string; klassen: Fahrzeugklasse[] }
 const zahl = (t: string | undefined) => (t != null && t !== "" && Number.isFinite(+t) ? +t : null);
 
 /** Was die Karte zeigt; null: steht nicht in der Adresse. */
-export interface Kartenansicht { mitte: Punkt | null; zoom: number | null; verkehr: Verkehr; fahrzeug: string | null }
+export interface Kartenansicht { mitte: Punkt | null; zoom: number | null; verkehr: Verkehr; fahrzeug: string | null; halt: string | null; linie: string | null; bei: string | null; ebenen: Ebene[] }
 
-/** Liest die Frage der Adresse: { mitte: [lon, lat] | null, zoom | null, verkehr, fahrzeug | null }. */
+const text = (t: string | undefined) => (t && t.length <= 300 ? t : null);
+
+/** Liest die Frage der Adresse; mitte als [lon, lat]. */
 export function ansichtAus(frage: Frage = {}): Kartenansicht {
   const [lat, lon] = String(einer(frage.mitte) ?? "").split(",").map(zahl);
   const gueltig = lat != null && lon != null && Math.abs(lat) <= 85 && Math.abs(lon) <= 180;
@@ -35,6 +39,8 @@ export function ansichtAus(frage: Frage = {}): Kartenansicht {
     zoom: zoom != null && zoom >= 0 && zoom <= 22 ? zoom : null,
     verkehr,
     fahrzeug: typeof fahrzeug === "string" && /^[\w.:-]{1,80}$/.test(fahrzeug) ? fahrzeug : null,
+    halt: text(einer(frage.halt)), linie: text(einer(frage.linie)), bei: text(einer(frage.bei)),
+    ebenen: ebenenAus(einer(frage.ebenen)),
   };
 }
 

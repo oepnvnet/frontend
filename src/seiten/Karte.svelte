@@ -1,24 +1,31 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { Fahrzeuglegende, Knopf, Rundknopf, Suche, Wahl } from "@oepnvnet/style";
+  import { Fahrzeuglegende, Knopf, Rundknopf, Suche, Symbol, Wahl } from "@oepnvnet/style";
   import { hole, holeEinmal } from "../lib/daten.ts";
+  import { mitUmlauten } from "../lib/ortssuche.ts";
+  import { RUHE } from "../lib/suchlauf.ts";
   import { setze, weg } from "../lib/weg.svelte.ts";
+  import Ebenentafel from "./karte/Ebenentafel.svelte";
   import Fahrzeugauswahl from "./karte/Fahrzeugauswahl.svelte";
   import Fahrzeugtafel from "./karte/Fahrzeugtafel.svelte";
+  import Haltetafel from "./karte/Haltetafel.svelte";
+  import Linientafel from "./karte/Linientafel.svelte";
+  import Meldungstafel from "./karte/Meldungstafel.svelte";
   import { VERKEHR, ansichtAus, frageAus, type Verkehr } from "./karte/adresse.ts";
+  import { angebot, ebenenText, type Ebene } from "./karte/ebenen.ts";
   import { verlaufZuGrob } from "./karte/kacheln.ts";
-  import { suchgruppen, type Suchort, type Treffer } from "./karte/suche.ts";
+  import { mitServer, suchgruppen, type Suchort, type Treffer } from "./karte/suche.ts";
   import { name, verspaetungKurz } from "./karte/worte.ts";
   import orteAdresse from "./karte/orte.json?url";
-  import type { Fahrzeugdetail, Fahrzeugkopf, Kartenfahrzeug, Kartengrund } from "../lib/antworten.ts";
+  import type { Ebenenkonfig, Fahrzeugdetail, Fahrzeugkopf, Kartenfahrzeug, Kartengrund, Kartenlinie } from "../lib/antworten.ts";
   import type { Serverfehler } from "../lib/typen.ts";
-  import type { Kartenbild, Kartenstand, Melde } from "./karte/kartenbild.ts";
+  import type { Ebenenstand, Kartenbild, Kartenstand, Melde, Stelle } from "./karte/kartenbild.ts";
   import type { Laderzustand } from "./karte/lader.ts";
 
   /**
-   * Die Karte: jeder Bus und jede Bahn, die gerade fährt, auf ihrem Weg. Über der Karte Suche, Wahl der Fahrzeuge
-   * und was die Farben heißen; ein Klick auf ein Fahrzeug zeigt seine Fahrt und die Tafel daneben. Liegen mehrere auf
-   * einem Punkt, zeigt er sie als Liste. Welches Fahrzeug gewählt ist, sagt die Adresse.
+   * Die Karte: jeder Bus und jede Bahn, die gerade fährt, auf ihrem Weg, dazu Halte, Ausfälle und was jemand sonst sehen
+   * will (Ebenen). Ein Klick auf ein Fahrzeug, einen Halt oder ein Zeichen öffnet die Tafel daneben; von dort geht es zur
+   * ganzen Linie. Es ist immer höchstens eines gewählt, und was es ist, sagt die Adresse.
    */
 
   const start = ansichtAus(weg.frage);
@@ -33,13 +40,28 @@
   let langsam = $state(false); // die ersten Fahrzeuge lassen auf sich warten
   let stand = $state<Kartenstand | null>(null);
   let grundFehlt = $state(false); // Straßen und Orte im Hintergrund laden nicht
-  let zeiger = $state<{ daten: Kartenfahrzeug; weitere: number } | null>(null); // Fahrzeug unter dem Mauszeiger
-  let schild = $state<HTMLElement>(); // das Element mit seinem Namen; kartenbild.ts rückt es in jedem Bild an das Fahrzeug
-  let gewaehlt = $state<{ id: string; daten: Fahrzeugkopf } | null>(null);
-  let auswahl = $state.raw<Kartenfahrzeug[] | null>(null); // mehrere Fahrzeuge auf einem Punkt, aus denen jemand wählt
+  let zeiger = $state<{ daten: Kartenfahrzeug; weitere: number } | { text: string } | null>(null); // was unter dem Mauszeiger liegt
+  let schild = $state<HTMLElement>(); // das Element mit seinem Namen; kartenbild.ts rückt es in jedem Bild an seine Stelle
+  let jetzt = $state(Date.now() / 1000);
+
+  /** Was gewählt ist und welche Tafel offen steht. */
+  type Gewaehlt =
+    | { art: "fahrzeug"; id: string; daten: Fahrzeugkopf }
+    | { art: "auswahl"; fahrzeuge: Kartenfahrzeug[] } // mehrere Fahrzeuge auf einem Punkt, aus denen jemand wählt
+    | { art: "halt"; name: string }
+    | { art: "linie"; daten: Kartenlinie }
+    | { art: "stelle"; stelle: Exclude<Stelle, { art: "halt" }> }
+    | { art: "ebenen" };
+  let gewaehlt = $state.raw<Gewaehlt | null>(null);
   let detail = $state<Fahrzeugdetail | null>(null);
   let detailFehler = $state("");
-  let jetzt = $state(Date.now() / 1000);
+  let linienfahrzeuge = $state.raw<Kartenfahrzeug[] | null | "fehlt">(null);
+
+  // ---------- Ebenen ----------
+  let konfig = $state.raw<Ebenenkonfig | null>(null);
+  let ebenen = $state.raw<Ebene[]>(start.ebenen);
+  let ebenenstand = $state.raw<Ebenenstand>({ fehlt: [], zuWeit: [] });
+  const kannLinien = $derived(Boolean(konfig?.linie));
 
   let suchtext = $state("");
   let gruppen = $state<ReturnType<typeof suchgruppen>>([]);
@@ -53,22 +75,23 @@
     const uhr = setInterval(() => (jetzt = Date.now() / 1000), 15000);
     (async () => {
       try {
-        const [modul, kacheln, konfig] = await Promise.all([
+        const [modul, kacheln, antwort] = await Promise.all([
           import("./karte/kartenbild.ts"),
           kartengrund(),
           holeEinmal("/karte/konfig").catch(() => null),
         ]);
         if (weg_) return;
-        const stufen = konfig?.fahrzeuge?.stufen ?? null;
+        const stufen = antwort?.fahrzeuge?.stufen ?? null;
+        konfig = antwort?.ebenen ?? null;
         bild = modul.baueKarte(behaelter!, {
           kacheln, ansicht: start, stufen, klassen, weniger: Boolean(weniger?.matches),
-          hole: (adresse, { signal } = {}) => hole(adresse, undefined, { signal }),
-          melde,
+          hole: (adresse, { signal } = {}) => hole(adresse, undefined, { signal }), frage: hole,
+          ebenen, ebenenkonfig: konfig, melde,
         });
         if (import.meta.env.DEV) window.__karte = bild; // für Messung und Fehlersuche beim Entwickeln
         // Ohne Fahrzeuge in /karte/konfig kann der Server sie noch nicht: die Karte zeigt nur den Grund
         if (!stufen?.length) zustand = "fehlt";
-        if (start.fahrzeug) waehleNachId(start.fahrzeug, !start.mitte);
+        zeigeAusAdresse(!start.mitte);
       } catch (e) {
         console.error(e);
         zustand = "kaputt";
@@ -77,7 +100,7 @@
     })();
     const wechsel = () => bild?.weniger(Boolean(weniger?.matches));
     weniger?.addEventListener("change", wechsel);
-    return () => { weg_ = true; clearInterval(uhr); weniger?.removeEventListener("change", wechsel); bild?.weg(); };
+    return () => { weg_ = true; clearInterval(uhr); clearTimeout(suchuhr); suchlauf?.abort(); weniger?.removeEventListener("change", wechsel); bild?.weg(); };
   });
 
   /** Die Datei des Kartengrunds (stand.json nennt die aktuelle) als Adresse für MapLibre, oder null. */
@@ -92,8 +115,10 @@
     }
   }
 
-  // Das Schild am Fahrzeug unter dem Zeiger: kartenbild.ts stellt es in jedem Bild an seine Stelle
+  // Das Schild an dem, was unter dem Zeiger liegt: kartenbild.ts stellt es in jedem Bild an seine Stelle
   $effect(() => { bild?.schild(schild ?? null); });
+
+  const fahrzeugId = () => (gewaehlt?.art === "fahrzeug" ? gewaehlt.id : null);
 
   const melde: Melde = (...ereignis) => {
     const [art, wert] = ereignis;
@@ -102,40 +127,71 @@
       zustand = wert.zustand; satz = wert.satz ?? "";
     } else if (art === "stand") {
       // Die Halte des gewählten Fahrzeugs nur mit einem neuen Stand neu holen, nicht bei jedem Verschieben
-      const neuerStand = wert.stand !== stand?.stand;
+      const neuerStand = wert.stand !== stand?.stand, id = fahrzeugId();
       stand = wert;
       jetzt = Date.now() / 1000;
-      if (gewaehlt && neuerStand) ladeDetail(gewaehlt.id);
+      if (id && neuerStand) ladeDetail(id);
     } else if (art === "grund") grundFehlt = wert === "fehlt";
     else if (art === "zeige") zeiger = wert;
+    else if (art === "ebenen") ebenenstand = wert;
+    else if (art === "linienfahrzeuge") linienfahrzeuge = wert ?? "fehlt";
     else if (art === "bewegt") {
-      // Das Fahrzeug bleibt, wie es in der Adresse steht: Beim Zurückgehen bewegt sich die Karte, bevor die Wahl aufgehoben ist
+      // Was gewählt ist, bleibt, wie es in der Adresse steht: Beim Zurückgehen bewegt sich die Karte, bevor die Wahl aufgehoben ist
       setze(frageAus({ ...wert, verkehr, fahrzeug: ansichtAus(weg.frage).fahrzeug }), { ersetzen: true });
-      // Näher heran: Der Verlauf der gewählten Fahrt war für den alten Zoom vereinfacht und läge neben der Straße
-      if (gewaehlt && verlaufZuGrob(detailZoom, wert.zoom)) ladeDetail(gewaehlt.id);
+      // Näher heran: Der Verlauf der gewählten Fahrt oder Linie war für den alten Zoom vereinfacht und läge neben der Straße
+      const id = fahrzeugId();
+      if (id && verlaufZuGrob(detailZoom, wert.zoom)) ladeDetail(id);
+      if (gewaehlt?.art === "linie" && verlaufZuGrob(linienZoom, wert.zoom)) ladeLinie(gewaehlt.daten.linie_seite, gewaehlt.daten.mitte.join());
     }
-    else if (art === "mehrere") { schliesse(); auswahl = wert; }
+    else if (art === "mehrere") { schliesse(); gewaehlt = { art: "auswahl", fahrzeuge: wert }; }
     else if (art === "gewaehlt") { if (wert) waehle(wert); else schliesse(); }
-    else if (art === "gewaehlt-neu" && wert && gewaehlt) gewaehlt = { id: gewaehlt.id, daten: wert };
+    else if (art === "gewaehlt-neu" && wert && gewaehlt?.art === "fahrzeug") gewaehlt = { ...gewaehlt, daten: wert };
+    else if (art === "stelle") {
+      if (wert.art === "halt") waehleHalt(wert.name, [wert.lon, wert.lat]);
+      else { schliesse(); meldung = ""; bild?.zeigeHalt([wert.lon, wert.lat]); gewaehlt = { art: "stelle", stelle: wert }; }
+    }
   };
 
-  function waehle(daten: Kartenfahrzeug) {
-    if (gewaehlt?.id === daten.id) return;
-    gewaehlt = { id: daten.id, daten };
-    auswahl = null; meldung = "";
-    detail = null; detailFehler = "";
-    bild?.waehle(daten.id);
+  // ---------- Wählen ----------
+  /** Räumt weg, was gewählt war, ohne die Adresse anzufassen. */
+  function raeume() {
+    detailLauf++; linienLauf++;
+    detail = null; detailFehler = ""; detailZoom = null; linienZoom = null; linienfahrzeuge = null;
+    bild?.waehle(null);
+    bild?.zeigeLinie(null);
     bild?.zeigeFahrt(null);
-    setze({ fahrzeug: daten.id });
+    bild?.zeigeHalt(null);
+    gewaehlt = null; meldung = "";
+  }
+  /** Schreibt in die Adresse, was gewählt ist; jede Wahl ist ein Schritt, den „Zurück“ rückgängig macht. */
+  const merke = (w: { fahrzeug?: string; halt?: string; linie?: string; bei?: string }, ersetzen = false) => setze({ fahrzeug: "", halt: "", linie: "", bei: "", ...w }, { ersetzen });
+
+  function schliesse() {
+    if (!gewaehlt) return;
+    const inAdresse = ["fahrzeug", "halt", "linie"].includes(gewaehlt.art);
+    raeume();
+    if (inAdresse) merke({});
+  }
+
+  function waehle(daten: Kartenfahrzeug) {
+    if (fahrzeugId() === daten.id) return;
+    raeume();
+    gewaehlt = { art: "fahrzeug", id: daten.id, daten };
+    bild?.waehle(daten.id);
+    merke({ fahrzeug: daten.id });
     ladeDetail(daten.id);
   }
 
-  async function waehleNachId(id: string, passen: boolean) {
+  /** Wählt eine Fahrt, die vielleicht nicht im Bild ist: aus der Adresse, von der Tafel eines Halts. passen: die ganze Fahrt ins Bild. */
+  async function waehleNachId(id: string, passen: boolean, eintragen = false) {
     const d = await ladeDetail(id, true);
     if (!d) return;
-    auswahl = null; meldung = "";
-    gewaehlt = { id, daten: d };
+    raeume();
+    gewaehlt = { art: "fahrzeug", id, daten: d };
+    detail = d; detailZoom = Math.round(bild?.karte.getZoom() ?? 10);
     bild?.waehle(id);
+    bild?.zeigeFahrt(d, Date.now() / 1000);
+    if (eintragen) merke({ fahrzeug: id });
     if (passen && d.halte?.length) {
       // Erst die Tafel, dann passen: Ihr Platz ist dann als Rand der Karte gesetzt (siehe unten)
       await tick();
@@ -151,42 +207,112 @@
     try {
       const zoom = Math.round(bild?.karte.getZoom() ?? 10);
       // schon beim Fragen merken: Jeder Schritt des Mausrads endet eine Bewegung, sonst fragte jeder noch einmal
-      detailZoom = zoom;
+      if (!erstes) detailZoom = zoom;
       const d = await hole(`/karte/fahrzeug?${new URLSearchParams({ id, zoom: String(zoom) })}`);
-      if (meiner !== detailLauf || (!erstes && gewaehlt?.id !== id)) return null;
+      if (meiner !== detailLauf || (!erstes && fahrzeugId() !== id)) return null;
+      if (erstes) return d;
       detail = d; detailFehler = "";
       bild?.zeigeFahrt(d, Date.now() / 1000);
       return d;
     } catch (e) {
       if (meiner !== detailLauf) return null;
-      detailFehler = (e as Serverfehler).status === 404 ? "Diese Fahrt ist zu Ende oder fährt heute nicht." : (e as Serverfehler).message;
+      const text = (e as Serverfehler).status === 404 ? "Diese Fahrt ist zu Ende oder fährt heute nicht." : (e as Serverfehler).message;
       // Aus der Adresse geöffnet, gibt es noch keine Tafel, die den Grund nennen könnte
-      if (erstes) { meldung = detailFehler; setze({ fahrzeug: "" }, { ersetzen: true }); }
+      if (erstes) { meldung = text; if (ansichtAus(weg.frage).fahrzeug === id) merke({}, true); } else detailFehler = text;
       return null;
     }
   }
 
-  function schliesse() {
-    auswahl = null;
-    if (!gewaehlt) return;
-    gewaehlt = null; detail = null; detailFehler = ""; detailZoom = null;
-    detailLauf++;
-    bild?.waehle(null);
-    bild?.zeigeFahrt(null);
-    setze({ fahrzeug: "" });
+  let linienLauf = 0;
+  let linienZoom: number | null = null;
+  // Eine Linie ist das Einzige, was man dann ansieht: feiner, als der Server sie bei diesem Zoom sonst zeichnet
+  const LINIE_FEINER = 2;
+  /** Holt den Weg einer Linie; bei: „Breite,Länge“ wählt den Ort, wenn es den Namen mehrfach gibt. */
+  async function ladeLinie(seite: string, bei: string): Promise<Kartenlinie | null> {
+    const meiner = ++linienLauf, zoom = Math.round(bild?.karte.getZoom() ?? 10);
+    if (gewaehlt?.art === "linie") linienZoom = zoom;
+    try {
+      const d = await hole(`/karte/linie?${new URLSearchParams({ name: seite, zoom: String(zoom + LINIE_FEINER), ...(bei ? { bei } : {}) })}`);
+      if (meiner !== linienLauf) return null;
+      if (gewaehlt?.art === "linie" && gewaehlt.daten.linie_seite === d.linie_seite) { gewaehlt = { art: "linie", daten: d }; bild?.zeigeLinie(d); }
+      return d;
+    } catch (e) {
+      if (meiner === linienLauf) {
+        meldung = (e as Serverfehler).status === 404 ? "Diese Linie fährt gerade nirgends." : (e as Serverfehler).message;
+        if (ansichtAus(weg.frage).linie === seite) merke({}, true);
+      }
+      return null;
+    }
   }
+  async function waehleLinie(seite: string, bei = "", { eintragen = true, passen = true } = {}) {
+    meldung = "";
+    const d = await ladeLinie(seite, bei);
+    if (!d) return;
+    raeume();
+    linienZoom = Math.round(bild?.karte.getZoom() ?? 10);
+    gewaehlt = { art: "linie", daten: d };
+    bild?.zeigeLinie(d);
+    if (eintragen) merke({ linie: seite, bei: d.mehrfach ? d.mitte.map((x) => x.toFixed(2)).join() : "" });
+    if (passen) { await tick(); const [w, s, o, n] = d.rahmen; bild?.passe([[w, s], [o, n]]); }
+  }
+  // Ohne eigene Stelle ist die Linie gemeint, die der Mitte der Karte am nächsten fährt
+  const hier = () => { const c = bild?.karte.getCenter(); return c ? `${c.lat.toFixed(4)},${c.lng.toFixed(4)}` : ""; };
+  function linieVomFahrzeug(seite: string) {
+    const h = detail?.halte[0];
+    waehleLinie(seite, h ? `${h.lat},${h.lon}` : hier());
+  }
+
+  function waehleHalt(name: string, wo: [number, number] | null, eintragen = true) {
+    raeume();
+    gewaehlt = { art: "halt", name };
+    if (wo) bild?.zeigeHalt(wo);
+    if (eintragen) merke({ halt: name });
+  }
+
+  /** Öffnet, was die Adresse nennt. springe: Die Adresse nennt keine Mitte, also dorthin. */
+  async function zeigeAusAdresse(springe: boolean) {
+    const a = ansichtAus(weg.frage);
+    if (a.fahrzeug) return waehleNachId(a.fahrzeug, springe);
+    if (a.linie) return waehleLinie(a.linie, a.bei ?? (springe ? "" : hier()), { eintragen: false, passen: springe });
+    if (!a.halt) return raeume();
+    waehleHalt(a.halt, null, false);
+    // Wo der Halt liegt, weiß die Suche; ohne sie steht nur die Tafel da
+    const d = await hole(`/karte/suche?${new URLSearchParams({ text: a.halt })}`).catch(() => null);
+    const h = d?.halte.find((x) => x.name === a.halt);
+    if (!h || gewaehlt?.art !== "halt" || gewaehlt.name !== a.halt) return;
+    bild?.zeigeHalt([h.lon, h.lat]);
+    if (springe) bild?.fliege({ center: [h.lon, h.lat], zoom: 15.5 });
+  }
+
+  // Zurück im Verlauf: Die Adresse nennt etwas anderes oder nichts
+  $effect(() => {
+    const a = ansichtAus(weg.frage);
+    untrack(() => {
+      if (!bild) return;
+      const g = gewaehlt;
+      const gleich = a.fahrzeug ? g?.art === "fahrzeug" && g.id === a.fahrzeug
+        : a.linie ? g?.art === "linie" && g.daten.linie_seite === a.linie
+          : a.halt ? g?.art === "halt" && g.name === a.halt
+            : !g || !["fahrzeug", "linie", "halt"].includes(g.art);
+      if (!gleich) zeigeAusAdresse(false);
+    });
+  });
 
   // Die Tafel deckt rechts (breit) oder unten (schmal) einen Teil der Karte zu. Ihr Platz ist Rand der Karte: Die Mitte
   // (aus der Adresse, beim Zoomen mit den Knöpfen, beim Passen einer Fahrt) liegt so im freien Teil, das gewählte
   // Fahrzeug nicht unter der Tafel.
   $effect(() => {
-    const offen = Boolean(gewaehlt || auswahl), b = bild;
+    const offen = gewaehlt?.art, b = bild;
     if (!b) return;
     const tafel = offen ? behaelter?.parentElement?.querySelector(".tafel") : null;
-    // Nur wenn er sich ändert: setPadding hält auch mit denselben Werten einen laufenden Flug der Karte an
+    // Nur wenn er sich ändert, und nie im Flug: setPadding hielte die Karte an, bevor sie bei der Linie ankommt. Wächst die Tafel
+    // unterdessen (die Fahrzeuge der Linie kommen nach), gilt ihr neuer Platz danach
+    let vorbei = false, fliegt = false;
     const rand = (right: number, bottom: number) => {
       const jetzt = b.karte.getPadding();
-      if (jetzt.right !== right || jetzt.bottom !== bottom) b.karte.setPadding({ top: 0, left: 0, right, bottom });
+      if (jetzt.right === right && jetzt.bottom === bottom) return;
+      if (!fliegt || !b.karte.isMoving()) return void b.karte.setPadding({ top: 0, left: 0, right, bottom });
+      b.karte.once("moveend", () => { if (!vorbei) rand(right, bottom); });
     };
     if (!tafel) return rand(0, 0);
     const setze = () => {
@@ -194,19 +320,10 @@
       rand(breit ? Math.round(r.width) : 0, breit ? 0 : Math.round(r.height));
     };
     setze();
+    fliegt = true; // ab hier kommt jede Änderung von der wachsenden Tafel, nicht vom Öffnen
     const beobachter = new ResizeObserver(setze);
     beobachter.observe(tafel);
-    return () => beobachter.disconnect();
-  });
-
-  // Zurück im Verlauf: die Adresse nennt ein anderes oder kein Fahrzeug
-  $effect(() => {
-    const id = ansichtAus(weg.frage).fahrzeug;
-    untrack(() => {
-      if (!bild || id === (gewaehlt?.id ?? null)) return;
-      if (!id) schliesse();
-      else waehleNachId(id, false);
-    });
+    return () => { vorbei = true; beobachter.disconnect(); };
   });
 
   function waehleVerkehr(w: Verkehr) {
@@ -214,22 +331,56 @@
     bild?.klassen(VERKEHR.find((v) => v.wert === w)!.klassen);
     setze({ verkehr: w === "alle" ? "" : w }, { ersetzen: true });
   }
+  function schalteEbene(e: Ebene, an: boolean) {
+    ebenen = an ? [...ebenen, e] : ebenen.filter((x) => x !== e);
+    bild?.ebenen(ebenen);
+    setze({ ebenen: ebenenText(ebenen) }, { ersetzen: true });
+  }
 
   // ---------- Suche ----------
-  let orteLaden: Promise<void> | null = null;
+  let orteLaden: Promise<void> | null = null, suchuhr: ReturnType<typeof setTimeout> | undefined, suchlauf: AbortController | null = null;
+  let serverSucht = true; // false: Dieser Server hat keine Suche für die Karte
   function suche(text: string) {
-    if (!orte && text.trim().length >= 2) {
-      // Die Orte kommen beim ersten Suchen; bis dahin findet die Suche Halte und Linien
-      orteLaden ??= fetch(orteAdresse).then((a) => a.json()).then((d) => { orte = d.orte; if (suchtext.trim() === text.trim()) suche(text); }).catch(() => { orteLaden = null; });
+    clearTimeout(suchuhr);
+    suchlauf?.abort();
+    const t = text.trim();
+    if (!orte && t.length >= 2) {
+      // Die Orte kommen beim ersten Suchen
+      orteLaden ??= fetch(orteAdresse).then((a) => a.json()).then((d) => { orte = d.orte; if (suchtext.trim() === t) suche(text); }).catch(() => { orteLaden = null; });
     }
-    gruppen = suchgruppen(text, { orte: orte ?? [], halte: bild?.flotte.halte, fahrzeuge: bild?.flotte.fahrzeuge });
-    hinweis = text.trim().length >= 2 && !gruppen.length ? `Nichts gefunden zu „${text.trim()}“. Halte und Linien findet die Suche im gezeigten Ausschnitt, Orte überall.` : "";
+    if (t.length < 2) { gruppen = []; hinweis = ""; return; }
+    const nah = suchgruppen(text, { orte: orte ?? [], halte: bild?.flotte.halte, fahrzeuge: bild?.flotte.fahrzeuge });
+    if (!serverSucht) return zeigeTreffer(nah, t);
+    // Orte sofort; Halte und Linien, sobald der Server antwortet. Bis dahin bleibt stehen, was da war: So flackert die Liste nicht
+    const vorher = gruppen.filter((g) => g.name !== "Orte");
+    gruppen = [...nah.filter((g) => g.name === "Orte"), ...vorher];
+    hinweis = "";
+    const lauf = (suchlauf = new AbortController());
+    suchuhr = setTimeout(async () => {
+      try {
+        const d = await hole(`/karte/suche?${new URLSearchParams({ text: mitUmlauten(t) })}`, undefined, { signal: lauf.signal });
+        zeigeTreffer(mitServer(nah, d, bild?.karte.getCenter()), t);
+      } catch (e) {
+        if (lauf.signal.aborted) return;
+        if ((e as Serverfehler).status === 404) serverSucht = false;
+        zeigeTreffer(nah, t);
+      }
+    }, RUHE);
+  }
+  function zeigeTreffer(g: typeof gruppen, text: string) {
+    gruppen = g;
+    hinweis = g.length ? "" : `Nichts gefunden zu „${text}“. Schreib es anders oder gib weniger Buchstaben ein.`;
   }
   function waehleTreffer(e: Treffer) {
     const [art, wert] = String(e.wert).split("\n");
     if (art === "ort" || art === "halt") {
       const [lon, lat, zoom] = wert.split(",").map(Number);
-      bild?.fliege({ center: [lon, lat], zoom });
+      if (art === "halt") waehleHalt(e.name, [lon, lat]);
+      else schliesse();
+      tick().then(() => bild?.fliege({ center: [lon, lat], zoom }));
+    } else if (art === "linie") {
+      if (kannLinien) waehleLinie(e.linieSeite!, wert);
+      else { const [lat, lon] = wert.split(",").map(Number); bild?.fliege({ center: [lon, lat], zoom: 12 }); }
     } else if (art === "fahrzeug") {
       const f = bild?.flotte.fahrzeuge.get(wert);
       if (f) { waehle(f.daten); const l = bild!.lageVon(wert); if (l) bild!.fliege({ center: l, zoom: Math.max(bild!.karte.getZoom(), 12) }); }
@@ -242,7 +393,11 @@
     meldung = "";
     if (!navigator.geolocation) { meldung = "Dein Browser kann deinen Standort nicht nennen."; return; }
     navigator.geolocation.getCurrentPosition(
-      (p) => bild?.fliege({ center: [p.coords.longitude, p.coords.latitude], zoom: 14 }),
+      (p) => {
+        const wo: [number, number] = [p.coords.longitude, p.coords.latitude];
+        bild?.zeigeIch(wo);
+        bild?.fliege({ center: wo, zoom: 15 });
+      },
       (e) => {
         meldung = e.code === e.PERMISSION_DENIED ? "Ohne Freigabe des Standorts geht das nicht. Du kannst sie in den Einstellungen des Browsers erteilen."
           : "Dein Standort ließ sich gerade nicht bestimmen. Versuch es gleich noch einmal.";
@@ -259,15 +414,24 @@
 
   const nurGezaehlt = $derived(stand && stand.fahrzeuge === 0 && stand.gezaehlt > 0);
   const leer = $derived(zustand === "bereit" && stand && stand.fahrzeuge === 0 && stand.gezaehlt === 0);
-  const zeigerText = $derived(zeiger ? `${name(zeiger.daten)} nach ${zeiger.daten.ziel}` : "");
-  const zeigerSpaet = $derived(zeiger ? verspaetungKurz(zeiger.daten) : null);
+  const zeigerFahrzeug = $derived(zeiger && "daten" in zeiger ? zeiger : null);
+  const zeigerText = $derived(!zeiger ? "" : "text" in zeiger ? zeiger.text : `${name(zeiger.daten)} nach ${zeiger.daten.ziel}`);
+  const zeigerSpaet = $derived(zeigerFahrzeug ? verspaetungKurz(zeigerFahrzeug.daten) : null);
+  /** Wer die Daten der gezeigten Ebenen liefert, will genannt sein. */
+  const quellen = $derived([
+    ebenen.includes("warnungen") && "Warnungen: BBK (NINA), Deutscher Wetterdienst", ebenen.includes("baustellen") && konfig?.baustellen && "Baustellen: Die Autobahn GmbH des Bundes",
+    ebenen.includes("aufzuege") && konfig?.aufzuege && "Aufzüge: DB InfraGO", ebenen.includes("leihen") && konfig?.leihen && "Leihfahrzeuge: MobiData BW, Anbieter",
+  ].filter(Boolean));
 </script>
 
-<div class="kartenseite" class:mit-tafel={gewaehlt || auswahl}>
+<div class="kartenseite" class:mit-tafel={gewaehlt}>
   <div class="leiste">
     <Suche class="suche" name="Ort, Halt oder Linie auf der Karte" platzhalter="Ort, Halt oder Linie" bind:wert={suchtext} {gruppen} {hinweis} onsuche={suche} onwahl={waehleTreffer} />
     {#if zustand !== "fehlt"}
-      <Wahl name="Welche Fahrzeuge" optionen={VERKEHR} wert={verkehr} onwahl={waehleVerkehr} />
+      <div class="verkehr"><Wahl name="Welche Fahrzeuge" optionen={VERKEHR} wert={verkehr} onwahl={waehleVerkehr} /></div>
+      <button type="button" class="mehr" title="Mehr zeigen" aria-label="Mehr zeigen" aria-expanded={gewaehlt?.art === "ebenen"} onclick={() => { if (gewaehlt?.art === "ebenen") schliesse(); else { schliesse(); gewaehlt = { art: "ebenen" }; } }}>
+        <Symbol name="ebenen" /><span>Mehr zeigen</span>
+      </button>
       <Fahrzeuglegende class="legende" />
     {/if}
   </div>
@@ -275,10 +439,10 @@
   <div class="flaeche">
     <div class="karte" bind:this={behaelter}></div>
 
-    {#if zeiger && !gewaehlt && !auswahl}
+    {#if zeiger}
       <div class="zeiger" bind:this={schild}>
-        <b>{zeigerText}</b><span class={zeigerSpaet!.stufe}>{zeigerSpaet!.text}</span>
-        {#if zeiger.weitere}<span class="ohne">und {zeiger.weitere} {zeiger.weitere === 1 ? "weiteres" : "weitere"} hier</span>{/if}
+        <b>{zeigerText}</b>{#if zeigerSpaet}<span class={zeigerSpaet.stufe}>{zeigerSpaet.text}</span>{/if}
+        {#if zeigerFahrzeug?.weitere}<span class="ohne">und {zeigerFahrzeug.weitere} {zeigerFahrzeug.weitere === 1 ? "weiteres" : "weitere"} hier</span>{/if}
       </div>
     {/if}
 
@@ -308,12 +472,20 @@
       <Rundknopf symbol="standort" titel="Zu meinem Standort" onclick={zuMir} />
     </div>
 
-    <p class="quelle">© <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a>, Orte © GeoBasis-DE / BKG</p>
+    <p class="quelle">© <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a>, Orte © GeoBasis-DE / BKG{#each quellen as q}{", "}{q}{/each}</p>
 
-    {#if gewaehlt}
-      <Fahrzeugtafel class="tafel" fahrzeug={gewaehlt.daten} {detail} fehler={detailFehler} {jetzt} onschliessen={schliesse} />
-    {:else if auswahl}
-      <Fahrzeugauswahl class="tafel" fahrzeuge={auswahl} onwahl={waehle} onschliessen={schliesse} />
+    {#if gewaehlt?.art === "fahrzeug"}
+      <Fahrzeugtafel class="tafel" fahrzeug={gewaehlt.daten} {detail} fehler={detailFehler} {jetzt} onlinie={kannLinien ? linieVomFahrzeug : undefined} onschliessen={schliesse} />
+    {:else if gewaehlt?.art === "auswahl"}
+      <Fahrzeugauswahl class="tafel" fahrzeuge={gewaehlt.fahrzeuge} onwahl={waehle} onschliessen={schliesse} />
+    {:else if gewaehlt?.art === "halt"}
+      <Haltetafel class="tafel" halt={gewaehlt.name} {jetzt} mitAufzuegen={Boolean(konfig?.aufzuege)} onfahrt={(id) => waehleNachId(id, true, true)} onlinie={kannLinien ? (l) => waehleLinie(l, hier()) : undefined} onschliessen={schliesse} />
+    {:else if gewaehlt?.art === "linie"}
+      <Linientafel class="tafel" linie={gewaehlt.daten} fahrzeuge={linienfahrzeuge} onwahl={(f) => { waehle(f); bild?.fliege({ center: [f.lon, f.lat], zoom: Math.max(bild.karte.getZoom(), 13) }); }} onschliessen={schliesse} />
+    {:else if gewaehlt?.art === "stelle"}
+      <Meldungstafel class="tafel" stelle={gewaehlt.stelle} onschliessen={schliesse} />
+    {:else if gewaehlt?.art === "ebenen"}
+      <Ebenentafel class="tafel" angebot={angebot(konfig)} an={ebenen} stand={ebenenstand} {verkehr} onverkehr={waehleVerkehr} onwechsel={schalteEbene} onschliessen={schliesse} />
     {/if}
   </div>
 </div>
@@ -324,6 +496,8 @@
   .leiste { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a-3) var(--a-4); width: 100%; max-width: 1180px; margin: 0 auto; padding: var(--a-3) var(--a-5); }
   .leiste :global(.suche) { flex: 0 1 300px; min-width: 0; }
   .leiste :global(.legende) { flex-basis: 100%; }
+  .mehr { display: inline-flex; align-items: center; justify-content: center; gap: var(--a-2); height: var(--h); margin-left: auto; padding: 0 var(--a-4); border: 1px solid var(--linie-2); border-radius: var(--r); background: none; color: var(--tinte); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .12s; }
+  .mehr:hover, .mehr[aria-expanded="true"] { background: var(--flaeche); }
   .flaeche { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--flaeche); }
   .karte { position: absolute; inset: 0; }
   .karte :global(canvas) { outline: none; }
@@ -351,8 +525,10 @@
   @media (max-width: 760px) {
     .kartenseite { height: calc(100dvh - 64px); }
     .leiste { gap: var(--a-2); padding: var(--a-2) var(--a-4) var(--a-3); }
-    .leiste :global(.suche) { flex: 1 1 100%; }
-    .leiste :global(.legende) { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: var(--a-4); }
+    .leiste :global(.suche) { flex: 1 1 0; }
+    /* Wahl und Farben stehen schmal in der Tafel „Auf der Karte zeigen“: So bleibt der Karte der Platz */
+    .verkehr, .leiste :global(.legende), .mehr span { display: none; }
+    .mehr { width: var(--h); padding: 0; }
     .flaeche :global(.tafel) { top: auto; left: 0; width: auto; max-height: 55%; border-left: 0; border-top: 1px solid var(--linie); }
     .mit-tafel .knoepfe { display: none; }
     /* Die Tafel deckt unten die Karte zu; die Quelle bleibt sichtbar */

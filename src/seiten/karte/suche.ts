@@ -1,8 +1,10 @@
-// Die Suche über der Karte: Orte aus dem Grund der Karte (ganz Deutschland), Halte und Linien aus dem, was gerade
-// geladen ist. Ein Treffer trägt, wohin die Karte springt: "ort\nLänge,Breite,Zoom", "halt\n…", "fahrzeug\n<id>".
+// Die Suche über der Karte: Orte aus dem Grund der Karte, Halte und Linien vom Server (GET /karte/suche), alles in ganz
+// Deutschland. Ältere Server suchen nicht; dann kommen Halte und Linien aus dem, was gerade geladen ist. Ein Treffer trägt,
+// wohin die Karte springt: "ort\nLänge,Breite,Zoom", "halt\nLänge,Breite,Zoom", "linie\nBreite,Länge", "fahrzeug\n<id>".
 
-import { name } from "./worte.ts";
-import type { Kartenfahrzeug, Kartenhalt } from "../../lib/antworten.ts";
+import { linieGenannt } from "../../lib/zuege.ts";
+import { betreiberName, name } from "./worte.ts";
+import type { Kartenfahrzeug, Kartenhalt, Kartensuche } from "../../lib/antworten.ts";
 
 const klein = (t: string | null | undefined) => String(t ?? "").toLocaleLowerCase("de-DE").normalize("NFC").replace(/ß/g, "ss");
 const ohnePunkte = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -19,7 +21,7 @@ export const ortZoom = (einwohner: number) => (einwohner >= 1000000 ? 10.5 : ein
 export type Suchort = [name: string, lon: number, lat: number, einwohner: number];
 interface Suchbestand { orte?: Suchort[]; halte?: Map<string, Kartenhalt>; fahrzeuge?: Map<string, { daten?: Kartenfahrzeug; geht?: number | null }> }
 /** Ein Treffer; wert sagt, wohin die Karte springt. */
-export interface Treffer { wert: string; name: string; zusatz?: string }
+export interface Treffer { wert: string; name: string; zusatz?: string; linieSeite?: string }
 
 /**
  * Die Gruppen für die Suche (wie Suche aus @oepnvnet/style sie nimmt). orte: [[Name, lon, lat, Einwohner], …] nach
@@ -60,4 +62,15 @@ export function suchgruppen(text: string, { orte = [], halte = new Map(), fahrze
   const ll = [...l.values()].sort((a, b) => b[0] - a[0] || a[1].localeCompare(b[1], "de", { numeric: true }));
   if (ll.length) gruppen.push({ name: "Linien", eintraege: ll.slice(0, je).map(([, n, d]) => ({ wert: `fahrzeug\n${d.id}`, name: n, zusatz: `nach ${d.ziel}` })) });
   return gruppen;
+}
+
+/** Halte und Linien aus der Antwort des Servers, hinter den Orten. mitte: Linien, die dort fahren, wo die Karte steht, zuerst: „RE5“ gibt es oft. */
+export function mitServer(orte: ReturnType<typeof suchgruppen>, d: Kartensuche, mitte?: { lng: number; lat: number }, je = 4): ReturnType<typeof suchgruppen> {
+  const hier = (l: Kartensuche["linien"][number]) => Number(Boolean(mitte && l.rahmen && l.rahmen[0] <= mitte.lng && l.rahmen[1] <= mitte.lat && l.rahmen[2] >= mitte.lng && l.rahmen[3] >= mitte.lat));
+  const halte = d.halte.slice(0, je).map((h): Treffer => ({ wert: `halt\n${h.lon},${h.lat},15.5`, name: h.name, zusatz: h.ort && !h.name.includes(h.ort) ? h.ort : undefined }));
+  const linien = [...d.linien].sort((a, b) => hier(b) - hier(a)).slice(0, je).map((l): Treffer => ({
+    wert: `linie\n${l.lat},${l.lon}\n${l.linie_seite}`, linieSeite: l.linie_seite,
+    name: l.klasse === "zug" ? linieGenannt(l.linie) : name({ linie: l.linie, klasse: l.klasse, art: l.art }), zusatz: betreiberName(l.betreiber) ?? undefined,
+  }));
+  return [...orte.filter((g) => g.name === "Orte"), ...(halte.length ? [{ name: "Halte", eintraege: halte }] : []), ...(linien.length ? [{ name: "Linien", eintraege: linien }] : [])];
 }

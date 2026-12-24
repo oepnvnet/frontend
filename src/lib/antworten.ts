@@ -203,8 +203,36 @@ export interface Zusammenhang {
 
 /** Eine Stufe der Fahrzeugkarte: ab diesem Zoom diese Kacheln, mit diesen Klassen als einzelnen Fahrzeugen. */
 export interface Kartenstufe { kachel_zoom: number; ab_zoom: number; klassen: Fahrzeugklasse[] }
-/** GET /karte/konfig, so weit diese Seite sie liest. fahrzeuge null: ihre Einstellung ist nicht lesbar. */
-export interface Kartenkonfig { fenster_min: number; fahrzeuge: { takt_s: number; stufen: Kartenstufe[] } | null }
+export interface Haltstufe { ab_zoom: number; kachel_zoom: number }
+/** Was die Karte außer Fahrzeugen zeigen kann; ein fehlender Eintrag heißt, dieser Server liefert es nicht. */
+export interface Ebenenkonfig { halte?: Haltstufe[]; linie?: boolean; ausfaelle?: Haltstufe; aufzuege?: boolean; warnungen?: boolean; baustellen?: { kachel_zoom: number }; leihen?: Haltstufe }
+/** GET /karte/konfig, so weit diese Seite sie liest. fahrzeuge null: ihre Einstellung ist nicht lesbar. ebenen fehlt bei älteren Servern. */
+export interface Kartenkonfig { fenster_min: number; fahrzeuge: { takt_s: number; stufen: Kartenstufe[] } | null; ebenen?: Ebenenkonfig }
+
+/** GET /karte/halte/{z}/{x}/{y}. name: für Tafel und Ortsseite; k: Klassen als Bits (1 Zug, 2 S-Bahn, 4 Stadtbahn, 8 Bus …). */
+export interface Kachelhalt { name: string; lon: number; lat: number; k: number }
+/** GET /karte/ausfaelle/{z}/{x}/{y}. n: Abfahrten, die in der nächsten Stunde ausfallen. */
+export interface Kachelausfall { name: string; lon: number; lat: number; n: number }
+/** GET /karte/aufzuege. halte: wie der Bahnhof auf der Karte und der Tafel heißt. */
+export interface Aufzug { typ: string; beschreibung: string; grund?: string; seit?: string; bahnhof: string; halte: string[]; lon: number; lat: number }
+/** GET /karte/baustellen/{z}/{x}/{y} */
+export interface Kachelbaustelle { id: string; titel: string; art: string; gesperrt?: boolean; lon: number; lat: number }
+/** GET /karte/leihen/{z}/{x}/{y}. station fehlt, wenn das Fahrzeug frei steht. */
+export interface Leihfahrzeug { art: string; anbieter: string; station?: string; n: number; lon: number; lat: number }
+/** Eigenschaften einer Fläche aus GET /karte/warnungen. */
+export interface Warnung { id: string; quelle: string; titel: string; schwere: string; art: string; beginn: string; ende: string }
+/** GET /karte/warnung: der Text dazu. rat: was zu tun ist. */
+export interface Warntext { id: string; absender?: string; beschreibung?: string; rat?: string; gebiet?: string }
+/** GET /karte/linie. bei: mehrfach heißt, den Namen gibt es an mehreren Orten; mitte (Breite, Länge) nennt eine Stelle dieser. */
+export interface Kartenlinie {
+  linie: string; linie_seite: string; betreiber: string; art: string; klasse: Fahrzeugklasse; enden: [string, string]; mehrfach: boolean; rahmen: [number, number, number, number];
+  halte: Kachelhalt[]; wege: Kartenweg[]; mitte: [number, number];
+}
+/** GET /karte/suche */
+export interface Kartensuche {
+  halte: { id: string; name: string; ort?: string; lon: number; lat: number }[];
+  linien: { linie: string; betreiber: string; linie_seite: string; art: string; klasse: Fahrzeugklasse; lon: number; lat: number; rahmen: [number, number, number, number]; unterwegs: number }[];
+}
 
 /** GET /karte/lage ohne rahmen: nur die Summe über ganz Deutschland. bis: so weit zählt sie, zukunft: die Zeit kommt noch (neuere Server). */
 export interface Lage {
@@ -216,6 +244,8 @@ export interface Lage {
 export interface Tafelzeile {
   soll: string; ist?: string; verspaetung_min?: number; linie: string; nummer?: string; verkehr: string; richtung: string; ueber: string[]; steig: string;
   gleis?: string; gleis_ist?: string; status: string;
+  /** Neuere Server: Kennung der Fahrt für /karte/fahrzeug, Name der Linie, der Zug wie an der Anzeige, das Ziel ausgeschrieben. */
+  fahrt?: string; linie_seite?: string; zug?: string; ziel_name?: string;
 }
 /** GET /karte/tafel */
 export interface Tafel { bahnhof: string; art: string; zeit: string; wissen: string; zeilen: Tafelzeile[]; gleise: boolean; fahrplan: string; hinweise: string[] }
@@ -241,6 +271,8 @@ export interface Fahrzeugbein { von: string; nach: string; ab_soll: number; ab: 
 /** Was Kachel und Einzelheiten eines Fahrzeugs gemeinsam haben. verspaetung in Sekunden, null ohne gemeldete Zeiten. */
 export interface Fahrzeugkopf {
   id: string; linie: string; nummer?: string; art: string; klasse: Fahrzeugklasse; ziel: string; betreiber: string; echtzeit: boolean; verspaetung: number | null;
+  /** Neuere Server: Name für /linie/<Name>, der Zug wie an der Anzeige („ICE 556“), das Ziel ausgeschrieben. */
+  linie_seite?: string; zug?: string; ziel_name?: string;
 }
 export interface Kartenfahrzeug extends Fahrzeugkopf { lon: number; lat: number; ende: boolean; beine: Fahrzeugbein[] }
 export interface Kartenzelle { lon: number; lat: number; n: number; klassen: Partial<Record<Fahrzeugklasse, number>> }
@@ -339,19 +371,35 @@ export interface Antworten {
   "/karte/anschluesse": Anschluesse;
   "/karte/prognosen": Prognosen;
   "/karte/fahrzeug": Fahrzeugdetail;
+  "/karte/suche": Kartensuche;
+  "/karte/linie": Kartenlinie;
+  "/karte/linie/fahrzeuge": Fahrzeugkachel;
+  "/karte/aufzuege": { anlagen: Aufzug[] };
+  "/karte/warnungen": { warnungen: { type: "FeatureCollection"; features: { type: "Feature"; geometry: GeoJSON.Geometry; properties: Warnung }[] }; hinweise: string[] | null };
+  "/karte/warnung": Warntext;
+  "/karte/baustelle": { type: "FeatureCollection"; features: { type: "Feature"; geometry: GeoJSON.Geometry; properties: { titel?: string; untertitel?: string; text?: string; beginn?: string; gesperrt?: boolean } }[] };
   /** NDJSON als Text; ein Abschnitt aus einer einzigen Zeile ist schon gelesen */
   "/reise/zeiten": string | Reisezeile;
   "/reise/einzeln": Reise;
 }
 
 type Pfad = keyof Antworten;
-type Kacheladresse = `/karte/fahrzeuge/${string}`;
+/** Antworten je Kachel, unter ihrer Adresse ohne z/x/y. */
+interface Kacheln {
+  "/karte/fahrzeuge": Fahrzeugkachel;
+  "/karte/halte": { halte: Kachelhalt[] };
+  "/karte/ausfaelle": { halte: Kachelausfall[] };
+  "/karte/baustellen": { baustellen: Kachelbaustelle[] };
+  "/karte/leihen": { fahrzeuge: Leihfahrzeug[] };
+}
+type Kacheladresse = { [K in keyof Kacheln]: `${K}/${number}/${number}/${number}` | (K extends "/karte/fahrzeuge" ? `${K}/${string}` : never) }[keyof Kacheln];
+type KachelVon<A> = { [K in keyof Kacheln]: A extends `${K}/${string}` ? Kacheln[K] : never }[keyof Kacheln];
 
 /** Eine Adresse des Servers, mit oder ohne Angaben hinter dem Fragezeichen. */
 export type Adresse = Pfad | `${Pfad}?${string}` | Kacheladresse;
 
 /** Die Antwort zu einer Adresse: AntwortAuf<"/karte/tafel?bahnhof=…"> ist Tafel. */
 export type AntwortAuf<A extends Adresse> =
-  A extends Kacheladresse ? Fahrzeugkachel
+  A extends Kacheladresse ? KachelVon<A>
     : A extends `${infer P}?${string}` ? (P extends Pfad ? Antworten[P] : never)
       : A extends Pfad ? Antworten[A] : never;

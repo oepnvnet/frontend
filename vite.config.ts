@@ -6,6 +6,8 @@ import type { Kartenstufe } from "./src/lib/antworten.ts";
 
 // Beim Entwickeln beantwortet ein laufender Server die Daten: OEPNV_SERVER, sonst oepnv.net.
 const SERVER = process.env.OEPNV_SERVER || "https://oepnv.net";
+// Der Kartengrund ist Gigabytes groß: Ein lokaler Server hat ihn nicht, dann hilft OEPNV_GRUND=https://oepnv.net
+const GRUND = process.env.OEPNV_GRUND || SERVER;
 const DATEN = ["/start", "/erkunden/", "/muster", "/karte/", "/orte/", "/kartengrund/", "/reise/", "/editor/", "/teilen", "/statistik", "/vorschau.png", "/vorschau/"];
 
 // Der Server setzt die Platzhalter %%…%% beim Ausliefern. Beim Entwickeln stehen hier feste Werte.
@@ -93,14 +95,15 @@ const kartenAufnahme = (): Plugin => ({
     const quelle = process.env.OEPNV_KARTE_SERVER || "http://127.0.0.1:18283";
     const versatz = Math.floor(Date.now() / 1000) - Math.floor(Date.parse(process.env.OEPNV_KARTE_ZEIT || "2026-12-15T08:00+01:00") / 1000);
     const ZEITEN = new Set(["stand", "naechster", "ab", "an", "ab_soll", "an_soll"]);
+    const TEXTZEITEN = new Set(["soll", "ist", "zeit", "bis"]); // der Tafel und der Ausfälle
     const schiebe = (w: unknown): unknown => {
       if (Array.isArray(w)) return w.map(schiebe);
-      if (w && typeof w === "object") return Object.fromEntries(Object.entries(w).map(([k, v]) => [k, ZEITEN.has(k) && typeof v === "number" ? v + versatz : schiebe(v)]));
+      if (w && typeof w === "object") return Object.fromEntries(Object.entries(w).map(([k, v]) => [k, ZEITEN.has(k) && typeof v === "number" ? v + versatz : TEXTZEITEN.has(k) && typeof v === "string" ? new Date(Date.parse(v) + versatz * 1000).toISOString() : schiebe(v)]));
       return w;
     };
     server.middlewares.use(async (req, res, weiter) => {
       const u = new URL(req.url!, "http://x");
-      if (!/^\/karte\/fahrzeuge?(\/|$)/.test(u.pathname)) return weiter();
+      if (!/^\/karte\/(fahrzeuge?|ausfaelle|linie|tafel)(\/|$)/.test(u.pathname)) return weiter();
       const damals = new Date((Math.floor(Date.now() / 1000) - versatz) * 1000);
       // Ortszeit in Deutschland im Dezember: UTC+1
       u.searchParams.set("zeit", new Date(damals.getTime() + 3600e3).toISOString().slice(0, 19) + "+01:00");
@@ -158,7 +161,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [svelte(), platzhalter(), schriftVorab(), kartenBeispiel(), kartenAufnahme(), kartengrund()],
   resolve: mode === "test" ? { conditions: ["browser"] } : {},
   server: {
-    proxy: Object.fromEntries(DATEN.map((p) => [p, { target: SERVER, changeOrigin: true }])),
+    proxy: Object.fromEntries(DATEN.map((p) => [p, { target: p === "/kartengrund/" ? GRUND : SERVER, changeOrigin: true }])),
   },
   // MapLibre (nur auf /karte geladen) ist allein 1,1 MB groß
   build: { chunkSizeWarningLimit: 1200 },

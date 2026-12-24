@@ -5,14 +5,18 @@ import { Map as Karte, addProtocol, setWorkerUrl, type ErrorEvent, type FitBound
 import { Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import arbeiter from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { Flotte } from "./flotte.ts";
+import { Flotte, type Kachelantwort } from "./flotte.ts";
 import { Lader, type HoleKachel, type Laderzustand } from "./lader.ts";
-import { STUFEN, breiteAus, dekodiere, laengeAus, mercatorX, mercatorY } from "./kacheln.ts";
-import { baueZeichner, matrixEbene, rgb, type Matrix, type Zeichnerfarben } from "./zeichner.ts";
-import { faerbe, farbenDerSeite, linieAus, stil, wegeGeoJSON, zellenGeoJSON } from "./grundkarte.ts";
+import { STUFEN, breiteAus, dekodiere, kachelnFuer, laengeAus, mercatorX, mercatorY } from "./kacheln.ts";
+import { baueZeichner, matrixEbene, rgb, schriftAuf, type Matrix, type Zeichnerfarben } from "./zeichner.ts";
+import { TREFFBAR, WEGE_BIS, faerbe, farbenDerSeite, haltePunkte, linieAus, punkte, sammlung, stil, wegeGeoJSON, zellenGeoJSON } from "./grundkarte.ts";
+import { Kachelspeicher, haltstufe, type Ebene } from "./ebenen.ts";
+import { Schilder } from "./schilder.ts";
+import { ladeZeichen } from "./zeichen.ts";
 import { QUELLE } from "./grund/ebenen.ts";
 import type { Fahrzeugklasse } from "@oepnvnet/style";
-import type { Fahrzeugdetail, Kartenfahrzeug, Kartenstufe } from "../../lib/antworten.ts";
+import type { Aufzug, Ebenenkonfig, Fahrzeugdetail, Fahrzeugkachel, Kachelbaustelle, Kartenfahrzeug, Kartenlinie, Kartenstufe, Leihfahrzeug, Warnung } from "../../lib/antworten.ts";
+import type { Holen } from "../../lib/daten.ts";
 import type { Kartenansicht, Punkt } from "./adresse.ts";
 
 setWorkerUrl(arbeiter);
@@ -39,6 +43,24 @@ export const WEGE_MAX = 6000;
 const TREFFER_PX = 14;
 /** Punkte, die so nah beieinander liegen, verdecken sich: ein Klick kann nicht wissen, welcher gemeint ist */
 const VERDECKT_PX = 6;
+/** Ab hier werden aus Punkten Schilder mit der Linie, mit gewählter Linie schon weiter draußen; so weit reicht der Übergang */
+const SCHILD_AB = 13.3, SCHILD_AB_LINIE = 8, SCHILD_UEBERGANG = 0.15;
+/** So oft fragt die Karte ihre Ebenen neu, in Millisekunden; Halte ändern sich nur mit dem Fahrplan */
+const EBENEN_TAKT_MS = 60_000, HALTE_HALTBAR_MS = 3_600_000;
+
+/** Was auf der Karte steht und kein Fahrzeug ist. */
+export type Stelle =
+  | { art: "halt"; name: string; lon: number; lat: number }
+  | { art: "aufzuege"; anlagen: Aufzug[]; lon: number; lat: number }
+  | { art: "baustelle"; baustelle: Kachelbaustelle; lon: number; lat: number }
+  | { art: "leihen"; fahrzeug: Leihfahrzeug; lon: number; lat: number }
+  | { art: "warnungen"; warnungen: Warnung[]; lon: number; lat: number };
+/** Woran es liegt, wenn eine Ebene, die an ist, nichts zeigt. */
+export interface Ebenenstand { fehlt: Ebene[]; zuWeit: Ebene[] }
+
+type KachelText = `${number}/${number}/${number}`;
+/** Die schwerste Warnung liegt oben. */
+const schwereRang = (w: Warnung) => ["Unknown", "Minor", "Moderate", "Severe", "Extreme"].indexOf(w.schwere);
 
 /** Zahlen zum laufenden Stand; gezaehlt: Fahrzeuge, die bei diesem Zoom nur als Fleck stehen. */
 export interface Kartenstand { stand: number; naechster: number; fahrzeuge: number; gezaehlt: number; stufe: Kartenstufe | null }
@@ -48,11 +70,16 @@ export type Melde = (...ereignis:
   | [art: "bewegt", wert: { lon: number; lat: number; zoom: number; verschoben: boolean }]
   | [art: "gewaehlt" | "gewaehlt-neu", wert: Kartenfahrzeug | null]
   | [art: "mehrere", wert: Kartenfahrzeug[]]
-  | [art: "zeige", wert: { daten: Kartenfahrzeug; weitere: number } | null]
+  | [art: "zeige", wert: { daten: Kartenfahrzeug; weitere: number } | { text: string } | null]
+  | [art: "stelle", wert: Stelle]
+  | [art: "ebenen", wert: Ebenenstand]
   | [art: "stand", wert: Kartenstand]
+  | [art: "linienfahrzeuge", wert: Kartenfahrzeug[] | null]
   | [art: "grund", wert: "da" | "fehlt"]) => void;
 interface Kartenoptionen {
   kacheln: string | null; ansicht: Pick<Kartenansicht, "mitte" | "zoom"> | null; stufen: Kartenstufe[] | null; hole: HoleKachel; klassen: Fahrzeugklasse[]; weniger: boolean; melde: Melde;
+  /** Welche Ebenen an sind, und was der Server davon hat (null: ältere Server). frage: hole() aus lib/daten.ts. */
+  ebenen: Ebene[]; ebenenkonfig: Ebenenkonfig | null; frage: Holen;
 }
 export type Kartenbild = ReturnType<typeof baueKarte>;
 
@@ -63,7 +90,7 @@ export type Kartenbild = ReturnType<typeof baueKarte>;
  * und wie viele es verdeckt, oder null), "stand" (Zahlen), "grund"
  * ("da" oder "fehlt": ob der Kartengrund lädt).
  */
-export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, hole, klassen, weniger, melde }: Kartenoptionen) {
+export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, hole, klassen, weniger, melde, ebenen, ebenenkonfig, frage }: Kartenoptionen) {
   // Ohne Stufen (der Server liefert noch keine Fahrzeuge) zeigt die Karte nur ihren Grund und fragt nichts
   const ohneFahrzeuge = !stufen?.length;
   let farben = farbenDerSeite();
@@ -72,9 +99,9 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   let gezeigteKlassen = klassen;
   let wenigerBewegung = weniger;
   let laufend: AbortController | null = null, zuletztGeladen: Awaited<ReturnType<Lader["lade"]>> = null, schleife = 0;
-  let stufenUhr: Uhr, pruefUhr: Uhr, sichtbar = !document.hidden;
+  let stufenUhr: Uhr, pruefUhr: Uhr, ebenenUhr: Uhr, sichtbar = !document.hidden;
   let bezug: [number, number] = [0.5, 0.5];
-  let zuletztGerechnet = 0;
+  let zuletztGerechnet = 0, seitRechnen = 0;
   let verschoben = Boolean(ansicht?.mitte);
 
   const karte = new Karte({
@@ -98,7 +125,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   karte.touchZoomRotate.disableRotation();
   karte.keyboard.disableRotation();
 
-  const farbenFuerZeichner = (): Zeichnerfarben => ({ stufen: [farben.gut, farben.zaeh, farben.schlecht, farben.tinte3].map(rgb), grund: rgb(farben.grund), tinte: rgb(farben.tinte) });
+  const farbenFuerZeichner = (stufen = [farben.gut, farben.zaeh, farben.schlecht, farben.tinte3].map(rgb)): Zeichnerfarben => ({ stufen, schrift: stufen.map(schriftAuf), grund: rgb(farben.grund), tinte: rgb(farben.tinte) });
   let zeichnerFarben = farbenFuerZeichner();
   const flaeche = document.createElement("canvas");
   Object.assign(flaeche.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none" });
@@ -106,7 +133,13 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     farben: () => zeichnerFarben,
     // Kleiner weit draußen, größer nah dran
     groesse: () => Math.min(1.7, Math.max(0.6, 0.75 + (karte.getZoom() - 5) * 0.12)),
+    schild: () => schildstufe(),
   });
+  const schildstufe = () => Math.min(1, Math.max(0, (karte.getZoom() - (flotte.nur ? SCHILD_AB_LINIE : SCHILD_AB)) / SCHILD_UEBERGANG));
+  const schilder = new Schilder();
+  flotte.schilder = schilder;
+  // Bis Poppins da ist, stünde eine Ersatzschrift auf den Schildern
+  document.fonts?.load("600 23px Poppins").then(() => { schilder.neu(); flotte.frischeAuf(); }, () => {});
   karte.getCanvasContainer().append(flaeche);
   const passeFlaeche = () => { const c = karte.getCanvas(); if (flaeche.width !== c.width) flaeche.width = c.width; if (flaeche.height !== c.height) flaeche.height = c.height; };
 
@@ -118,6 +151,11 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     if (Math.abs(cx - bezug[0]) > schritt || Math.abs(cy - bezug[1]) > schritt) bezug = [cx, cy];
     const jetzt = Date.now();
     // Bei weniger Bewegung nur in Stufen weiter
+    // Solange jemand die Karte zieht, genügt jedes dritte Bild: Die Fahrzeuge sitzen auch dazwischen fest auf der Straße
+    if (karte.isMoving() && flotte.version === zuletztVersion && ++seitRechnen % 3) {
+      if (bezug[0] !== flotte.mx || bezug[1] !== flotte.my) { flotte.mx = bezug[0]; flotte.my = bezug[1]; flotte.verschiebe(bezug[0], bezug[1]); }
+      return bezug;
+    }
     if (!wenigerBewegung || jetzt - zuletztGerechnet >= STUFENTAKT_MS - 50 || flotte.version !== zuletztVersion) {
       const b = karte.getBounds();
       const rand = 0.2 * (mercatorX(b.getEast()) - mercatorX(b.getWest()));
@@ -143,9 +181,17 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   const ebene = matrixEbene((m) => { matrix = Float64Array.from(m); zeichneFahrzeuge(); });
   let zuletztVersion = -1;
 
+  let geladen = false;
   karte.on("load", () => {
+    geladen = true;
     // Die Fahrzeuge über allem, auch über den Namen: Kein Name verdeckt einen Punkt
     karte.addLayer(ebene);
+    ladeZeichen(karte, farben).catch((e) => console.error(e));
+    if (linie) zeigeLinie(linie);
+    if (halt) zeigeHalt(halt);
+    zeigeIch();
+    ladeEbenen();
+    ebenenUhr = setInterval(() => { if (sichtbar) ladeEbenen(); }, EBENEN_TAKT_MS);
     // Kam die Fahrt aus der Adresse, bevor die Karte ihre Quellen hatte, wird sie jetzt gezeichnet
     if (gezeigteFahrt) zeigeFahrt(gezeigteFahrt);
     lade();
@@ -174,6 +220,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   // ---------- Laden ----------
   async function lade() {
     if (ohneFahrzeuge) return;
+    if (linie && lader.istFaellig()) ladeLinienfahrzeuge();
     laufend?.abort();
     const ab = (laufend = new AbortController());
     const b = karte.getBounds();
@@ -195,12 +242,13 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
 
   function uebernimm() {
     if (!zuletztGeladen) return;
-    const gefiltert = zuletztGeladen.antworten.map(({ kachel, daten }) => ({
+    const gefiltert: Kachelantwort[] = zuletztGeladen.antworten.map(({ kachel, daten }) => ({
       kachel, daten: daten && { ...daten, fahrzeuge: (daten.fahrzeuge ?? []).filter((f) => gezeigteKlassen.includes(f.klasse)) },
     }));
-    flotte.uebernehme(gefiltert, Date.now(), zuletztGeladen.geladen);
-    // Die Wege sind nur Hintergrund; bei sehr vielen kostet ihr Übergeben an MapLibre mehr, als sie zeigen
-    quelle("wege")?.setData(flotte.wege.size <= WEGE_MAX ? wegeGeoJSON(flotte.wege) : { type: "FeatureCollection", features: [] });
+    // Die Fahrzeuge der gewählten Linie zuerst: Sie zählen auch dort, wo die Kacheln sie nicht oder nur gezählt nennen
+    if (linienfahrzeuge) gefiltert.unshift({ kachel: "linie", daten: linienfahrzeuge });
+    flotte.uebernehme(gefiltert, Date.now(), linienfahrzeuge ? ["linie", ...zuletztGeladen.geladen] : zuletztGeladen.geladen);
+    zeichneWege();
     quelle("zellen")?.setData(zellenGeoJSON(flotte.zellen, gezeigteKlassen));
     zuletztVersion = -1;
     zeichneFahrzeuge();
@@ -208,6 +256,109 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     const gezaehlt = flotte.zellen.reduce((s, z) => s + gezeigteKlassen.reduce((t, k) => t + (z.klassen?.[k] ?? 0), 0), 0);
     melde("stand", { stand: flotte.stand, naechster: lader.faellig, fahrzeuge: imBild, gezaehlt, stufe: lader.plan.stufe });
     if (flotte.gewaehlt) melde("gewaehlt-neu", flotte.fahrzeuge.get(flotte.gewaehlt)?.daten ?? null);
+  }
+
+  // Die Wege sind nur Hintergrund: Nah dran zeigt der Grund sie besser, mit gewählter Linie stören sie, und bei sehr vielen
+  // kostet ihr Übergeben an MapLibre mehr, als sie zeigen
+  let wegeGezeigt = false;
+  function zeichneWege() {
+    const zeigen = karte.getZoom() < WEGE_BIS && !linie && flotte.wege.size <= WEGE_MAX;
+    if (zeigen || wegeGezeigt) quelle("wege")?.setData(zeigen ? wegeGeoJSON(flotte.wege) : sammlung([]));
+    wegeGezeigt = zeigen;
+  }
+
+  // ---------- Ebenen: Halte, Ausfälle, Aufzüge, Warnungen, Baustellen, Leihfahrzeuge ----------
+  let gezeigteEbenen = ebenen;
+  const konfig = ebenenkonfig ?? {};
+  // Was zuletzt in einer Quelle steht: Nur eine andere Antwort geht wieder an MapLibre
+  const zuletztIn = new Map<string, string>();
+  const setze = (name: string, schluessel: string, daten: () => GeoJSON.FeatureCollection) => {
+    if (zuletztIn.get(name) === schluessel) return;
+    zuletztIn.set(name, schluessel);
+    quelle(name)?.setData(daten());
+  };
+  const einmal = <T>(holen: () => Promise<T>) => new Kachelspeicher(holen, EBENEN_TAKT_MS - 5000);
+  const speicher = {
+    halte: new Kachelspeicher((k) => frage(`/karte/halte/${k as KachelText}`), HALTE_HALTBAR_MS),
+    ausfaelle: new Kachelspeicher((k) => frage(`/karte/ausfaelle/${k as KachelText}`), EBENEN_TAKT_MS - 5000),
+    baustellen: new Kachelspeicher((k) => frage(`/karte/baustellen/${k as KachelText}`), 5 * EBENEN_TAKT_MS),
+    leihen: new Kachelspeicher((k) => frage(`/karte/leihen/${k as KachelText}`), 2 * EBENEN_TAKT_MS),
+    aufzuege: einmal(() => frage("/karte/aufzuege")),
+    warnungen: new Kachelspeicher(() => frage("/karte/warnungen"), 5 * EBENEN_TAKT_MS),
+  };
+  let aufzuege: Aufzug[] = [], baustellen: Kachelbaustelle[] = [], leihen: Leihfahrzeug[] = [], ebenenLauf = 0;
+  const imBild = (z: number) => { const b = karte.getBounds(); return kachelnFuer([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], z, 0); };
+
+  async function ladeEbenen() {
+    const meiner = ++ebenenLauf, zoom = karte.getZoom(), stand: Ebenenstand = { fehlt: [], zuWeit: [] };
+    // Eine Ebene: ist sie aus, wird ihre Quelle leer; ist die Karte zu weit weg, auch
+    const lade = async <T>(e: Ebene, stufe: { ab_zoom?: number; kachel_zoom: number } | null | undefined, sp: Kachelspeicher<T>, zeige: (d: T[], schluessel: string) => void) => {
+      // Mit gewählter Linie zählen nur ihre Halte
+      if (!gezeigteEbenen.includes(e) || !stufe || (linie && (e === "halte" || e === "ausfaelle"))) return setze(e === "halte" ? "halte-netz" : e, "", () => sammlung([]));
+      if (zoom < (stufe.ab_zoom ?? 0)) { stand.zuWeit.push(e); return setze(e === "halte" ? "halte-netz" : e, "", () => sammlung([])); }
+      const kacheln = stufe.kachel_zoom ? imBild(stufe.kachel_zoom) : [""];
+      try {
+        const d = await sp.lade(kacheln);
+        if (meiner === ebenenLauf) zeige(d, sp.stand + kacheln.join());
+      } catch (x) { console.error(x); }
+      if (sp.fehlt) stand.fehlt.push(e);
+    };
+    await Promise.all([
+      lade("halte", haltstufe(konfig.halte, zoom) ?? (konfig.halte && { ...konfig.halte[0] }), speicher.halte, (d, s) => setze("halte-netz", s, () => haltePunkte(d.flatMap((x) => x.halte)))),
+      lade("ausfaelle", konfig.ausfaelle, speicher.ausfaelle, (d, s) => setze("ausfaelle", s, () => punkte(d.flatMap((x) => x.halte), (h) => ({ name: h.name, n: h.n })))),
+      lade("baustellen", konfig.baustellen, speicher.baustellen, (d, s) => setze("baustellen", s, () => { baustellen = d.flatMap((x) => x.baustellen); return punkte(baustellen, (b, i) => ({ i, art: b.art, gesperrt: Boolean(b.gesperrt) })); })),
+      lade("leihen", konfig.leihen, speicher.leihen, (d, s) => setze("leihen", s, () => { leihen = d.flatMap((x) => x.fahrzeuge); return punkte(leihen, (l, i) => ({ i, art: l.art, n: l.n })); })),
+      lade("aufzuege", konfig.aufzuege ? { kachel_zoom: 0 } : null, speicher.aufzuege, (d, s) => setze("aufzuege", s, () => { aufzuege = d[0].anlagen; return punkte(aufzuege, (_, i) => ({ i })); })),
+      lade("warnungen", konfig.warnungen === false ? null : { kachel_zoom: 0 }, speicher.warnungen, (d, s) => setze("warnungen", s, () => ({
+        // Entwarnungen gehören nicht auf die Karte, und die schwersten liegen oben
+        type: "FeatureCollection", features: d[0].warnungen.features.filter((f) => f.properties.art !== "Cancel").sort((a, b) => schwereRang(a.properties) - schwereRang(b.properties)),
+      }))),
+    ]);
+    if (meiner === ebenenLauf) melde("ebenen", stand);
+  }
+
+  // ---------- Eine Linie, ein Halt, der eigene Standort ----------
+  let linie: Kartenlinie | null = null, linienfahrzeuge: Fahrzeugkachel | null = null, linienLauf = 0, halt: Punkt | null = null, ich: Punkt | null = null;
+
+  /** Zeigt eine Linie: ihren Weg, ihre Halte und was auf ihr fährt; alles andere tritt zurück. null: wieder alles. */
+  function zeigeLinie(neu: Kartenlinie | null) {
+    const andere = neu?.linie_seite !== linie?.linie_seite || neu?.mitte.join() !== linie?.mitte.join();
+    linie = neu;
+    const weg: GeoJSON.Feature[] = [];
+    for (const w of neu?.wege ?? []) {
+      const p = dekodiere(w.punkte);
+      if (p) weg.push({ type: "Feature", properties: { teil: "vor", art: w.art }, geometry: { type: "LineString", coordinates: linieAus(p) } });
+    }
+    quelle("fahrt")?.setData(sammlung(weg));
+    quelle("halte")?.setData(punkte(neu?.halte ?? [], (h) => ({ name: h.name, vorbei: false, klein: true })));
+    if (andere) { linienfahrzeuge = null; linienLauf++; flotte.zeigeNur(neu ? new Set() : null); zeichneWege(); if (geladen) ladeEbenen(); }
+    if (neu && andere) ladeLinienfahrzeuge();
+    else if (!neu) uebernimm();
+  }
+
+  async function ladeLinienfahrzeuge() {
+    if (!linie || ohneFahrzeuge) return;
+    const meiner = ++linienLauf;
+    try {
+      const d = await frage(`/karte/linie/fahrzeuge?${new URLSearchParams({ name: linie.linie_seite, bei: linie.mitte.join(), zoom: String(Math.round(karte.getZoom())) })}`);
+      if (meiner !== linienLauf) return;
+      linienfahrzeuge = d;
+      flotte.zeigeNur(new Set(d.fahrzeuge.map((f) => f.id)));
+      uebernimm();
+      melde("linienfahrzeuge", d.fahrzeuge);
+    } catch (e) {
+      console.error(e);
+      if (meiner === linienLauf && !linienfahrzeuge) melde("linienfahrzeuge", null);
+    }
+  }
+
+  function zeigeHalt(wo: Punkt | null) {
+    halt = wo;
+    quelle("halt-gewaehlt")?.setData(sammlung(wo ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: wo } }] : []));
+  }
+  function zeigeIch(wo = ich) {
+    ich = wo;
+    quelle("ich")?.setData(sammlung(wo ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: wo } }] : []));
   }
 
   // ---------- Bewegen ----------
@@ -243,6 +394,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     const c = karte.getCenter();
     melde("bewegt", { lon: c.lng, lat: c.lat, zoom: karte.getZoom(), verschoben });
     lade();
+    if (geladen) { ladeEbenen(); if (wegeGezeigt !== (karte.getZoom() < WEGE_BIS && !linie)) zeichneWege(); }
   });
   karte.on("dragstart", () => (verschoben = true));
   karte.on("zoomstart", (e) => { if (e.originalEvent) verschoben = true; });
@@ -251,11 +403,37 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   // Das nächste Fahrzeug und alle, die mit ihm auf einem Punkt liegen; leer, wenn keins nah genug ist
   function unter(punkt: PointLike) {
     const pixel = 1 / (512 * 2 ** karte.getZoom()), p = karte.unproject(punkt);
-    const f = flotte.naechstes(mercatorX(p.lng), mercatorY(p.lat), TREFFER_PX * pixel);
+    const f = flotte.naechstes(mercatorX(p.lng), mercatorY(p.lat), (TREFFER_PX + 4 * schildstufe()) * pixel);
     return f?.x == null ? [] : flotte.nahe(f.x, f.y, VERDECKT_PX * pixel);
   }
+  /** Was außer Fahrzeugen an der Stelle steht: Zeichen und Halte im Umkreis eines Fingers, sonst die Warnungen darunter. */
+  function stelleBei(punkt: { x: number; y: number }, umkreis: number): Stelle | null {
+    if (!geladen) return null;
+    const da = TREFFBAR.filter((id) => karte.getLayer(id));
+    const nah = karte.queryRenderedFeatures([[punkt.x - umkreis, punkt.y - umkreis], [punkt.x + umkreis, punkt.y + umkreis]], { layers: da })
+      .map((f) => { const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates, q = karte.project([lon, lat]); return { f, lon, lat, d: Math.hypot(q.x - punkt.x, q.y - punkt.y) }; })
+      .sort((a, b) => a.d - b.d)[0];
+    if (nah) {
+      const { f, lon, lat } = nah, i = Number(f.properties.i);
+      if (f.layer.id.startsWith("baustellen")) return { art: "baustelle", baustelle: baustellen[i], lon, lat };
+      if (f.layer.id === "leihen") return { art: "leihen", fahrzeug: leihen[i], lon, lat };
+      // Aufzüge eines Bahnhofs liegen dicht beieinander: alle zusammen zeigen
+      if (f.layer.id === "aufzuege") return { art: "aufzuege", anlagen: aufzuege.filter((a) => a.bahnhof === aufzuege[i].bahnhof), lon, lat };
+      if (f.properties.name) return { art: "halt", name: String(f.properties.name), lon, lat };
+    }
+    const flaechen = karte.queryRenderedFeatures([punkt.x, punkt.y], { layers: ["warnungen"] });
+    if (!flaechen.length) return null;
+    const { lng, lat } = karte.unproject([punkt.x, punkt.y]);
+    const warnungen = [...new Map(flaechen.map((f) => [f.properties.id, f.properties as Warnung])).values()];
+    return { art: "warnungen", warnungen, lon: lng, lat };
+  }
+
   karte.on("click", (e) => {
     const treffer = unter(e.point);
+    if (!treffer.length) {
+      const stelle = stelleBei(e.point, TREFFER_PX);
+      if (stelle) { waehle(null); return melde("stelle", stelle); }
+    }
     if (treffer.length > 1) { waehle(null); melde("mehrere", treffer.map((f) => f.daten)); return; }
     waehle(treffer[0]?.id ?? null);
     melde("gewaehlt", treffer[0]?.daten ?? null);
@@ -264,24 +442,26 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   karte.on("mousemove", (e) => {
     cancelAnimationFrame(zeigeBild);
     zeigeBild = requestAnimationFrame(() => {
-      const treffer = unter(e.point), f = treffer[0];
-      karte.getCanvas().style.cursor = f ? "pointer" : "";
-      if ((f?.id ?? null) === anker.id) return;
-      anker.id = f?.id ?? null;
-      melde("zeige", f ? { daten: f.daten, weitere: treffer.length - 1 } : null);
+      if (karte.isMoving()) return;
+      const treffer = unter(e.point), f = treffer[0], stelle = f ? null : stelleBei(e.point, 8);
+      karte.getCanvas().style.cursor = f || stelle ? "pointer" : "";
+      const text = stelle?.art === "halt" ? stelle.name : "", id = f?.id ?? null;
+      if (id === anker.id && text === anker.text) return;
+      Object.assign(anker, { id, text, ort: text ? [stelle!.lon, stelle!.lat] : null });
+      melde("zeige", f ? { daten: f.daten, weitere: treffer.length - 1 } : text ? { text } : null);
     });
   });
-  karte.on("mouseout", () => { anker.id = null; melde("zeige", null); });
+  karte.on("mouseout", () => { Object.assign(anker, { id: null, text: "", ort: null }); melde("zeige", null); });
 
   // ---------- Schilder an Fahrzeugen ----------
   // Ein Schild (das Element über der Karte) steht an seinem Fahrzeug: In jedem gezeichneten Bild, gleich nach den
   // Fahrzeugen, rückt es an die Stelle, an der das Fahrzeug in eben diesem Bild steht. So geht
   // es beim Ziehen, Zoomen und Fahren mit, ohne ein Bild hinterher zu sein.
-  const anker: { id: string | null; element: HTMLElement | null } = { id: null, element: null };
+  const anker: { id: string | null; text: string; ort: Punkt | null; element: HTMLElement | null } = { id: null, text: "", ort: null, element: null };
   function rueckeSchild() {
     const el = anker.element;
     if (!el) return;
-    const lage = anker.id ? lageVon(anker.id) : null;
+    const lage = anker.id ? lageVon(anker.id) : anker.ort;
     if (!lage) { el.style.visibility = "hidden"; return; }
     const p = karte.project(lage);
     el.style.visibility = "";
@@ -302,6 +482,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   let gezeigteFahrt: Fahrzeugdetail | null = null;
   function zeigeFahrt(detail: Fahrzeugdetail | null, jetzt = Date.now() / 1000) {
     gezeigteFahrt = detail;
+    if (linie) return; // Weg und Halte gehören gerade der Linie
     const fahrt: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] }, halte: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
     if (detail) {
       // Der Abschnitt, auf dem es gerade ist: der erste Halt, dessen Ankunft noch kommt
@@ -325,7 +506,7 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
   function neuFaerben() {
     farben = farbenDerSeite();
     zeichnerFarben = farbenFuerZeichner();
-    if (karte.isStyleLoaded()) faerbe(karte, farben);
+    if (geladen) { faerbe(karte, farben); ladeZeichen(karte, farben).catch((e) => console.error(e)); }
     zeichneFahrzeuge();
   }
   const waechter = new MutationObserver(neuFaerben);
@@ -340,6 +521,14 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     lade,
     waehle,
     zeigeFahrt,
+    zeigeLinie,
+    /** Hebt einen Halt hervor (Länge, Breite) oder keinen. */
+    zeigeHalt,
+    /** Der eigene Standort als Punkt. */
+    zeigeIch,
+    /** Welche Ebenen außer den Fahrzeugen zu sehen sind. */
+    ebenen(liste: Ebene[]) { gezeigteEbenen = liste; if (geladen) ladeEbenen(); },
+    ladeEbenen,
     /** Welche Klassen gezeigt werden (Wahl über der Karte). */
     klassen(liste: Fahrzeugklasse[]) { gezeigteKlassen = liste; uebernimm(); },
     weniger(ja: boolean) { wenigerBewegung = ja; starte(); },
@@ -355,6 +544,8 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     weg() {
       stoppe();
       clearInterval(pruefUhr);
+      clearInterval(ebenenUhr);
+      ebenenLauf++; linienLauf++;
       laufend?.abort();
       waechter.disconnect();
       dunkel.removeEventListener("change", neuFaerben);

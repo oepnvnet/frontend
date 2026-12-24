@@ -3,8 +3,8 @@
 import { stufeVerspaetung } from "@oepnvnet/style";
 import { pfad } from "../../lib/weg.svelte.ts";
 import { fernzug, zugGesagt, zugTitel } from "../../lib/zuege.ts";
-import type { Fahrtstufe } from "@oepnvnet/style";
-import type { Fahrzeugdetail, Fahrzeugkopf } from "../../lib/antworten.ts";
+import type { Fahrtstufe, Fahrzeugklasse } from "@oepnvnet/style";
+import type { Aufzug, Fahrzeugdetail, Fahrzeugkopf, Tafelzeile } from "../../lib/antworten.ts";
 
 /** Was die Sätze von einem Fahrzeug brauchen, ob aus der Kachel oder den Einzelheiten. */
 export type Fahrzeug = Partial<Fahrzeugkopf> | null | undefined;
@@ -47,6 +47,8 @@ export const hatZugnummer = (f: Fahrzeug) => (f?.klasse === "zug" || f?.klasse =
 /** Was über dem Fahrzeug steht: "ICE 578", "S1", "Bus 132". */
 export function name(f: Fahrzeug) {
   if (!f) return "";
+  // Neuere Server (sie nennen linie_seite) sagen, wenn ein Zug anders heißt als seine Linie
+  if (f.klasse === "zug" && (f.zug || (f.linie_seite && f.linie))) return f.zug || f.linie!;
   const linie = String(f.linie ?? "").trim();
   if (hatZugnummer(f) && f.klasse === "zug") {
     // Fernzüge nennt man mit ihrer Nummer ("ICE 578"), auch wenn der Fahrplan ihre Linie nennt; ist nur die Art bekannt, ebenso
@@ -113,6 +115,56 @@ export function verweis(f: Fahrzeug) {
     const zug = `${String(f.linie ?? "").trim() || artName(f.art)} ${f.nummer}`;
     return { href: pfad("zug", zug), text: `Wie pünktlich war ${zugGesagt(zug)} in den letzten vier Wochen?` };
   }
-  if (f.linie && f.betreiber) return { href: pfad("linie", `${f.linie} · ${f.betreiber}`), text: `Wie pünktlich ist ${name(f)} sonst?` };
+  // Neuere Server nennen die Seite der Linie; sonst heißt sie nach Linie und Betreiber
+  const seite = f.linie_seite || (f.linie && f.betreiber ? `${f.linie} · ${f.betreiber}` : "");
+  if (seite) return { href: pfad("linie", seite), text: `Wie pünktlich ist ${name(f)} sonst?` };
   return null;
+}
+
+/** Eine Abfahrt am gewählten Halt. fahrt und linieSeite fehlen bei älteren Servern: Dann führt die Zeile nirgendwohin. */
+export interface Abfahrt { schluessel: string; linie: string; ziel: string; plan: string; erwartet: string; stufe: Fahrtstufe; hinweis: string; aus: boolean; fahrt?: string; linieSeite?: string }
+
+const uhr = (iso: string) => uhrzeit(Date.parse(iso) / 1000);
+
+/** Die nächsten Abfahrten aus der Antwort von /karte/tafel, ohne die, die schon weg sind. jetzt: Unix-Sekunden. */
+export function abfahrten(zeilen: Tafelzeile[], jetzt: number): Abfahrt[] {
+  const weg = (z: Tafelzeile) => Date.parse(z.ist ?? z.soll) / 1000;
+  return zeilen.filter((z) => weg(z) >= jetzt - 60).sort((a, b) => weg(a) - weg(b)).map((z) => {
+    const aus = z.status === "ausgefallen" || z.status === "halt_entfaellt", m = z.verspaetung_min == null ? null : Math.round(z.verspaetung_min);
+    const gleis = z.gleis_ist ? `Gleis ${z.gleis_ist} statt ${z.gleis}` : z.gleis ? `Gleis ${z.gleis}` : "";
+    return {
+      schluessel: `${z.soll}|${z.linie}|${z.richtung}|${z.nummer ?? ""}`, linie: name({ linie: z.linie, nummer: z.nummer, klasse: z.verkehr as Fahrzeugklasse, zug: z.zug }),
+      ziel: z.ziel_name ?? z.richtung, plan: uhr(z.soll), erwartet: !aus && m && z.ist ? uhr(z.ist) : "", stufe: aus ? "schlecht" : stufeVerspaetung(m),
+      hinweis: z.status === "ausgefallen" ? "fällt aus" : z.status === "halt_entfaellt" ? "hält hier nicht" : gleis, aus, fahrt: z.fahrt, linieSeite: z.linie_seite,
+    };
+  });
+}
+
+/** Was an einem Halt nicht geht: „Aufzug zu Gleis 3/4 geht nicht (Bauarbeiten)“. */
+export const aufzugSatz = (a: Pick<Aufzug, "typ" | "beschreibung" | "grund">) => `${a.typ}${a.beschreibung ? ` ${a.beschreibung}` : ""} geht nicht${a.grund && a.grund !== "nicht verfügbar" ? ` (${a.grund})` : ""}`;
+
+/**
+ * Der Titel einer Warnung, wie man ihn liest: „Amtliche WARNUNG vor SCHWEREN STURMBÖEN“ → „Warnung vor schweren Sturmböen“.
+ * In Großbuchstaben steht das Hauptwort zuletzt, davor stehen Eigenschaften.
+ */
+export function warnTitel(titel: string) {
+  const woerter = titel.replace(/^Amtliche\s+/i, "").replace(/\bUNWETTERWARNUNG\b/, "Unwetterwarnung").replace(/\bWARNUNG\b/, "Warnung").split(/\s+/);
+  const gross = (w: string | undefined) => !!w && w.length > 2 && w === w.toUpperCase() && /[A-ZÄÖÜ]{3}/.test(w);
+  return woerter.map((w, i) => (!gross(w) ? w : gross(woerter[i + 1]) ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase())).join(" ");
+}
+
+/** Ein Zeitpunkt, wie man ihn sagt: „heute 14:30“, „morgen 06:00“, „26. Dezember 08:00“. */
+export function wann(iso: string | undefined, jetzt = Date.now()) {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return "";
+  const tag = (x: number) => new Date(x).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", day: "numeric", month: "long" });
+  const wort = tag(t) === tag(jetzt) ? "heute" : tag(t) === tag(jetzt + 86400e3) ? "morgen" : tag(t) === tag(jetzt - 86400e3) ? "gestern" : tag(t);
+  return `${wort} ${uhrzeit(t / 1000)}`;
+}
+
+const MEHRZAHL: Partial<Record<Fahrzeugklasse, [string, string]>> = { zug: ["Zug", "Züge"], sbahn: ["S-Bahn", "S-Bahnen"], stadtbahn: ["Bahn", "Bahnen"], faehre: ["Fähre", "Fähren"] };
+/** „12 Busse sind gerade unterwegs.“ */
+export function unterwegs(n: number, klasse: Fahrzeugklasse) {
+  const [eins, viele] = MEHRZAHL[klasse] ?? ["Bus", "Busse"];
+  return n === 0 ? "Gerade ist hier nichts unterwegs." : n === 1 ? `1 ${eins} ist gerade unterwegs.` : `${n} ${viele} sind gerade unterwegs.`;
 }

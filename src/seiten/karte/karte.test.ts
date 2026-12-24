@@ -226,8 +226,8 @@ describe("Lader", () => {
 describe("Adresse", () => {
   it("liest Mitte, Zoom, Wahl und Fahrzeug lesbar aus der Adresse", () => {
     expect(ansichtAus({ mitte: "53.5511,9.9937", zoom: "12.5", verkehr: "bus", fahrzeug: "20261217-2t9q0qptci2fc" }))
-      .toEqual({ mitte: [9.9937, 53.5511], zoom: 12.5, verkehr: "bus", fahrzeug: "20261217-2t9q0qptci2fc" });
-    expect(ansichtAus({ mitte: "kaputt", zoom: "99", verkehr: "rakete", fahrzeug: "<x>" })).toEqual({ mitte: null, zoom: null, verkehr: "alle", fahrzeug: null });
+      .toMatchObject({ mitte: [9.9937, 53.5511], zoom: 12.5, verkehr: "bus", fahrzeug: "20261217-2t9q0qptci2fc", halt: null, linie: null });
+    expect(ansichtAus({ mitte: "kaputt", zoom: "99", verkehr: "rakete", fahrzeug: "<x>" })).toMatchObject({ mitte: null, zoom: null, verkehr: "alle", fahrzeug: null });
   });
 
   it("schreibt eine Adresse ohne JSON, ohne Vorgaben und in fester Reihenfolge", () => {

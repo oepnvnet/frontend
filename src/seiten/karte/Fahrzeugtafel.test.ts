@@ -33,7 +33,7 @@ it("lässt die Linie unter dem letzten Halt auslaufen, wenn hinter Alle Halte no
   const c = zeige(14);
   expect(c.querySelectorAll<HTMLElement>(".halte li")).toHaveLength(8);
   expect(c.querySelector<HTMLElement>(".halte")!.classList.contains("weiter")).toBe(true);
-  await fireEvent.click(c.querySelector<HTMLElement>(".mehr")!);
+  await fireEvent.click(c.querySelector<HTMLElement>(".verweis")!);
   flushSync();
   expect(c.querySelectorAll<HTMLElement>(".halte li")).toHaveLength(14);
   expect(c.querySelector<HTMLElement>(".halte")!.classList.contains("weiter")).toBe(false);
