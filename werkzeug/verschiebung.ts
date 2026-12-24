@@ -41,6 +41,7 @@ const SCHRITTE: Schritt[] = [
   { name: "zur Lage", klick: { rolle: "link", name: "Lage" } },
   { name: "Lage: angezeigt", klick: { rolle: "radio", name: "Angezeigt" } },
   { name: "zum Überblick", klick: { rolle: "link", name: "Überblick", kopf: true } },
+  { name: "Zusammenhänge laden", adresse: "/zusammenhaenge" },
   { name: "Ort laden", adresse: `/ort/K%C3%B6ln?tag=${gestern}` },
   { name: "Ort: Ankunft", klick: { rolle: "radio", name: "Ankunft" } },
   { name: "Ort: Bus und Tram", klick: { rolle: "radio", name: "Bus und Tram" } },

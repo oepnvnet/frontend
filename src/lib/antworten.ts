@@ -345,6 +345,20 @@ export interface Reise {
   ohne_echtzeit_prozent: number; hinweise: string[] | null;
 }
 
+// ---------- Zusammenhänge ----------
+
+export type Vergleichsfrage = "regen" | "sturm" | "frost" | "schnee" | "spiel" | "ferien" | "feiertag";
+/** Anteil zu später Halte mit und ohne Ereignis in Prozent; der Unterschied liegt mit 95 % Sicherheit zwischen von und bis. */
+export interface Vergleich { mit: number; ohne: number; unterschied: number; von: number; bis: number; tage: number; vergleichstage: number }
+/** wert: Stufe des Regens (1 bis 5), Stunde zum Anpfiff (-4 bis 5), Entfernung zum Stadion (ab km) oder Uhrzeit (drei Stunden ab). */
+export interface Vergleichsteil extends Vergleich { name?: string; wert: number }
+export interface Aussage extends Vergleich {
+  frage: Vergleichsfrage; art: "bus" | "stadtbahn" | "sbahn" | "zug"; grundlage: string; haelften: Vergleich[];
+  teile?: Partial<Record<"staerke" | "stunde" | "entfernung" | "tageszeit", Vergleichsteil[]>>; quellen: { name: string; lizenz: string; bedingungen?: string }[];
+}
+/** GET /muster/zusammenhaenge: nur Aussagen, die der Server geprüft hat. Solange keine gerechnet ist, 404. */
+export interface Zusammenhaenge { stand: string; von: string; bis: string; toleranz_min: number; aussagen: Aussage[] }
+
 // ---------- Adressen ----------
 
 /** Zu jeder Adresse des Servers, die die Seite fragt, ihre Antwort. */
@@ -373,6 +387,7 @@ export interface Antworten {
   "/muster/linienverlauf": Linienverlauf;
   "/muster/zahlen": Zahlen;
   "/muster/zusammenhang": Zusammenhang;
+  "/muster/zusammenhaenge": Zusammenhaenge;
   "/karte/konfig": Kartenkonfig;
   "/karte/lage": Lage;
   "/karte/tafel": Tafel;

@@ -4,6 +4,7 @@
 //   /ort/Kassel       ein Ort                ?tag= &stunde= &tafel= (an: Ankunft) &halt= &verkehr= (strasse, alle)
 //   /verbindung       Reise                  ?von= &nach= &tage= &ab= &bis= &fahrt= (eine Abfahrt nachfahren: 2026-12-16T08:05)
 //   /zahlen           Zahlen                 ?tag=
+//   /zusammenhaenge   Regen, Heimspiele, Ferien und Pünktlichkeit   ?spiel= &regen= (Verkehrsmittel je Thema)
 //   /karte            Karte mit allem, was gerade fährt  ?mitte= (Breite,Länge) &zoom= &verkehr= &fahrzeug= &halt= &linie= &bei= &ebenen=
 //   /zug/S19 32005    ein Zug: Linie und Nummer der Fahrt, wie der Server sie nennt (Dimension zugnummer)
 //   /linie/RE5 · National Express   eine Linie, wie der Server sie nennt (Dimension linie)
@@ -19,7 +20,7 @@
 
 import { tag as tagVon } from "./zeit.ts";
 
-export type Seite = "ueberblick" | "ort" | "zug" | "linie" | "aufzuege" | "verbindung" | "zahlen" | "karte" | "lage" | "erkunden" | "abfrage";
+export type Seite = "ueberblick" | "ort" | "zug" | "linie" | "aufzuege" | "verbindung" | "zahlen" | "zusammenhaenge" | "karte" | "lage" | "erkunden" | "abfrage";
 
 /** Was hinter dem Fragezeichen steht; ein wiederholter Parameter ist eine Liste. */
 export type Frage = Partial<Record<string, string | string[]>>;
@@ -31,7 +32,7 @@ export type Angaben = Record<string, string | number | readonly string[] | null 
 export interface Weg { seite: Seite | "fehlt"; teile: string[]; frage: Frage }
 
 const SEITEN: Record<string, Seite> = {
-  "": "ueberblick", ort: "ort", zug: "zug", linie: "linie", aufzuege: "aufzuege", verbindung: "verbindung", zahlen: "zahlen", karte: "karte", lage: "lage", erkunden: "erkunden", abfrage: "abfrage",
+  "": "ueberblick", ort: "ort", zug: "zug", linie: "linie", aufzuege: "aufzuege", verbindung: "verbindung", zahlen: "zahlen", zusammenhaenge: "zusammenhaenge", karte: "karte", lage: "lage", erkunden: "erkunden", abfrage: "abfrage",
 };
 
 /** Werte, die eine Seite annimmt, wenn sie fehlen. Sie stehen nie in der Adresse. */

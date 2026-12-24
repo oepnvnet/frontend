@@ -12,7 +12,7 @@ const BREITEN = [360, 1440];
 // So viel Leere ist erlaubt: am Ende vor dem Fuß und zwischen zwei Teilen
 const ENDE = 120, STREIFEN = 120;
 const gestern = new Date(Date.now() - 864e5).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
-const SEITEN = ["/", "/ort/K%C3%B6ln", "/ort/K%C3%B6ln%20Hbf", "/verbindung", "/zahlen", `/zahlen?tag=${gestern}`, "/erkunden", "/abfrage", "/lage", "/aufzuege",
+const SEITEN = ["/", "/ort/K%C3%B6ln", "/ort/K%C3%B6ln%20Hbf", "/verbindung", "/zahlen", `/zahlen?tag=${gestern}`, "/erkunden", "/abfrage", "/lage", "/aufzuege", "/zusammenhaenge",
   "/linie/RE5%20%C2%B7%20National%20Express", "/zug/ICE%20578"];
 
 function messe({ ende, streifen }: { ende: number; streifen: number }) {

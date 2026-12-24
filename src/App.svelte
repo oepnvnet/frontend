@@ -9,6 +9,7 @@
   import Ort from "./seiten/Ort.svelte";
   import Verbindung from "./seiten/Verbindung.svelte";
   import Zahlen from "./seiten/Zahlen.svelte";
+  import Zusammenhaenge from "./seiten/Zusammenhaenge.svelte";
   import Erkunden from "./seiten/Erkunden.svelte";
   import Abfrage from "./seiten/Abfrage.svelte";
   import Lage from "./seiten/Lage.svelte";
@@ -18,7 +19,7 @@
   import Karte from "./seiten/KarteLaden.svelte";
   import type { Component } from "svelte";
 
-  const SEITEN: Partial<Record<Weg["seite"], Component>> = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege, karte: Karte };
+  const SEITEN: Partial<Record<Weg["seite"], Component>> = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, zusammenhaenge: Zusammenhaenge, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege, karte: Karte };
   const Seite = $derived(SEITEN[weg.seite]);
 
   // Gleich nach dem Wechsel der Seite hat noch kein Teil zu laden begonnen; auch dann bleibt der Fuß unter dem Bildschirm

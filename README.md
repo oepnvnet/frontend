@@ -24,7 +24,7 @@ Den Hintergrund der Karte (Land, Wasser, Straßen, Gleise, Namen) liest MapLibre
 
 | Ordner | Inhalt |
 |---|---|
-| `src/seiten` | je Seite ein Baustein: Überblick, Ort, Karte, Reise, Zahlen, Erkunden, Abfrage, Lage |
+| `src/seiten` | je Seite ein Baustein: Überblick, Ort, Karte, Reise, Zahlen, Zusammenhänge, Erkunden, Abfrage, Lage |
 | `src/lib` | was die Seiten teilen: Daten holen, Adresse, Auswahl, Tage und Zahlen, Kopfleiste |
 | `src/lib/antworten.ts` | die Typen der Server-Antworten, je Adresse einer; ändert der Server eine Antwort, ändert sich diese Datei mit |
 | `public` | Dateien, die unverändert ausgeliefert werden |
@@ -40,6 +40,7 @@ Die Seite ist der Pfad, die Wahl steht als lesbare Parameter dahinter. Vorgaben 
 | `/verbindung?von=Kassel+Hbf&nach=Göttingen&tage=&ab=&bis=` | Reise: wann fahre ich am besten los |
 | `/karte?mitte=53.5511,9.9937&zoom=12.5&verkehr=bus&fahrzeug=…` | jeder Bus und jede Bahn, die gerade fährt |
 | `/zahlen?tag=` | Zahlen zur Aufzeichnung |
+| `/zusammenhaenge?spiel=&regen=` | was Regen, Heimspiele und Ferien mit Verspätungen zu tun haben |
 | `/erkunden?von=&bis=&kennzahl=&toleranz=&gattung=ICE&nicht_bundesland=Bayern` | eine Kennzahl für einen frei gewählten Ausschnitt |
 | `/abfrage?…&je=linie,stunde` | wie Erkunden, aufgeteilt nach bis zu drei Dimensionen |
 | `/lage?tag=&zeit=08:30&wissen=stand` | das Netz zu einem Zeitpunkt |
