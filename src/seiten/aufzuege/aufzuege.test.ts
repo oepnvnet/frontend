@@ -21,7 +21,7 @@ describe("Aufzüge und Rolltreppen", () => {
       aus: [
         { typ: "Aufzug", bahnhof: "Göttingen", beschreibung: "zu Gleis 4/5", stunden: 3.2 },
         { typ: "Aufzug", bahnhof: "Göttingen", beschreibung: "zu Gleis 1", stunden: 2 },
-        { typ: "Rolltreppe", bahnhof: "Berlin Alexanderplatz", beschreibung: "zu Gleis 1/2", stunden: 1735, seit_beginn: true },
+        { typ: "Rolltreppe", bahnhof: "Berlin Alexanderplatz", beschreibung: "zu Gleis 1/2", stunden: 1735, seit: 1791245343, seit_beginn: true, aus: true },
       ],
       aus_gesamt: 196,
       bahnhoefe: [{ bahnhof: "Berlin Hauptbahnhof", ausfaelle: 1324 }],
@@ -29,7 +29,7 @@ describe("Aufzüge und Rolltreppen", () => {
     const u = uebersicht(teilweise(d));
     expect(u!.kopf).toBe("Gerade stehen 124 von 2.807 Aufzügen und 72 von 994 Rolltreppen still.");
     expect(u!.satz).toBe("Die Hälfte der Ausfälle war nach 1,6 Stunden vorbei, jeder vierte dauerte länger als 4,1 Stunden.");
-    expect(u!.dauer.map((x) => [x.name, x.text])).toEqual([["unter einer Stunde", "28"], ["1 bis 3 Tage", "1"], ["länger", "60"]]);
+    expect(u!.dauer.map((x) => [x.name, x.text])).toEqual([["unter einer Stunde", "28"], ["1 bis 3 Tage", "1"], ["über 3 Tage", "60"], ["seit dem 6. Oktober oder länger", "1"]]);
     expect(u!.jetzt.map((x) => [x.name, x.wert])).toEqual([["Göttingen", 2], ["Berlin Alexanderplatz", 1]]);
     expect(u!.jetzt[0].href).toBe("/ort/G%C3%B6ttingen");
     expect(u!.bahnhoefe[0]).toMatchObject({ text: "1.324 Ausfälle", href: "/ort/Berlin%20Hauptbahnhof" });

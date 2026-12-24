@@ -20,7 +20,9 @@ export function dauer(stunden: number) {
 
 const undListe = (teile: string[]) => (teile.length < 2 ? teile.join("") : `${teile.slice(0, -1).join(", ")} und ${teile.at(-1)}`);
 
-const STUFEN: Partial<Record<number, string>> = { 1: "unter einer Stunde", 6: "1 bis 6 Stunden", 24: "6 bis 24 Stunden", 72: "1 bis 3 Tage" };
+const STUFEN: Partial<Record<number, string>> = { 1: "unter einer Stunde", 6: "1 bis 6 Stunden", 24: "6 bis 24 Stunden", 72: "1 bis 3 Tage", 0: "über 3 Tage" };
+
+const ORTSTAG = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", timeZone: "Europe/Berlin" });
 
 /**
  * Was die Seite sagt: { kopf, satz, dauer (wie lange das Stehende schon steht, in Stufen), jetzt (Bahnhöfe, an denen gerade
@@ -43,6 +45,10 @@ export function uebersicht(d: Anlagenuebersicht | null | undefined) {
   const anlagen = (n: number) => zahl(n);
   const dauerStufen = (d.seit_stufen ?? []).filter((x) => x.anzahl > 0)
     .map((x) => ({ name: STUFEN[x.bis_h] ?? "länger", wert: x.anzahl, text: anlagen(x.anzahl) }));
+  // Was beim Beginn der Aufzeichnung schon stand, steht am längsten; seit wann genau, weiß niemand
+  const beginn = (d.aus ?? []).filter((a) => a.seit_beginn && a.aus !== false);
+  const schon = Math.min(...beginn.map((a) => a.seit ?? Infinity));
+  if (beginn.length) dauerStufen.push({ name: Number.isFinite(schon) ? `seit dem ${ORTSTAG.format(schon * 1000)} oder länger` : "länger als wir zählen", wert: beginn.length, text: anlagen(beginn.length) });
   const je = new Map<string, number>();
   for (const a of d.aus ?? []) je.set(a.bahnhof, (je.get(a.bahnhof) ?? 0) + 1);
   const jetzt = [...je].map(([b, n]) => ({ name: b, wert: n, text: anlagen(n), href: pfad("ort", b) }));
