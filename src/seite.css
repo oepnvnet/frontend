@@ -5,8 +5,12 @@ html { scrollbar-gutter: stable; }
 /* Kurze Seiten enden nicht in leerem Raum: der Fuß schließt direkt an den Inhalt an und füllt den Rest des Bildschirms */
 #seite > footer { flex: 1 0 auto; }
 .seitenrahmen { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 var(--a-5) var(--a-7); }
-/* Solange ein Teil auf seine ersten Daten wartet, bleibt der Fuß unter dem Bildschirm (lib/ladend.svelte.ts) */
+/* Solange ein Teil auf seine ersten Daten wartet, ist noch offen, wo die Seite endet: der Fuß kommt erst, wenn es feststeht,
+   gleich an seinen Platz. Bis dahin ist die Seite einen Bildschirm hoch (lib/ladend.svelte.ts) */
 .seitenrahmen.laedt { min-height: 100dvh; }
+/* Er wird einen Augenblick später sichtbar, als er an seinen Platz rückt: man sieht ihn nie rutschen */
+.seitenrahmen ~ footer { transition: visibility 0s .05s; }
+.seitenrahmen.laedt ~ footer { visibility: hidden; transition: none; }
 /* Abstand unter dem Kopf: der Kopf aus @oepnvnet/style hat keinen eigenen Rand */
 .seitenrahmen > main { padding-top: var(--a-6); }
 /* Die Karte reicht von Rand zu Rand und bis an den unteren Rand; Kopf und Leiste darüber bleiben im Raster der Seite */

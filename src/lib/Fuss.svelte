@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Bahnhofsuhr, Linie, Symbol, Verweis, Zaehler } from "@oepnvnet/style";
+  import Platz from "./Platz.svelte";
   import { aufzeichnung, codeAdresse, fremdBetrieben } from "./aufzeichnung.ts";
   import { hole } from "./daten.ts";
   import { weg } from "./weg.svelte.ts";
@@ -74,14 +75,16 @@
     <div class="spalten">
       <section>
         <h2>Was wir sammeln</h2>
-        {#if stand && messung}
-          <p>
-            <b class="zaehler"><Zaehler wert={messung.wert} rate={messung.rate} zeit={messung.zeit} takt={TAKT} /></b>
-            Angaben{stand.seit ? ` seit dem ${stand.seit}` : ""}: Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder.
-          </p>
-        {:else if fehlt}
-          <p>Wie viel gesammelt ist, lässt sich gerade nicht laden.</p>
-        {/if}
+        <p>
+          <Platz laengster="4.232.714.226 Angaben seit dem 17. Dezember 2026: Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder.">
+            {#if stand && messung}
+              <b class="zaehler"><Zaehler wert={messung.wert} rate={messung.rate} zeit={messung.zeit} takt={TAKT} /></b>
+              Angaben{stand.seit ? ` seit dem ${stand.seit}` : ""}: Fahrpläne, Verspätungen, Ausfälle, Aufzüge und Leihräder.
+            {:else if fehlt}
+              Wie viel gesammelt ist, lässt sich gerade nicht laden.
+            {/if}
+          </Platz>
+        </p>
       </section>
       <section>
         <h2>Woher die Daten kommen</h2>

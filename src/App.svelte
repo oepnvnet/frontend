@@ -22,7 +22,7 @@
   const SEITEN: Partial<Record<Weg["seite"], Component>> = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, zusammenhaenge: Zusammenhaenge, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege, karte: Karte };
   const Seite = $derived(SEITEN[weg.seite]);
 
-  // Gleich nach dem Wechsel der Seite hat noch kein Teil zu laden begonnen; auch dann bleibt der Fuß unter dem Bildschirm
+  // Gleich nach dem Wechsel der Seite hat noch kein Teil zu laden begonnen; auch dann fehlt der Fuß noch
   let frisch = $state(true);
   $effect(() => {
     weg.seite; weg.teile.join("/");
