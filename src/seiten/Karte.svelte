@@ -473,7 +473,8 @@
       <Rundknopf symbol="standort" titel="Zu meinem Standort" onclick={zuMir} />
     </div>
 
-    <p class="quelle">© <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a>, Orte © GeoBasis-DE / BKG{#each quellen as q}{", "}{q}{/each}</p>
+    <!-- Neu gezeichnet statt verschoben: auf dem Telefon steht sie unten, mit einer Tafel oben -->
+    {#key !!gewaehlt}<p class="quelle">© <a href="https://www.openstreetmap.org/copyright" rel="noopener" target="_blank">OpenStreetMap</a>, Orte © GeoBasis-DE / BKG{#each quellen as q}{", "}{q}{/each}</p>{/key}
 
     {#if gewaehlt?.art === "fahrzeug"}
       <Fahrzeugtafel class="tafel" fahrzeug={gewaehlt.daten} {detail} fehler={detailFehler} {jetzt} onlinie={kannLinien ? linieVomFahrzeug : undefined} onschliessen={schliesse} />
