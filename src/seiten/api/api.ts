@@ -1,7 +1,7 @@
 // Die Seite /api aus der Beschreibung, die der Server selbst liefert (/api/v1/openapi.json): Fragen, Angaben, Beispiele mit
 // echten Antworten und Grenzen. So kann die Seite nie etwas anderes sagen als die API.
 
-import type { ApiQuelle, OpenAPI } from "../../lib/antworten.ts";
+import type { ApiDaten, ApiQuelle, OpenAPI } from "../../lib/antworten.ts";
 
 /** Eine Angabe einer Frage: name, was sie bedeutet, was gilt, wenn sie fehlt. */
 export interface Angabe { name: string; text: string; pflicht: boolean; werte: string[]; vorgabe: string }
@@ -47,6 +47,9 @@ export function fragen(d: OpenAPI, herkunft: string): Frage[] {
 
 /** Die Adresse zum Lesen und Kopieren: Umlaute und Doppelpunkte im Klartext, Leerzeichen als +, damit sie am Stück bleibt. */
 export const lesbareAdresse = (a: string) => { try { return decodeURI(a).replaceAll(" ", "+").replaceAll("%3A", ":"); } catch { return a; } };
+
+/** Nennung und Quellen aus der Beschreibung, wenn /api/v1/daten gerade nicht antwortet. */
+export const datenBeispiel = (d: OpenAPI) => d.paths["/api/v1/daten"]?.get.responses["200"].content["application/json"].example as ApiDaten | undefined;
 
 /** Quellen mit gleicher Lizenz und gleichem Namen stehen in einer Zeile: „DELFI: Fahrplan (CC BY), Echtzeit (CC BY-SA)“. */
 export function quellen(liste: ApiQuelle[]) {

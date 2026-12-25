@@ -2,17 +2,18 @@
   import { Knopf, Kurzmeldung, Symbol, Verweis } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
   import { holeEinmal } from "../lib/daten.ts";
-  import { fragen, lesbareAdresse, quellen, type Frage } from "./api/api.ts";
+  import { datenBeispiel, fragen, lesbareAdresse, quellen, type Frage } from "./api/api.ts";
 
   /**
    * Die Daten für eigene Programme: ein Aufruf, der sofort geht, dann je Frage ein Beispiel mit echter Antwort, dazu das
    * Programm für die Kommandozeile, der MCP-Server für KI-Programme, die Grenzen und wie man die Quellen nennt. Fragen,
-   * Beispiele und Grenzen kommen aus der Beschreibung des Servers, die Quellen aus /api/v1/daten.
+   * Beispiele und Grenzen kommen aus der Beschreibung des Servers, die Quellen aus /api/v1/daten; ist das gerade nicht zu
+   * bekommen, aus seinem Beispiel, denn die Lizenz steht hier immer.
    */
   const herkunft = location.origin;
   const frage = async () => {
     const [d, daten] = await Promise.all([holeEinmal("/api/v1/openapi.json"), holeEinmal("/api/v1/daten").catch(() => null)]);
-    return { liste: fragen(d, herkunft), grenzen: d.info["x-grenzen"], daten };
+    return { liste: fragen(d, herkunft), grenzen: d.info["x-grenzen"], daten: daten ?? datenBeispiel(d) };
   };
   const ERSTER = `curl "${herkunft}/api/v1/abfahrten?halt=Hamburg"`;
   const MCP = `${herkunft}/mcp`;

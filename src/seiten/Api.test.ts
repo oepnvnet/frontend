@@ -7,15 +7,16 @@ import { BESCHREIBUNG, DATEN } from "./api/beispiel.ts";
 import { vergiss } from "../lib/daten.ts";
 
 const kopiert: string[] = [];
-let datenStatus = 200;
+let datenStatus = 200, beschreibung = BESCHREIBUNG;
 
 beforeEach(() => {
   vergiss();
   kopiert.length = 0;
   datenStatus = 200;
+  beschreibung = BESCHREIBUNG;
   vi.stubGlobal("fetch", async (adresse: string) => {
     const status = adresse.endsWith("/daten") ? datenStatus : 200;
-    return { ok: status < 400, status, text: async () => JSON.stringify(adresse.endsWith("/daten") ? (status < 400 ? DATEN : { fehler: "Zu viele Fragen." }) : BESCHREIBUNG) };
+    return { ok: status < 400, status, text: async () => JSON.stringify(adresse.endsWith("/daten") ? (status < 400 ? DATEN : { fehler: "Zu viele Fragen." }) : beschreibung) };
   });
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => { kopiert.push(t); } } });
 });
@@ -59,11 +60,13 @@ it("nennt je Quelle, was woher kommt und unter welcher Lizenz", async () => {
   expect([...container.querySelectorAll(".quellen dd")].map((d) => d.textContent)).toEqual(["Fahrplan (CC BY); Echtzeit (CC BY-SA)", "Gleise (Lizenz vom Anbieter nicht angegeben)"]);
 });
 
-it("erklärt die API auch, wenn die Quellen gerade nicht zu bekommen sind", async () => {
+it("nennt Lizenz und Quellen auch, wenn sie gerade nicht zu bekommen sind, aus dem Beispiel der Beschreibung", async () => {
   datenStatus = 429;
+  const { get } = BESCHREIBUNG.paths["/api/v1/suche"];
+  beschreibung = { ...BESCHREIBUNG, paths: { ...BESCHREIBUNG.paths, "/api/v1/daten": { get: { ...get, operationId: "daten", summary: "Woher?", responses: { "200": { content: { "application/json": { example: { ...DATEN } } } } } } } } };
   render(Api);
-  await screen.findByText("Was fährt an einem Halt?");
-  expect(screen.queryByRole("heading", { name: "So nennst du die Quellen" })).toBeNull();
+  await screen.findByRole("heading", { name: "So nennst du die Quellen" });
+  expect(screen.getByText("Daten: oepnv.net, aus Daten von DELFI")).toBeTruthy();
 });
 
 it("schreibt JSON so, dass es wieder dasselbe JSON ist, kleine Teile in einer Zeile", () => {
