@@ -6,10 +6,16 @@
 //
 //   npm run dev                                   (oder npm run build && npx vite preview)
 //   node werkzeug/verschiebung.ts http://localhost:5173
+//   node werkzeug/verschiebung.ts http://localhost:5173 --langsam=1 --breite=360
+//
+// --langsam=<Lauf>: jede Antwort des Servers kommt 0,4 bis 3,4 Sekunden später, je Adresse und Lauf verschieden, aber in
+// jedem Lauf mit derselben Nummer gleich. So kommen die Teile einer Seite in wechselnder Reihenfolge an. --breite: Fenster.
+// --nur=<Text>: nur die Gänge mit einem Schritt, dessen Name den Text enthält.
 //
 // Ein Schritt mit mehr als GRENZE Verschiebung lässt die Prüfung scheitern; die Ausgabe nennt die Elemente.
 
-import { chromium, type Page } from "playwright";
+import { createHash } from "node:crypto";
+import { chromium, type Page, type Request } from "playwright";
 import { inBahnen } from "./bahnen.ts";
 
 /** Eine Verschiebung, wie der Browser sie meldet (Layout Instability API). */
@@ -18,17 +24,20 @@ type Verschiebung = PerformanceEntry & { value: number; sources?: Quelle[] };
 type Messfenster = Window & { __verschiebungen?: { wert: number; wer: string[] }[]; __absaetze?: Map<Element, number> };
 
 const GRENZE = 0.02;
-const BASIS = (process.argv[2] ?? "http://localhost:5173").replace(/\/$/, "");
+const option = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
+const LANGSAM = option("langsam"), BREITE = Number(option("breite") ?? 1280);
+const BASIS = (process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "http://localhost:5173").replace(/\/$/, "");
 
 // Gestern: ein abgeschlossener Tag, dessen Daten der Server schnell liefert
 const gestern = new Date(Date.now() - 86400000).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
 
 /** Die Schritte: eine Adresse aufrufen oder etwas anklicken. Klicks gehen auf sichtbare Namen, wie ein Mensch sie sieht. */
-interface Schritt { name: string; adresse?: string; klick?: { rolle: "radio" | "button" | "link"; name: string; kopf?: boolean; ueberall?: boolean } }
+interface Schritt { name: string; adresse?: string; klick?: { rolle: "radio" | "button" | "link"; name: string; kopf?: boolean; ueberall?: boolean }; taste?: string }
 const SCHRITTE: Schritt[] = [
   { name: "Überblick laden", adresse: "/" },
   { name: "Gestern wählen", klick: { rolle: "radio", name: "Gestern" } },
   { name: "Kalender öffnen", klick: { rolle: "button", name: "Kalender öffnen" } },
+  { name: "Kalender schließen", taste: "Escape" },
   { name: "Heute wählen", klick: { rolle: "radio", name: "Heute" } },
   { name: "zur Reise", klick: { rolle: "link", name: "Reise", kopf: true } },
   { name: "zu den Zahlen", klick: { rolle: "link", name: "Zahlen", kopf: true } },
@@ -46,6 +55,9 @@ const SCHRITTE: Schritt[] = [
   { name: "Ort: Ankunft", klick: { rolle: "radio", name: "Ankunft" } },
   { name: "Ort: Bus und Tram", klick: { rolle: "radio", name: "Bus und Tram" } },
   { name: "Ort: Heute", klick: { rolle: "radio", name: "Heute" } },
+  { name: "Zug laden", adresse: "/zug/ICE%2042%20618" },
+  { name: "Linie laden", adresse: "/linie/RE5%20%C2%B7%20National%20Express" },
+  { name: "Aufzüge laden", adresse: "/aufzuege" },
   { name: "Karte laden", adresse: "/karte" },
   { name: "Karte: mehr zeigen", klick: { rolle: "button", name: "Mehr zeigen", ueberall: true } },
   { name: "Karte: Tafel schließen", klick: { rolle: "button", name: "Schließen", ueberall: true } },
@@ -54,6 +66,9 @@ const SCHRITTE: Schritt[] = [
 // Jede Adresse, die geladen wird, beginnt einen Gang; die Gänge laufen nebeneinander, die Schritte darin nacheinander
 const gaenge: Schritt[][] = [];
 for (const s of SCHRITTE) if (s.adresse) gaenge.push([s]); else gaenge.at(-1)!.push(s);
+
+const nur = option("nur");
+if (nur) gaenge.splice(0, Infinity, ...gaenge.filter((g) => g.some((s) => s.name.includes(nur))));
 
 const browser = await chromium.launch();
 const beobachte = (seite: Page) => seite.addInitScript(() => {
@@ -77,22 +92,50 @@ const beobachte = (seite: Page) => seite.addInitScript(() => {
       const wer = (e.sources ?? []).map((q) => {
         const n = q.node as Element | null;
         if (!n || !n.tagName) return "?";
-        return n.tagName.toLowerCase() + (n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).filter((k: string) => !k.startsWith("s-")).join(".") : "");
+        const [vorher, nachher] = [q.previousRect, q.currentRect].map((r) => (r.width * r.height ? `${Math.round(r.top)}+${Math.round(r.height)}` : "weg"));
+        return `${vorher} → ${nachher}  ` + n.tagName.toLowerCase() + (n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).filter((k: string) => !k.startsWith("s-")).join(".") : "");
       });
       (window as Messfenster).__verschiebungen!.push({ wert: e.value, wer });
     }
   }).observe({ type: "layout-shift", buffered: true });
 });
 
+/** Hält jede Antwort des Servers auf; Bild, Schrift und Programm der Seite kommen sofort. */
+async function verzoegere(seite: Page) {
+  await seite.route((u) => /^\/(start|erkunden|muster|karte|orte|reise|editor|zug|linie)\b/.test(u.pathname), async (r) => {
+    const q = r.request();
+    if (q.resourceType() !== "fetch" && q.resourceType() !== "xhr") return r.fallback();
+    const zufall = createHash("sha1").update(LANGSAM + new URL(q.url()).pathname + new URL(q.url()).search + (q.postData() ?? "")).digest().readUInt16BE(0) / 65535;
+    await new Promise((ok) => setTimeout(ok, 400 + zufall * 3000));
+    await r.fallback().catch(() => {}); // die Seite kann schon weiter sein
+  });
+}
+
+/** Zählt, welche Antworten eine Seite noch erwartet: „networkidle“ gilt nach dem ersten Laden für immer als erreicht. */
+const offen = new WeakMap<Page, Set<Request>>();
+function zaehleAnfragen(seite: Page) {
+  const menge = new Set<Request>();
+  offen.set(seite, menge);
+  seite.on("request", (r) => menge.add(r));
+  seite.on("requestfinished", (r) => menge.delete(r));
+  seite.on("requestfailed", (r) => menge.delete(r));
+}
+
+/** Wartet, bis eine Sekunde lang nichts mehr unterwegs ist, höchstens eine Minute. */
 async function ruhe(seite: Page) {
-  await seite.waitForLoadState("networkidle", { timeout: 60000 }).catch(() => {});
-  await seite.waitForTimeout(1200);
+  const bis = Date.now() + 60_000;
+  for (let still = 0; still < 1200 && Date.now() < bis; still += 100) {
+    await seite.waitForTimeout(100);
+    if (offen.get(seite)!.size) still = 0;
+  }
 }
 
 /** Ein Gang in einem eigenen Fenster: die Zeilen der Ausgabe und wie viele Schritte scheiterten. */
 async function gehe(gang: Schritt[]) {
-  const seite = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" });
+  const seite = await browser.newPage({ viewport: { width: BREITE, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" });
   await beobachte(seite);
+  zaehleAnfragen(seite);
+  if (LANGSAM) await verzoegere(seite);
   const zeilen: string[] = [];
   let schlechte = 0;
   for (const s of gang) {
@@ -103,9 +146,15 @@ async function gehe(gang: Schritt[]) {
     try {
       if (s.adresse) {
         await seite.goto(BASIS + s.adresse, { waitUntil: "domcontentloaded" });
+      } else if (s.taste) {
+        await seite.keyboard.press(s.taste);
       } else {
-        const bereich = s.klick!.kopf ? seite.locator("header") : s.klick!.ueberall ? seite.locator("body") : seite.locator("main");
-        await bereich.getByRole(s.klick!.rolle, { name: s.klick!.name, exact: true }).first().click({ timeout: 15000 });
+        // Auf dem Telefon stehen die Seiten im Menü
+        const menue = seite.getByRole("button", { name: "Menü", exact: true });
+        const imMenue = s.klick!.kopf && await menue.isVisible();
+        if (imMenue) await menue.click();
+        const bereich = imMenue ? seite.locator("body") : s.klick!.kopf ? seite.locator("header") : s.klick!.ueberall ? seite.locator("body") : seite.locator("main");
+        await bereich.getByRole(s.klick!.rolle, { name: s.klick!.name, exact: true }).filter({ visible: true }).first().click({ timeout: 15000 });
       }
     } catch (e) {
       zeilen.push(`?  ${s.name}: ließ sich nicht ausführen (${(e as Error).message.split("\n")[0]})`);
