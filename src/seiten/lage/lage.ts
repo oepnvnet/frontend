@@ -92,6 +92,12 @@ export function fensterText(minute: number, fensterMin: number) {
   return `Zwischen ${kurz(minute - halb)} und ${kurz(minute + halb)} Uhr`;
 }
 
+/** Die längsten Sätze, die lageSatz() üblicherweise liefert: für ihren Platz auf der Seite. */
+export const LAENGSTE = {
+  kopf: "Um 17:00 Uhr kamen Trams und U-Bahnen im Schnitt 12,5 Minuten später als geplant.",
+  satz: "Zwischen 16:45 und 17:15 Uhr hielten sie zusammen 123.456-mal, dazu fielen 1.234 Halte aus.",
+};
+
 /**
  * Was zum Zeitpunkt los war: { kopf, satz } in Stücken [Text, fett]. kopf: die Verspätung im Schnitt um diese Uhrzeit,
  * satz: wie oft sie hielten und wie viele Halte ausfielen, im Fenster drumherum. Gezählt sind Halte, nicht Züge: ein Zug

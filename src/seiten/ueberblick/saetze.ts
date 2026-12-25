@@ -11,6 +11,9 @@ export function tagLang(t: string, { jetzt = new Date(), mitJahr = false } = {})
   return new Date(t + "T12:00:00Z").toLocaleDateString("de-DE", { day: "numeric", month: "long", year: jahr ? "numeric" : undefined, timeZone: "UTC" });
 }
 
+/** Der längste Satz von satzTag: für seinen Platz auf der Seite. */
+export const LAENGSTER_SATZ = "In den letzten 24 Stunden waren Bus und Bahn in Deutschland bei fast allen Halten pünktlich.";
+
 /**
  * Die Aussage über den Tag in drei Teilen, damit die Zahl ihre Farbe bekommt:
  * „Gestern waren Bus und Bahn in Deutschland bei | 9 von 10 | Halten pünktlich.“ `von` ist die Zahl für die zehn Punkte.

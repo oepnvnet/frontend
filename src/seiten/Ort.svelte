@@ -5,6 +5,7 @@
   import { hole, holeEinmal } from "../lib/daten.ts";
   import { pfad, setze, weg } from "../lib/weg.svelte.ts";
   import { fenster, gewaehlterTag, tag as tagVon, tagGewaehlt } from "../lib/zeit.ts";
+  import Platz from "../lib/Platz.svelte";
   import Bahnhof from "./ort/Bahnhof.svelte";
   import Linien from "./ort/Linien.svelte";
   import Anzeige from "./ort/Anzeige.svelte";
@@ -12,7 +13,7 @@
   import Stundenwahl from "./ort/Stundenwahl.svelte";
   import Tafel from "./ort/Tafel.svelte";
   import { holeOrt } from "./ort/fragen.ts";
-  import { ersteStunde, stunden, stundeInDeutschland, tafelHalt, tafelstunden, tagMitten } from "./ort/kopf.ts";
+  import { ersteStunde, laengsterKopf, LAENGSTER_SATZ, stunden, stundeInDeutschland, tafelHalt, tafelstunden, tagMitten } from "./ort/kopf.ts";
   import type { Tafelwahl, Verkehrswahl } from "./ort/tafel.ts";
 
   /**
@@ -28,6 +29,8 @@
   // Ein vergangener Tag ändert sich nicht mehr; seine Antworten gelten für die ganze Sitzung
   const lies = $derived(heute ? hole : holeEinmal);
   const zurueck = $derived(pfad("ueberblick", { tag: weg.frage.tag }));
+
+  let bahnhofDa = $state(false);
 
   // Die Tafel im Vollbild, nur für heute: sie zeigt, was ab jetzt fährt
   let vollbild = $state(false);
@@ -106,9 +109,9 @@
     {:else}
       <div class="zwei ort" class:allein={!k.bahn}>
         <div class="lauf links">
-          <h1>{k.vorne}<span class={k.stufe}>{k.zahl}</span>{k.hinten}</h1>
+          <h1><Platz laengster={laengsterKopf(ort)}>{k.vorne}<span class={k.stufe}>{k.zahl}</span>{k.hinten}</Platz></h1>
           <ZehnPunkte von={k.von} />
-          {#if k.satz.length}<p class="lesen">{#each k.satz as [text, fett]}{#if fett}<b>{text}</b>{:else}{text}{/if}{/each}</p>{/if}
+          {#if k.satz.length}<p class="lesen"><Platz laengster={LAENGSTER_SATZ}>{#each k.satz as [text, fett]}{#if fett}<b>{text}</b>{:else}{text}{/if}{/each}</Platz></p>{/if}
           {#if halt}{@render tafel()}{/if}
           {#if !k.bahn && halt}<div class="unten">{#key halt}<Linien {halt} tag={t} lies={liest} />{/key}</div>{/if}
         </div>
@@ -116,8 +119,8 @@
         {#if k.bahn && halt}
           <div class="rechts">
             {#key halt}
-              <Bahnhof {halt} tag={t} lies={liest} />
-              <Linien {halt} tag={t} lies={liest} />
+              <Bahnhof {halt} tag={t} lies={liest} bind:da={bahnhofDa} />
+              <Linien {halt} tag={t} lies={liest} wartet={!bahnhofDa} />
             {/key}
           </div>
         {/if}
@@ -136,8 +139,6 @@
   /* Ohne Bahnhof gibt es rechts nichts; dann nimmt die Tafel die ganze Breite */
   .ort.allein { grid-template-columns: minmax(0, 1fr); }
   h1 { max-width: 17em; }
-  /* Drei Zeilen stehen fest: mit „gestern“ statt „heute“ bricht der Satz sonst um, und alles darunter springt */
-  .ort h1 { min-height: 3lh; }
   .allein .lesen, .allein :global(.stundenwahl) { max-width: calc((100% - var(--a-8)) * 7 / 12); }
   .tafelteil { margin-top: var(--a-6); }
   .tafelteil :global(.wahlzeile) { margin: var(--a-5) 0 var(--a-3); }

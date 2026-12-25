@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Balkenliste, Leer, Wahl, prozent, stufe } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
+  import Platz from "../lib/Platz.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
   import { setze, weg } from "../lib/weg.svelte.ts";
@@ -12,9 +13,10 @@
   import Wetter from "./zahlen/Wetter.svelte";
   import Wochentage from "./zahlen/Wochentage.svelte";
   import { holePrognosen, holeStand, holeZahlen, holeZusammenhang, rechnetNoch } from "./zahlen/fragen.ts";
+  import { messe } from "./zahlen/messe.ts";
   import { reihen, satzPrognosen } from "./zahlen/prognosen.ts";
   import { linien, satzStunden } from "./zahlen/stunden.ts";
-  import { MASSE, drittelBild, laengen, massAus, mitStrecke, satzVerkehrsmittel, verkehrsmittel, type Massname } from "./zahlen/verkehrsmittel.ts";
+  import { MASSE, drittelBild, hoehe, laengen, massAus, mitStrecke, satzVerkehrsmittel, verkehrsmittel, type Massname } from "./zahlen/verkehrsmittel.ts";
   import { fuerTag, tageMitZeiten } from "./zahlen/text.ts";
   import { satzWetter, wetter } from "./zahlen/wetter.ts";
   import { satzWochentage, wochentage } from "./zahlen/wochentage.ts";
@@ -107,10 +109,40 @@
     return async () => (await prognosenAm(t)) ?? (t === tagVon(0) ? prognosenAm(tagVon(-1)) : null);
   });
 
+  // Je Befund die längste Überschrift und der längste Satz, die dort üblicherweise stehen: so viel Platz hat er, auch bevor er
+  // geladen ist. Die Bilder darunter sind immer gleich hoch.
+  const TEXTE = {
+    verkehr: ["Am pünktlichsten waren Intercity und Eurocity", "Am 23. Dezember waren bisher Intercity und Eurocity zu 97 Prozent pünktlich, der Regionalexpress nur zu 78."],
+    wochentage: ["Donnerstags waren Bus und Bahn am pünktlichsten", "Vom 26. November bis 23. Dezember waren donnerstags im Schnitt 96 Prozent der Halte pünktlich, mittwochs nur 88."],
+    stunden: ["Werktags waren Bus und Bahn um 17 Uhr am unpünktlichsten, freitags schon um 13 Uhr", "Vom 26. November bis 23. Dezember waren montags bis donnerstags zwischen 17 und 18 Uhr nur 88 Prozent der Halte pünktlich, am Wochenende zur selben Zeit 93."],
+    prognosen: ["Fünf Minuten vorher stimmte die Anzeige bei fast allen Halten auf 3 Minuten genau", "Am 23. Dezember, 30 Minuten vor der Ankunft, waren es 8 von 10. Im Schnitt kamen Bus und Bahn 1 bis 2 Minuten später als angezeigt."],
+    wetter: ["Erst bei markanten Warnungen kamen Bus und Bahn deutlich öfter zu spät", "Vom 26. November bis 23. Dezember waren ohne Warnung des Wetterdienstes 94 Prozent der Halte pünktlich, bei markanten Warnungen 88. Am unpünktlichsten war es bei der Warnung „GLATTEIS“: 83,1 Prozent."],
+    laengen: ["Je länger die Fahrt, desto später?", "Nein, eher umgekehrt. Am 23. Dezember waren bisher auf Fahrten bis 10 km 96 Prozent der Halte pünktlich, auf Fahrten über 100 km 78."],
+    drittel: ["Vom Anfang bis zum Ende der Fahrt bleibt die Pünktlichkeit fast gleich", "Am 23. Dezember waren Bus und Bahn bisher im ersten Drittel einer Fahrt bei 96 Prozent der Halte pünktlich, im letzten bei 93."],
+  } satisfies Record<string, [titel: string, satz: string]>;
+  const VORAB = Array.from({ length: 5 }, (_, i) => ({ name: String(i), wert: 0 }));
+  const VORAB_PROGNOSEN = [30, 15, 5].map((vor) => ({ vor, genau1: 60, bis3: 20, mehr: 20 }));
+  let breiteVerkehr = $state(0);
+  // Ein Befund ohne Daten fällt weg, und der nächste rückt auf: darum erscheint jeder erst, wenn alle vor ihm feststehen
+  let da = $state([false, false, false, false, false]);
+
   $effect(() => {
     document.title = "Zahlen zu Bus und Bahn | oepnv.net";
   });
 </script>
+
+{#snippet text(titel: string, satz: string, [langerTitel, langerSatz]: string[])}
+  <!-- Der Platz gilt für beide zusammen: ist die Überschrift kürzer, rückt der Satz auf, und das Bild bleibt, wo es ist -->
+  <div class="text">
+    <div>{#if titel}<h2>{titel}</h2><p class="satz">{satz}</p>{/if}</div>
+    <div aria-hidden="true"><div class="titel"><Platz laengster={langerTitel} /></div><p class="satz"><Platz laengster={langerSatz} /></p></div>
+  </div>
+{/snippet}
+{#snippet balken(t: string[], zeilen: number)}
+  {@render text("", "", t)}
+  <div class="bild"><Balkenliste zeilen={VORAB.slice(0, zeilen)} ordnung="gegeben" bis={100} /></div>
+  <SoGerechnet><p></p></SoGerechnet>
+{/snippet}
 
 <div class="zahlen">
   <div class="kopf">
@@ -124,12 +156,17 @@
   <div class="befunde">
     <section class="befund">
       <Laden frage={frageVerkehr} zeilen={6}>
+        {#snippet platz()}
+          {@render text("", "", TEXTE.verkehr)}
+          <div class="gegen"><Wahl optionen={WAHL} wert="fahrten" name="" /></div>
+          <div class="bild" use:messe={(b) => (breiteVerkehr = b)} style:height="{hoehe(breiteVerkehr || 560)}px"></div>
+          <SoGerechnet><p></p></SoGerechnet>
+        {/snippet}
         {#snippet children(d)}
           {#if d.satz}
             {@const mass = d.strecke ? gegen : "fahrten"}
             {@const s = satzVerkehrsmittel(d.liste, tagImSatz(d.tag), { heute: d.tag === tagVon(0), mass })!}
-            <h2>{s.titel}</h2>
-            <p class="satz">{s.satz}</p>
+            {@render text(s.titel, s.satz, TEXTE.verkehr)}
             {#if d.strecke}
               <div class="gegen">
                 <Wahl optionen={WAHL} wert={mass} name="Pünktlichkeit nach" onwahl={(w) => setze({ gegen: w === "fahrten" ? "" : w })} />
@@ -151,11 +188,11 @@
     </section>
 
     <section class="befund">
-      <Laden frage={frageWochentage} zeilen={6}>
+      <Laden frage={frageWochentage} zeilen={6} bind:da={da[0]}>
+        {#snippet platz()}{@render text("", "", TEXTE.wochentage)}<div class="bild" style:height="264px"></div>{/snippet}
         {#snippet children(d)}
           {#if d}
-            <h2>{d.satz.titel}</h2>
-            <p class="satz">{d.satz.satz}</p>
+            {@render text(d.satz.titel, d.satz.satz, TEXTE.wochentage)}
             <div class="bild"><Wochentage spalten={d.w.spalten} beste={d.satz.beste} von={d.w.von} bis={d.w.bis} /></div>
           {:else}<span class="ohne"></span>{/if}
         {/snippet}
@@ -163,11 +200,11 @@
     </section>
 
     <section class="befund breit">
-      <Laden frage={frageStunden} zeilen={6}>
+      <Laden frage={frageStunden} zeilen={6} wartet={!da[0]} bind:da={da[1]}>
+        {#snippet platz()}{@render text("", "", TEXTE.stunden)}<div class="bild" style:height="264px"></div>{/snippet}
         {#snippet children(d)}
           {#if d}
-            <h2>{d.satz.titel}</h2>
-            <p class="satz">{d.satz.satz}</p>
+            {@render text(d.satz.titel, d.satz.satz, TEXTE.stunden)}
             <div class="bild"><Stunden liste={d.liste} von={d.von} bis={d.bis} /></div>
           {:else}<span class="ohne"></span>{/if}
         {/snippet}
@@ -175,11 +212,11 @@
     </section>
 
     <section class="befund">
-      <Laden frage={fragePrognosen} zeilen={5}>
+      <Laden frage={fragePrognosen} zeilen={5} wartet={!da[1]} bind:da={da[2]}>
+        {#snippet platz()}{@render text("", "", TEXTE.prognosen)}<div class="bild"><Prognosen reihen={VORAB_PROGNOSEN} /></div>{/snippet}
         {#snippet children(d)}
           {#if d}
-            <h2>{d.satz.titel}</h2>
-            <p class="satz">{d.satz.satz}</p>
+            {@render text(d.satz.titel, d.satz.satz, TEXTE.prognosen)}
             <div class="bild"><Prognosen reihen={d.reihen} /></div>
           {:else}<span class="ohne"></span>{/if}
         {/snippet}
@@ -187,24 +224,24 @@
     </section>
 
     <section class="befund">
-      <Laden frage={frageWetter} zeilen={5}>
+      <Laden frage={frageWetter} zeilen={5} wartet={!da[2]} bind:da={da[3]}>
+        {#snippet platz()}{@render text("", "", TEXTE.wetter)}<div class="bild" style:height="248px"></div>{/snippet}
         {#snippet children(d)}
           {#if d}
-            <h2>{d.satz.titel}</h2>
-            <p class="satz">{d.satz.satz}</p>
+            {@render text(d.satz.titel, d.satz.satz, TEXTE.wetter)}
             <div class="bild"><Wetter reihen={d.w.reihen} basis={d.w.basis} von={d.w.von} bis={d.w.bis} /></div>
           {:else}<span class="ohne"></span>{/if}
         {/snippet}
       </Laden>
     </section>
 
-    <!-- Zuletzt: ohne Längen vom Server bleibt hier nichts stehen, und nichts darunter rückt nach -->
-    <section class="befund laengen">
-      <Laden frage={frageLaengen} zeilen={5}>
+    <!-- Zuletzt: kennt der Server die Längen nicht, fällt der Befund weg, und nichts darunter rückt nach -->
+    <section class="befund">
+      <Laden frage={frageLaengen} zeilen={5} wartet={!da[3]} bind:da={da[4]}>
+        {#snippet platz()}{@render balken(TEXTE.laengen, 5)}{/snippet}
         {#snippet children(d)}
           {#if d.l}
-            <h2>{d.l.titel}</h2>
-            <p class="satz">{d.l.satz}</p>
+            {@render text(d.l.titel, d.l.satz, TEXTE.laengen)}
             <div class="bild"><Balkenliste zeilen={d.l.zeilen.map((z) => ({ ...z, stufe: stufe(z.wert) }))} ordnung="gegeben" bis={100} format={(w) => prozent(w)} /></div>
             <SoGerechnet>
               <p>Gezählt sind alle Halte des Tages, für die die tatsächliche Zeit gemeldet wurde. Pünktlich heißt: höchstens 5 Minuten später als im Fahrplan. Die Länge einer Fahrt ist ihre geplante Strecke vom ersten bis zum letzten Halt; eine Fahrt von genau 20 km zählt zu „20 bis 50 km“.</p>
@@ -213,12 +250,12 @@
         {/snippet}
       </Laden>
     </section>
-    <section class="befund laengen">
-      <Laden frage={frageLaengen} zeilen={5}>
+    <section class="befund">
+      <Laden frage={frageLaengen} zeilen={5} wartet={!da[4]}>
+        {#snippet platz()}{@render balken(TEXTE.drittel, 3)}{/snippet}
         {#snippet children(d)}
           {#if d.drittel}
-            <h2>{d.drittel.titel}</h2>
-            <p class="satz">{d.drittel.satz}</p>
+            {@render text(d.drittel.titel, d.drittel.satz, TEXTE.drittel)}
             <div class="bild"><Balkenliste zeilen={d.drittel.zeilen.map((z) => ({ ...z, stufe: stufe(z.wert) }))} ordnung="gegeben" bis={100} format={(w) => prozent(w)} /></div>
             <SoGerechnet>
               <p>Jede Fahrt ist nach der Zahl ihrer Halte in drei Teile geteilt: das erste Drittel der Halte, das mittlere und das letzte. Gezählt sind Halte, für die die tatsächliche Zeit gemeldet wurde.</p>
@@ -243,14 +280,13 @@
   /* Ein Befund ohne Daten verschwindet ganz; der nächste halbe rückt in seine Lücke, statt sie frei zu lassen */
   .befunde { grid-auto-flow: dense; }
   .befund:has(> .ohne) { display: none; }
-  /* Jeder Befund hat seine Höhe, bevor er geladen ist: Befunde, die später kommen, schieben die anderen nicht */
-  .befund:nth-child(1), .befund:nth-child(2), .befund:nth-child(5) { min-height: 360px; }
-  .befund.breit { min-height: 384px; }
-  .befund:nth-child(4) { min-height: 240px; }
-  /* Länge der Fahrt: nur da, wenn der Server sie kennt; ohne sie bleibt kein leerer Platz vor dem Fuß */
-  .befund.laengen { min-height: 0; }
-  .befund.laengen:not(:has(*)) { display: none; }
-  .befund h2 { font-size: var(--t-abschnitt); line-height: 1.3; letter-spacing: -.01em; }
+  /* Wer noch auf einen Befund vor sich wartet, ist unsichtbar und wird es erst, nachdem er an seinen Platz gerückt ist */
+  .befund { transition: visibility 0s .05s; }
+  .befund:has(> :global(.platz.wartet)) { visibility: hidden; transition: none; }
+  .befund h2, .titel { font-size: var(--t-abschnitt); font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+  .titel { text-wrap: balance; }
+  .text { display: grid; }
+  .text > div { grid-area: 1 / 1; }
   .satz { margin-top: var(--a-2); color: var(--tinte-2); max-width: 40em; }
   .bild { margin-top: var(--a-5); }
   .gegen { margin-top: var(--a-5); }
@@ -258,10 +294,5 @@
   @media (max-width: 860px) {
     .kopf { max-width: none; }
     .befunde { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 640px) {
-    .befund:nth-child(1), .befund:nth-child(5) { min-height: 384px; }
-    .befund:nth-child(2) { min-height: 448px; }
-    .befund:nth-child(4) { min-height: 280px; }
   }
 </style>

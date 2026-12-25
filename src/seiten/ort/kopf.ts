@@ -50,6 +50,10 @@ export const tagMitten = (tag: string, jetzt?: Date) => {
   return t.charAt(0).toLowerCase() + t.slice(1);
 };
 
+/** Die längsten Fassungen der Überschrift und des Satzes darunter, die kopf() liefert: für ihren Platz auf der Seite. */
+export const laengsterKopf = (ort: string) => `In ${ort} waren Bus und Bahn in den letzten 24 Stunden bei fast allen Halten pünktlich.`;
+export const LAENGSTER_SATZ = "Im Schnitt kamen sie 12,5 Minuten später als geplant. 12,5 von 100 Halten fielen aus.";
+
 /** bahn, strasse: ob am Ort Züge und ob Busse oder Straßenbahnen halten. */
 interface Ortskopf extends Kopfsatz { leer: false; von: number; satz: Stueck[]; grundlage: string; bahn: boolean; strasse: boolean }
 

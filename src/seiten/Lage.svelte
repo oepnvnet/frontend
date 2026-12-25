@@ -2,13 +2,14 @@
   import { Balkenliste, Knopf, Regler, Verlauf, Wahl } from "@oepnvnet/style";
   import Auswerten from "../lib/Auswerten.svelte";
   import Laden from "../lib/Laden.svelte";
+  import Platz from "../lib/Platz.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
   import { hole, holeEinmal } from "../lib/daten.ts";
   import { setze, weg } from "../lib/weg.svelte.ts";
   import { gewaehlterTag, tag as tagVon, tagImSatz } from "../lib/zeit.ts";
   import {
-    entstehungZeilen, fensterMitte, lageAdresse, lageSatz, letzteMinute, minuteAus, stundenDesTags, tagFrage, ursachenZeilen, uhrzeit, VERKEHR, verkehrAus, verkehrFilter, zusammen,
+    entstehungZeilen, fensterMitte, lageAdresse, lageSatz, letzteMinute, minuteAus, LAENGSTE, stundenDesTags, tagFrage, ursachenZeilen, uhrzeit, VERKEHR, verkehrAus, verkehrFilter, zusammen,
   } from "./lage/lage.ts";
   import { tagMitten } from "./ort/kopf.ts";
   import type { Kartenkonfig } from "../lib/antworten.ts";
@@ -65,11 +66,15 @@
 </div>
 
 <div class="lauf lage">
-  <div class="satz"><Laden frage={frageLage} zeilen={2}>
+  <div><Laden frage={frageLage} zeilen={2}>
+    {#snippet platz()}
+      <h1><Platz laengster={LAENGSTE.kopf} /></h1>
+      <p class="lesen"><Platz laengster={LAENGSTE.satz} /></p>
+    {/snippet}
     {#snippet children(d)}
       {#if d.satz}
-        <h1>{#each d.satz.kopf as [t, fett]}{#if fett}<span class="zahl">{t}</span>{:else}{t}{/if}{/each}</h1>
-        <p class="lesen">{#each d.satz.satz as [t, fett]}{#if fett}<b>{t}</b>{:else}{t}{/if}{/each}</p>
+        <h1><Platz laengster={LAENGSTE.kopf}>{#each d.satz.kopf as [t, fett]}{#if fett}<span class="zahl">{t}</span>{:else}{t}{/if}{/each}</Platz></h1>
+        <p class="lesen"><Platz laengster={LAENGSTE.satz}>{#each d.satz.satz as [t, fett]}{#if fett}<b>{t}</b>{:else}{t}{/if}{/each}</Platz></p>
       {:else}
         <h1>Um {uhrzeit(d.m)} Uhr kam {d.v.keiner} an.</h1>
         <p class="lesen">Wähl eine andere Uhrzeit oder einen anderen Tag.</p>
@@ -120,8 +125,6 @@
   .uhr { display: flex; align-items: flex-end; gap: var(--a-3); flex: 1 1 240px; max-width: 480px; }
   .uhr > :global(:first-child) { flex: 1; }
   .lage { max-width: 860px; }
-  /* Der Satz zum Zeitpunkt hat seine Höhe, bevor er da ist */
-  .satz { min-height: calc(2 * 1.14 * var(--t-aussage) + 3em); }
   /* Der Tag und die Gründe laden für sich und halten ihren Platz frei: was darunter steht, springt nicht, wenn sie kommen */
   .teil { margin-top: var(--a-7); min-height: 188px; }
   .gruende { min-height: 299px; }

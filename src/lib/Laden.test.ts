@@ -74,3 +74,18 @@ it("bricht die Frage ab, wenn der Teil verschwindet; dieselbe Frage fragt danach
   expect(signale[1].aborted).toBe(false);
   vi.unstubAllGlobals();
 });
+
+it("erscheint erst, wenn der Teil darüber steht, und hält seinen Platz schon vorher frei", async () => {
+  const inhalt = createRawSnippet<[unknown]>((d) => ({ render: () => `<p>${d()}</p>` }));
+  const platz = createRawSnippet(() => ({ render: () => "<p>Platz</p>" }));
+  const { container, rerender } = render(Laden, { frage: () => "unten", wartet: true, platz, children: inhalt });
+  await new Promise((r) => setTimeout(r, 0));
+  flushSync();
+  expect(container.textContent!.trim()).toBe("Platz");
+  expect(container.querySelector("[aria-hidden=true][inert]")?.textContent).toBe("Platz");
+  await rerender({ wartet: false });
+  expect(container.textContent!.trim()).toBe("unten");
+  // Einmal da, verschwindet er nicht wieder, wenn der Teil darüber noch einmal lädt
+  await rerender({ wartet: true });
+  expect(container.textContent!.trim()).toBe("unten");
+});

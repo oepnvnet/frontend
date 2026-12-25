@@ -19,6 +19,7 @@
 
   let richtung = $state(0);
   let mehr = $state(false);
+  let streckeDa = $state(false);
 
   $effect(() => { document.title = `${linieGenannt(teile.kurz)}${teile.betreiber ? " (" + teile.betreiber + ")" : ""}: Pünktlichkeit der letzten vier Wochen | oepnv.net`; });
 </script>
@@ -37,7 +38,7 @@
           <h2>Tag für Tag</h2>
           <Verlauf werte={z.tage} />
 
-          <Laden frage={frageStrecke} zeilen={6}>
+          <Laden frage={frageStrecke} zeilen={6} bind:da={streckeDa}>
             {#snippet children(r)}
               {#if r.length}
                 {@const jetzt = r[Math.min(richtung, r.length - 1)]}
@@ -55,7 +56,7 @@
             {/snippet}
           </Laden>
 
-          {#if z.wann || z.wochentage.length}
+          {#if streckeDa && (z.wann || z.wochentage.length)}
             {#if mehr}
               <h2>Nach Stunde und Wochentag</h2>
               {#if z.wann}<p class="lesen">{z.wann}</p>{/if}

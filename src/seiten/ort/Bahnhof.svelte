@@ -11,14 +11,16 @@
     halt: string;
     tag: string;
     lies: Holen;
+    da?: boolean;
   }
 
-  /** Der Weg zum Gleis und die Anschlüsse an einem Bahnhof. halt: sein Name, tag, lies wie auf der Ortsseite. */
-  let { halt, tag, lies }: Props = $props();
+  /** Der Weg zum Gleis und die Anschlüsse an einem Bahnhof. halt: sein Name, tag, lies wie auf der Ortsseite. da (bind:): beides steht. */
+  let { halt, tag, lies, da = $bindable(false) }: Props = $props();
 
   // Laden ruft die Frage erst nach einem Takt; jede Frage liest ihre Werte hier, damit eine Änderung neu lädt
   const frageZugang = $derived.by(() => { const l = lies, h = halt, t = tag; return () => holeZugang(l, h, t); });
   const frageAnschluss = $derived.by(() => { const l = lies, h = halt, t = tag; return () => holeAnschluesse(l, h, t); });
+  let zugangDa = $state(false);
 </script>
 
 <svelte:head>
@@ -26,7 +28,7 @@
 </svelte:head>
 
 <div class="bahnhof">
-  <Laden frage={frageZugang} zeilen={6}>
+  <Laden frage={frageZugang} zeilen={6} bind:da={zugangDa}>
     {#snippet children(z)}
       {#if z.satz}
         <h2>{z.satz}</h2>
@@ -36,7 +38,7 @@
       {/if}
     {/snippet}
   </Laden>
-  <Laden frage={frageAnschluss} zeilen={6}>
+  <Laden frage={frageAnschluss} zeilen={6} wartet={!zugangDa} bind:da>
     {#snippet children(a)}
       {#if a.satz}
         <h2>{a.satz.vorne}<span class={a.satz.stufe}>{a.satz.zahl}</span>{a.satz.hinten}</h2>

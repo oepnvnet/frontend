@@ -9,10 +9,11 @@
     halt: string;
     tag: string;
     lies: Holen;
+    wartet?: boolean;
   }
 
-  /** Die Linien an einem Halt an einem Tag, jede mit ihrer Pünktlichkeit und ihrer Seite. halt, tag, lies wie auf der Ortsseite. */
-  let { halt, tag, lies }: Props = $props();
+  /** Die Linien an einem Halt an einem Tag, jede mit ihrer Pünktlichkeit und ihrer Seite. halt, tag, lies wie auf der Ortsseite. wartet: darüber lädt noch etwas. */
+  let { halt, tag, lies, wartet = false }: Props = $props();
 
   // 400: den Halt gibt es an dem Tag nicht, dann fehlt der Teil; andere Fehler stehen da
   const ohneEingabefehler = (e: Serverfehler | null) => { if (e?.status === 400) return null; throw e; };
@@ -23,7 +24,7 @@
   }; });
 </script>
 
-<Laden {frage} zeilen={5}>
+<Laden {frage} zeilen={5} {wartet}>
   {#snippet children(l)}
     {#if l.zeilen.length}
       <div class="linien">

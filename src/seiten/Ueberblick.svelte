@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Band, Deutschlandkarte, Knopf, Leer, Rangliste, Tagesverlauf, ZehnPunkte } from "@oepnvnet/style";
   import Laden from "../lib/Laden.svelte";
+  import Platz from "../lib/Platz.svelte";
   import Tagwahl from "../lib/Tagwahl.svelte";
   import { hole, holeEinmal } from "../lib/daten.ts";
   import { geh, setze, weg } from "../lib/weg.svelte.ts";
@@ -8,7 +9,7 @@
   import Linien from "./ueberblick/Linien.svelte";
   import SoGerechnet from "../lib/SoGerechnet.svelte";
   import { ortAdresse, orteAuswerten, SPAET, tagAuswerten, TOLERANZ, type Tagesauswertung, type Vergleichsort } from "./ueberblick/auswertung.ts";
-  import { satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.ts";
+  import { LAENGSTER_SATZ, satzLeer, satzMittel, satzOrte, satzTag, satzVerlauf, tagLang } from "./ueberblick/saetze.ts";
 
   /**
    * Überblick über einen Tag in Deutschland: wie viele Halte pünktlich waren, woraus sich der Tag zusammensetzt,
@@ -87,7 +88,7 @@
              Karte gleich unter dem Satz -->
         <div class="raster">
           <div class="kopf lauf">
-            <h1>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</h1>
+            <h1><Platz laengster={LAENGSTER_SATZ}>{satz.vor} <span class={satz.stufe}>{satz.zahl}</span> {satz.nach}</Platz></h1>
             <ZehnPunkte von={satz.von} />
           </div>
           {#if !ortefehler && orte.length}
