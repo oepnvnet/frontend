@@ -17,7 +17,6 @@
   };
   const ERSTER = `curl "${herkunft}/api/v1/abfahrten?halt=Hamburg"`;
   const MCP = `${herkunft}/mcp`;
-  const EINBAU = "go install github.com/oepnvnet/server/cmd/oepnv@latest";
   const BEFEHLE = ['oepnv abfahrten "Köln Hbf"', 'oepnv puenktlichkeit Köln --je stunde', 'oepnv reise "Köln Hbf" "Bonn Hbf"'];
 
   let meldung = $state("");
@@ -78,9 +77,8 @@
       <p><Verweis href="/api/v1/openapi.json" target="_blank">Beschreibung als OpenAPI-Datei</Verweis></p>
 
       <h2>Auf der Kommandozeile</h2>
-      <p>Das Programm <code>oepnv</code> stellt dieselben Fragen und zeigt Tabellen, mit <code>--json</code> die ganze Antwort. Mit Go richtest du es so ein:</p>
-      {@render zeile(EINBAU)}
-      <p>Danach zum Beispiel:</p>
+      <p>Das Programm <code>oepnv</code> stellt dieselben Fragen und zeigt Tabellen, mit <code>--json</code> die ganze Antwort. Es läuft unter Windows, macOS und Linux; wie du es einrichtest, steht beim Download.</p>
+      <p><Verweis href="https://github.com/oepnvnet/server/releases/latest" target="_blank" rel="noopener">oepnv herunterladen</Verweis></p>
       {#each BEFEHLE as b (b)}{@render zeile(b)}{/each}
 
       <h2>Für KI-Programme</h2>
