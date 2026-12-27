@@ -23,6 +23,7 @@
     { wert: "zahlen", name: "Zahlen", href: "/zahlen" },
   ].filter((e) => e.bereit !== false));
   const MEHR = [
+    { wert: "zusammenhaenge", name: "Zusammenhänge", href: "/zusammenhaenge" },
     { wert: "erkunden", name: "Erkunden", href: "/erkunden" },
     { wert: "abfrage", name: "Eigene Frage", href: "/abfrage" },
     { wert: "lage", name: "Lage", href: "/lage" },
