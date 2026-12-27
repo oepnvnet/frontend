@@ -25,7 +25,7 @@ interface Thema {
   wann: string;
   /** Zusatz hinter dem Verkehrsmittel */
   wo?: string;
-  /** Der Rest der Überschrift, wenn keine hundert Punkte danebenstehen: „im Trockenen 17“ */
+  /** Der Rest der Überschrift, wenn keine hundert Punkte danebenstehen oder es seltener zu spät ist: „im Trockenen 17“ */
   sonst: string;
   worte: Vergleichsworte;
   /** Welches Verkehrsmittel zuerst zu sehen ist */
@@ -113,7 +113,8 @@ const genug = (t: Vergleichsteil[] | undefined): t is Vergleichsteil[] => (t?.le
 
 /**
  * Die Themen der Seite in ihrer Reihenfolge. frage: was in der Adresse steht, je Thema das Verkehrsmittel (`regen=bus`).
- * Der Satz des ersten Themas lässt weg, was die hundert Punkte daneben sagen; die übrigen nennen beide Zahlen.
+ * Der Satz lässt weg, was die hundert Punkte daneben sagen. Sonst nennt er beide Zahlen, auch wenn es seltener zu spät ist: Das
+ * überrascht, und aus den Punkten liest man es schlecht.
  */
 export function abschnitte(antwort: Zusammenhaenge | null, frage: Frage = {}): Abschnitt[] {
   const themen = THEMEN.map((t) => ({ t, aussagen: ALLE.flatMap((art) => antwort?.aussagen.find((a) => a.frage === t.frage && a.art === art) ?? []) })).filter((x) => x.aussagen.length);
@@ -124,7 +125,7 @@ export function abschnitte(antwort: Zusammenhaenge | null, frage: Frage = {}): A
     const mitPunkten = i === 0 || (!saeulen && !ringe);
     const kern = `${t.wann} sind ${v.mit} von 100 ${ARTEN[a.art].von}${t.wo ? ` ${t.wo}` : ""} zu spät`;
     return {
-      frage: t.frage, satz: mitPunkten ? `${kern}.` : `${kern}, ${t.sonst} ${v.sonst}.`, mit: a.mit, ohne: a.ohne, worte: t.worte,
+      frage: t.frage, satz: mitPunkten && v.mit >= v.sonst ? `${kern}.` : `${kern}, ${t.sonst} ${v.sonst}.`, mit: a.mit, ohne: a.ohne, worte: t.worte,
       art: a.art, arten: aussagen.map((x) => ({ wert: x.art, name: ARTEN[x.art].wahl })),
       wahl: `Verkehrsmittel ${t.wann[0].toLowerCase()}${t.wann.slice(1).replace(",", "")}`, saeulen, ringe,
     };

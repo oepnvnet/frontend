@@ -29,9 +29,11 @@ describe("abschnitte", () => {
     expect(abschnitte(null)).toEqual([]);
   });
 
-  it("zeigt ein neues Thema ohne eigene Folge mit hundert Punkten, der Satz nennt dann nur eine Zahl", () => {
+  it("zeigt ein neues Thema ohne eigene Folge mit hundert Punkten; ist es seltener zu spät, nennt der Satz beide Zahlen", () => {
     const [, ferien] = abschnitte(mit(ZUSAMMENHAENGE.aussagen.find((a) => a.frage === "regen")!, aussage("ferien", "bus")));
-    expect(ferien).toMatchObject({ frage: "ferien", satz: "In den Schulferien sind 6 von 100 Bussen zu spät.", saeulen: null, ringe: null });
+    expect(ferien).toMatchObject({ frage: "ferien", satz: "In den Schulferien sind 6 von 100 Bussen zu spät, an Schultagen 9.", saeulen: null, ringe: null });
+    const [, sturm] = abschnitte(mit(ZUSAMMENHAENGE.aussagen.find((a) => a.frage === "regen")!, aussage("sturm", "bus", { mit: 12, ohne: 9 })));
+    expect(sturm.satz).toBe("Bei Sturm sind 12 von 100 Bussen zu spät.");
   });
 
   it("nennt die Stunde, in der am häufigsten etwas zu spät kam, aus den Daten", () => {
