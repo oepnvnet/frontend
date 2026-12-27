@@ -16,10 +16,11 @@
   import Zug from "./seiten/Zug.svelte";
   import Linie from "./seiten/Linie.svelte";
   import Aufzuege from "./seiten/Aufzuege.svelte";
+  import Api from "./seiten/Api.svelte";
   import Karte from "./seiten/KarteLaden.svelte";
   import type { Component } from "svelte";
 
-  const SEITEN: Partial<Record<Weg["seite"], Component>> = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, zusammenhaenge: Zusammenhaenge, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege, karte: Karte };
+  const SEITEN: Partial<Record<Weg["seite"], Component>> = { ueberblick: Ueberblick, ort: Ort, verbindung: Verbindung, zahlen: Zahlen, zusammenhaenge: Zusammenhaenge, erkunden: Erkunden, abfrage: Abfrage, lage: Lage, zug: Zug, linie: Linie, aufzuege: Aufzuege, api: Api, karte: Karte };
   const Seite = $derived(SEITEN[weg.seite]);
 
   // Gleich nach dem Wechsel der Seite hat noch kein Teil zu laden begonnen; auch dann fehlt der Fuß noch

@@ -12,6 +12,7 @@
 //   /lage             Lage zu einer Zeit     ?tag= &zeit= &verkehr= (stadtbahn, bus) &wissen=
 //   /erkunden         Erkunden               ?von= &bis= &kennzahl= &toleranz= &liste= &<dimension>= &nicht_<dimension>=
 //   /abfrage          Abfrage                wie Erkunden, dazu &je=
+//   /api              Daten für eigene Programme
 //
 // Werte stehen als lesbare Wörter hinter dem Fragezeichen. Vorgaben fallen heraus, damit die schlichte Seite eine
 // schlichte Adresse hat: ohne `tag` gilt „Heute“ (die letzten 24 Stunden). Mehrere Werte einer Bedingung stehen als
@@ -20,7 +21,7 @@
 
 import { tag as tagVon } from "./zeit.ts";
 
-export type Seite = "ueberblick" | "ort" | "zug" | "linie" | "aufzuege" | "verbindung" | "zahlen" | "zusammenhaenge" | "karte" | "lage" | "erkunden" | "abfrage";
+export type Seite = "ueberblick" | "ort" | "zug" | "linie" | "aufzuege" | "verbindung" | "zahlen" | "zusammenhaenge" | "karte" | "lage" | "erkunden" | "abfrage" | "api";
 
 /** Was hinter dem Fragezeichen steht; ein wiederholter Parameter ist eine Liste. */
 export type Frage = Partial<Record<string, string | string[]>>;
@@ -32,7 +33,7 @@ export type Angaben = Record<string, string | number | readonly string[] | null 
 export interface Weg { seite: Seite | "fehlt"; teile: string[]; frage: Frage }
 
 const SEITEN: Record<string, Seite> = {
-  "": "ueberblick", ort: "ort", zug: "zug", linie: "linie", aufzuege: "aufzuege", verbindung: "verbindung", zahlen: "zahlen", zusammenhaenge: "zusammenhaenge", karte: "karte", lage: "lage", erkunden: "erkunden", abfrage: "abfrage",
+  "": "ueberblick", ort: "ort", zug: "zug", linie: "linie", aufzuege: "aufzuege", verbindung: "verbindung", zahlen: "zahlen", zusammenhaenge: "zusammenhaenge", karte: "karte", lage: "lage", erkunden: "erkunden", abfrage: "abfrage", api: "api",
 };
 
 /** Werte, die eine Seite annimmt, wenn sie fehlen. Sie stehen nie in der Adresse. */

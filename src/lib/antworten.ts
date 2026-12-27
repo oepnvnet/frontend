@@ -359,6 +359,21 @@ export interface Aussage extends Vergleich {
 /** GET /muster/zusammenhaenge: nur Aussagen, die der Server geprüft hat. Solange keine gerechnet ist, 404. */
 export interface Zusammenhaenge { stand: string; von: string; bis: string; toleranz_min: number; aussagen: Aussage[] }
 
+// ---------- Öffentliche API: /api/v1 (Seite /api) ----------
+
+/** GET /api/v1/openapi.json, was die Seite daraus liest. x-…: eigene Felder des Servers für diese Seite. */
+export interface OpenAPI {
+  info: { "x-grenzen": string };
+  paths: Record<string, { get: {
+    operationId: string; summary: string; description: string; "x-beispiel": string; "x-reihenfolge": number;
+    parameters: { name: string; required: boolean; description: string; schema: { enum?: string[]; default?: string | number } }[];
+    responses: { "200": { content: { "application/json": { example?: Record<string, unknown> } } } };
+  } }>;
+}
+export interface ApiQuelle { name: string; inhalt: string; lizenz: string; lizenz_url?: string; nennung?: string; url: string; stand: string | null }
+/** GET /api/v1/daten, was die Seite daraus liest. */
+export interface ApiDaten { von: string; bis: string; nennung: string; quellen: ApiQuelle[] }
+
 // ---------- Adressen ----------
 
 /** Zu jeder Adresse des Servers, die die Seite fragt, ihre Antwort. */
@@ -388,6 +403,8 @@ export interface Antworten {
   "/muster/zahlen": Zahlen;
   "/muster/zusammenhang": Zusammenhang;
   "/muster/zusammenhaenge": Zusammenhaenge;
+  "/api/v1/openapi.json": OpenAPI;
+  "/api/v1/daten": ApiDaten;
   "/karte/konfig": Kartenkonfig;
   "/karte/lage": Lage;
   "/karte/tafel": Tafel;
