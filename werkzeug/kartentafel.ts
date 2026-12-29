@@ -1,6 +1,7 @@
 // Prüft, dass die Tafel des gewählten Fahrzeugs nichts von ihm verdeckt: Kommt es aus der Adresse, liegen die Halte
 // seiner Fahrt (ohne mitte) oder die Mitte aus der Adresse (mit mitte) im freien Teil der Karte, rechts neben der Tafel (breit) oder
-// über ihr (schmal). Dazu, dass „Zurück“ im Browser die Tafel eines angeklickten Fahrzeugs schließt.
+// über ihr (schmal). Dazu, dass „Zurück“ im Browser die Tafel eines angeklickten Fahrzeugs schließt und dass die Karte
+// stehen bleibt, wenn eine Tafel auf- und zugeht; nur was unter der Tafel läge, rückt daneben.
 //
 //   OEPNV_KARTE=beispiel npm run dev
 //   node werkzeug/kartentafel.ts http://localhost:5173
@@ -30,6 +31,7 @@ for (const [w, h] of [[1440, 900], [360, 740]]) {
   }
 }
 fehler += await pruefeZurueck();
+for (const [w, h] of [[1440, 900], [360, 740]]) fehler += await pruefeRuhe(w, h);
 await browser.close();
 process.exit(fehler ? 1 : 0);
 
@@ -81,4 +83,42 @@ async function pruefeZurueck() {
   const offen = await s.locator(".tafel").count(), fahrzeug = new URL(s.url()).searchParams.get("fahrzeug");
   console.log("Zurück", offen || fahrzeug ? "SCHLIESST DIE TAFEL NICHT" : "schließt die Tafel");
   return offen || fahrzeug ? 1 : 0;
+}
+
+// Klickt Fahrzeuge im freien Teil und unter dem Platz der Tafel an und misst, wie weit ein fester Ort auf dem Schirm wandert
+async function pruefeRuhe(w: number, h: number) {
+  let schlecht = 0;
+  for (const verdeckt of [false, true]) {
+    const s = await (await browser.newContext({ viewport: { width: w, height: h } })).newPage();
+    await s.goto(`${B}/karte?mitte=51.3,9.5&zoom=8`);
+    await s.waitForFunction(() => window.__karte && window.__karte.flotte.liste.length > 5, null, { timeout: 30000 });
+    await s.waitForTimeout(1500);
+    const lage = () => s.evaluate(() => { const p = window.__karte!.karte.project([9.5, 51.3]); return { x: p.x, y: p.y }; });
+    const ziel = await s.evaluate((verdeckt) => {
+      const { karte, flotte, lageVon } = window.__karte!, r = karte.getContainer().getBoundingClientRect(), breit = innerWidth > 760;
+      const da = flotte.liste.map((f) => ({ id: f.id, p: karte.project(lageVon(f.id)!) })).filter(({ p }) => p.x > 20 && p.x < r.width - 70 && p.y > 40 && p.y < r.height - 30);
+      const unter = (p: { x: number; y: number }) => (breit ? p.x > r.width - 370 : p.y > r.height * 0.5);
+      const frei = (p: { x: number; y: number }) => (breit ? p.x < r.width - 440 : p.y < r.height * 0.45 - 60);
+      const t = da.find(({ p }) => (verdeckt ? unter(p) : frei(p)) && da.every((x) => x.p === p || Math.hypot(x.p.x - p.x, x.p.y - p.y) > 32));
+      return t ? { id: t.id, x: r.x + t.p.x, y: r.y + t.p.y } : null;
+    }, verdeckt);
+    if (!ziel) { console.log(w, verdeckt ? "unter der Tafel" : "frei", "KEIN FAHRZEUG GEFUNDEN"); schlecht++; continue; }
+    const weit = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    const vorher = await lage();
+    await s.mouse.click(ziel.x, ziel.y);
+    await s.waitForSelector(".tafel h2", { timeout: 5000 });
+    await s.waitForTimeout(1200);
+    const offen = await lage();
+    const zuSehen = await s.evaluate((id) => {
+      const { karte, lageVon } = window.__karte!, r = karte.getContainer().getBoundingClientRect(), t = document.querySelector(".tafel")!.getBoundingClientRect(), p = karte.project(lageVon(id)!);
+      return innerWidth > 760 ? r.x + p.x < t.x : r.y + p.y < t.y;
+    }, ziel.id);
+    await s.click('.tafel button[title="Schließen"], .tafel button[aria-label="Schließen"]');
+    await s.waitForTimeout(800);
+    const auf = weit(vorher, offen), zu = weit(offen, await lage());
+    const gut = zuSehen && zu < 1 && (verdeckt || auf < 1);
+    console.log(w, verdeckt ? "unter der Tafel:" : "frei:", `beim Öffnen ${auf.toFixed(1)} px, beim Schließen ${zu.toFixed(1)} px`, gut ? "gut" : "DIE KARTE SPRINGT" + (zuSehen ? "" : ", FAHRZEUG VERDECKT"));
+    if (!gut) schlecht++;
+  }
+  return schlecht;
 }
