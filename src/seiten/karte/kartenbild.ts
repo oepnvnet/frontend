@@ -1,7 +1,7 @@
 // Die Karte selbst: MapLibre mit dem eigenen Kartengrund, die Fahrzeuge in einer eigenen Fläche darüber, das Laden der Kacheln und
 // die Schleife, die in jedem Bild die Lage rechnet. Wird erst auf der Seite /karte geladen (MapLibre ist groß).
 
-import { Map as Karte, addProtocol, setWorkerUrl, type ErrorEvent, type FitBoundsOptions, type GeoJSONSource, type PointLike } from "maplibre-gl";
+import { Map as Karte, addProtocol, setWorkerUrl, type ErrorEvent, type FitBoundsOptions, type GeoJSONSource, type PaddingOptions, type PointLike } from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import arbeiter from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -41,6 +41,8 @@ export const STUFENTAKT_MS = 5000;
 export const WEGE_MAX = 6000;
 /** So weit (Bildpunkte) um ein Fahrzeug trifft ein Klick oder Tippen */
 const TREFFER_PX = 14;
+/** So viele Bildpunkte bleiben zwischen der Tafel und dem, was jemand angetippt hat. */
+const LUFT = 48;
 /** Punkte, die so nah beieinander liegen, verdecken sich: ein Klick kann nicht wissen, welcher gemeint ist */
 const VERDECKT_PX = 6;
 /** Ab hier werden aus Punkten Schilder mit der Linie, mit gewählter Linie schon weiter draußen; so weit reicht der Übergang */
@@ -558,6 +560,21 @@ export function baueKarte(behaelter: HTMLElement, { kacheln, ansicht, stufen, ho
     fliege(ziel: { center: Punkt; zoom: number }) { verschoben = true; karte.flyTo({ ...ziel, essential: true, ...(wenigerBewegung ? { animate: false } : {}) }); },
     passe(rahmen: Eckpunkte, optionen: FitBoundsOptions = {}) { verschoben = true; karte.fitBounds(rahmen, { padding: 48, maxZoom: 14, ...(wenigerBewegung ? { animate: false } : {}), ...optionen }); },
     zoome(um: number) { karte.easeTo({ zoom: karte.getZoom() + um, ...(wenigerBewegung ? { animate: false } : {}) }); },
+    /** Setzt den Rand, den die Tafel zudeckt. Das Bild bleibt stehen: Nur die Mitte, auf die sich die Karte bezieht, zieht um. */
+    rand(neu: Required<PaddingOptions>) {
+      const alt = karte.getPadding();
+      // Nur wenn er sich ändert: jumpTo hält auch mit denselben Werten einen laufenden Flug der Karte an
+      if (alt.top === neu.top && alt.left === neu.left && alt.right === neu.right && alt.bottom === neu.bottom) return;
+      const { clientWidth, clientHeight } = karte.getContainer();
+      const center = karte.unproject([(clientWidth + neu.left - neu.right) / 2, (clientHeight + neu.top - neu.bottom) / 2]);
+      karte.jumpTo({ center, padding: neu });
+    },
+    /** Rückt die Karte gerade so weit, dass ein Ort nicht unter der Tafel liegt; liegt er frei, bleibt sie stehen. */
+    holeHervor(ort: Punkt) {
+      const p = karte.project(ort), { right, bottom } = karte.getPadding(), { clientWidth, clientHeight } = karte.getContainer();
+      const x = right ? Math.max(0, p.x - (clientWidth - right - LUFT)) : 0, y = bottom ? Math.max(0, p.y - (clientHeight - bottom - LUFT)) : 0;
+      if (x || y) karte.panBy([x, y], { duration: 300, ...(wenigerBewegung ? { animate: false } : {}) });
+    },
     weg() {
       stoppe();
       clearInterval(pruefUhr);

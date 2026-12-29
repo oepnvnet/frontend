@@ -88,6 +88,8 @@
           hole: (adresse, { signal } = {}) => hole(adresse, undefined, { signal }), frage: hole,
           ebenen, ebenenkonfig: konfig, melde,
         });
+        // Kommt mit der Adresse eine Tafel, ist ihre Mitte die des freien Teils daneben
+        if (start.mitte && (start.fahrzeug || start.halt || start.linie)) bild.karte.setPadding(tafelplatz());
         if (import.meta.env.DEV) window.__karte = bild; // für Messung und Fehlersuche beim Entwickeln
         // Ohne Fahrzeuge in /karte/konfig kann der Server sie noch nicht: die Karte zeigt nur den Grund
         if (!stufen?.length) zustand = "fehlt";
@@ -146,12 +148,13 @@
       if (id && verlaufZuGrob(detailZoom, wert.zoom)) ladeDetail(id);
       if (gewaehlt?.art === "linie" && verlaufZuGrob(linienZoom, wert.zoom)) ladeLinie(gewaehlt.daten.linie_seite, gewaehlt.daten.mitte.join());
     }
-    else if (art === "mehrere") { schliesse(); gewaehlt = { art: "auswahl", fahrzeuge: wert }; }
-    else if (art === "gewaehlt") { if (wert) waehle(wert); else schliesse(); }
+    else if (art === "mehrere") { schliesse(); gewaehlt = { art: "auswahl", fahrzeuge: wert }; holeHervor([wert[0].lon, wert[0].lat]); }
+    else if (art === "gewaehlt") { if (wert) { waehle(wert); holeHervor(bild?.lageVon(wert.id) ?? [wert.lon, wert.lat]); } else schliesse(); }
     else if (art === "gewaehlt-neu" && wert && gewaehlt?.art === "fahrzeug") gewaehlt = { ...gewaehlt, daten: wert };
     else if (art === "stelle") {
       if (wert.art === "halt") waehleHalt(wert.name, [wert.lon, wert.lat]);
       else { schliesse(); meldung = ""; bild?.zeigeHalt([wert.lon, wert.lat]); gewaehlt = { art: "stelle", stelle: wert }; }
+      holeHervor([wert.lon, wert.lat]);
     }
   };
 
@@ -301,27 +304,23 @@
     });
   });
 
-  /** So viel der Karte deckt die Tafel auf schmalen Schirmen höchstens zu (max-height unten). */
-  const TAFEL_HOCH = 0.55;
-  // Die Tafel deckt rechts (breit) oder unten (schmal) einen Teil der Karte zu. Ihr Platz ist Rand der Karte: Die Mitte
-  // (aus der Adresse, beim Zoomen mit den Knöpfen, beim Passen einer Fahrt) liegt so im freien Teil, das gewählte
-  // Fahrzeug nicht unter der Tafel.
+  /** So viel der Karte deckt die Tafel zu: rechts in Pixeln, auf schmalen Schirmen unten höchstens als Anteil (Stile unten). */
+  const TAFEL_BREIT = 380, TAFEL_HOCH = 0.55;
+  // Schmal gilt gleich der größte Platz der Tafel: Sie wächst, wenn ihre Zeilen kommen, und dann fliegt die Karte schon
+  const tafelplatz = () => (innerWidth > 760 ? { top: 0, left: 0, right: TAFEL_BREIT, bottom: 0 } : { top: 0, left: 0, right: 0, bottom: Math.round(behaelter!.clientHeight * TAFEL_HOCH) });
+  /** Was jemand auf der Karte angetippt hat, rückt gerade so weit, dass die Tafel es nicht zudeckt. */
+  const holeHervor = (ort: [number, number]) => tick().then(() => bild?.holeHervor(ort));
+  // Die Tafel deckt rechts (breit) oder unten (schmal) einen Teil der Karte zu. Ihr Platz ist Rand der Karte: Beim Zoomen
+  // mit den Knöpfen und beim Passen einer Fahrt liegt die Mitte so im freien Teil. Das Bild bleibt dabei stehen, wenn die
+  // Tafel auf- oder zugeht.
   $effect(() => {
-    const offen = gewaehlt?.art, b = bild;
+    const offen = Boolean(gewaehlt), b = bild;
     if (!b) return;
-    const flaeche = behaelter!.parentElement!;
-    const tafel = offen ? flaeche.querySelector(".tafel") : null;
-    // Nur wenn er sich ändert: setPadding hält auch mit denselben Werten einen laufenden Flug der Karte an
-    const rand = (right: number, bottom: number) => {
-      const jetzt = b.karte.getPadding();
-      if (jetzt.right !== right || jetzt.bottom !== bottom) b.karte.setPadding({ top: 0, left: 0, right, bottom });
-    };
-    if (!tafel) return rand(0, 0);
-    // Schmal gilt gleich der größte Platz der Tafel: Sie wächst, wenn ihre Zeilen kommen, und dann fliegt die Karte schon
-    const setze = () => (innerWidth > 760 ? rand(Math.round(tafel.getBoundingClientRect().width), 0) : rand(0, Math.round(flaeche.clientHeight * TAFEL_HOCH)));
+    const setze = () => b.rand(offen ? tafelplatz() : { top: 0, left: 0, right: 0, bottom: 0 });
     setze();
+    if (!offen) return;
     const beobachter = new ResizeObserver(setze);
-    beobachter.observe(flaeche);
+    beobachter.observe(behaelter!);
     return () => beobachter.disconnect();
   });
 
@@ -382,7 +381,9 @@
       else { const [lat, lon] = wert.split(",").map(Number); bild?.fliege({ center: [lon, lat], zoom: 12 }); }
     } else if (art === "fahrzeug") {
       const f = bild?.flotte.fahrzeuge.get(wert);
-      if (f) { waehle(f.daten); const l = bild!.lageVon(wert); if (l) bild!.fliege({ center: l, zoom: Math.max(bild!.karte.getZoom(), 12) }); }
+      const l = bild?.lageVon(wert);
+      if (f) waehle(f.daten);
+      if (l) tick().then(() => bild?.fliege({ center: l, zoom: Math.max(bild.karte.getZoom(), 12) }));
     }
     suchtext = "";
     gruppen = [];
@@ -523,7 +524,7 @@
   .quelle { position: absolute; left: 0; bottom: 0; margin: 0; padding: 2px var(--a-2); border-top-right-radius: 6px; background: var(--grund); font-size: 11px; line-height: 1.4; color: var(--tinte-2); }
   .quelle a { color: inherit; }
 
-  /* Die Tafel des gewählten Fahrzeugs: rechts über die ganze Höhe, auf schmalen Schirmen unten */
+  /* Die Tafel des gewählten Fahrzeugs: rechts über die ganze Höhe, auf schmalen Schirmen unten (TAFEL_BREIT, TAFEL_HOCH) */
   .flaeche :global(.tafel) { position: absolute; top: 0; right: 0; bottom: 0; width: 380px; border-left: 1px solid var(--linie); }
   .mit-tafel .knoepfe { right: calc(380px + var(--a-4)); }
 
